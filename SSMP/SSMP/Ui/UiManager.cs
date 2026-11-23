@@ -132,6 +132,19 @@ internal class UiManager : IUiManager {
     public event Action? RequestServerStopHostEvent;
 
     /// <summary>
+    /// (coop) The host pressed Start in the waiting room: the server starts the game (ModServerManager).
+    /// </summary>
+    public event Action? RequestGameStartEvent;
+
+    /// <summary>
+    /// (coop) The host's picked save's start (ContinueGame or StartNewGame), held until the host starts the game.
+    /// </summary>
+    private Action? _heldGameStart;
+
+    /// <summary>(coop) Whether this game holds its host's start (it hosts and waits in the waiting room).</summary>
+    public bool HasHeldGame => _heldGameStart != null;
+
+    /// <summary>
     /// Event raised when the user requests to connect to a server from the UI.
     /// Parameters: address, port, username, transport type, is auto-connect (localhost), fallback address.
     /// </summary>
@@ -500,6 +513,8 @@ internal class UiManager : IUiManager {
     private void RegisterInterfaceCallbacks() {
         _connectInterface.StartHostButtonPressed += OnStartHostRequested;
         _connectInterface.ConnectButtonPressed += OnConnectRequested;
+        _connectInterface.WaitingRoomStartPressed += () => RequestGameStartEvent?.Invoke();
+        _connectInterface.WaitingRoomLeavePressed += OnWaitingRoomLeave;
     }
 
     /// <summary>
@@ -512,12 +527,68 @@ internal class UiManager : IUiManager {
         TransportType transportType,
         string? fallbackAddress
     ) {
+        // (coop) the picked save's start is held: the host waits in the waiting room until Start
+        EventHooks.HoldGameStart = start => {
+            _heldGameStart = start;
+            return true;
+        };
         OpenSaveSlotSelection(saveSelected => {
-            if (!saveSelected) return;
+            EventHooks.HoldGameStart = null;
+            if (!saveSelected) {
+                _heldGameStart = null;
+                return;
+            }
 
             RequestServerStartHostEvent?.Invoke(address, port, username, transportType, fallbackAddress);
             RequestClientConnectEvent?.Invoke(LocalhostAddress, port, username, transportType, true, null);
+
+            // (coop) no game loads now: back to the multiplayer menu, in the waiting room
+            _isSlotSelectionActive = false;
+            RestoreSaveMenuBackButton();
+            UM.StartCoroutine(GoToWaitingRoom());
         });
+    }
+
+    /// <summary>(coop) From the save menu to the multiplayer menu, in the waiting room as its host.</summary>
+    private IEnumerator GoToWaitingRoom() {
+        yield return GoToMultiplayerMenu();
+        if (HasHeldGame) ShowWaitingRoom(isHost: true);
+    }
+
+    /// <summary>
+    /// (coop) Leave in the waiting room: the host stops its server (its players are disconnected back to the connect
+    /// screen) and drops its held start; a joiner disconnects.
+    /// </summary>
+    private void OnWaitingRoomLeave() {
+        var hosting = HasHeldGame;
+        _heldGameStart = null;
+        RequestClientDisconnectEvent?.Invoke();
+        if (hosting) RequestServerStopHostEvent?.Invoke();
+        HideWaitingRoom();
+    }
+
+    /// <summary>(coop) Shows the waiting room on the multiplayer menu (Start for the host only).</summary>
+    public void ShowWaitingRoom(bool isHost) => _connectInterface.ShowWaitingRoom(isHost);
+
+    /// <summary>(coop) Hides the waiting room.</summary>
+    public void HideWaitingRoom() => _connectInterface.HideWaitingRoom();
+
+    /// <summary>(coop) The names the waiting room shows.</summary>
+    public void SetWaitingRoomPlayers(IReadOnlyList<string> names) => _connectInterface.WaitingRoom.SetPlayers(names);
+
+    /// <summary>
+    /// (coop) The host's game enters its picked save, as <see cref="EnterGameFromMultiplayerMenu"/> does for a joiner:
+    /// the held start runs now.
+    /// </summary>
+    public void EnterHeldGame() {
+        var start = _heldGameStart;
+        _heldGameStart = null;
+        if (start == null) return;
+
+        IH.StopUIInput();
+        HideMultiplayerMenu();
+        PlayMenuTransitionAudio();
+        start();
     }
 
     /// <summary>
@@ -594,6 +665,7 @@ internal class UiManager : IUiManager {
     /// Updates UI to show disconnected state and disables ping display.
     /// </summary>
     public void OnClientDisconnect() {
+        _heldGameStart = null;
         _connectInterface.OnClientDisconnect();
         _pingInterface.SetEnabled(false);
         _isSlotSelectionActive = false;

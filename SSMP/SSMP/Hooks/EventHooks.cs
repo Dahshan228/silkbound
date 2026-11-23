@@ -204,6 +204,13 @@ public static class EventHooks {
     public static event Action? GameManagerContinueGame;
 
     /// <summary>
+    /// (coop) Takes a save's start (GameManager.ContinueGame or StartNewGame, as a call to run later) and returns true to
+    /// hold it: the original is then not run now, and the event above is raised all the same. The waiting room holds the
+    /// host's start until the host presses Start.
+    /// </summary>
+    public static Func<Action, bool>? HoldGameStart;
+
+    /// <summary>
     /// Event that is called before GameManager.QuitGame is called.
     /// </summary>
     public static event Action? GameManagerQuitGame;
@@ -543,13 +550,17 @@ public static class EventHooks {
         bool permaDeathMode,
         bool bossRushMode
     ) {
-        orig(self, permaDeathMode, bossRushMode);
+        if (HoldGameStart?.Invoke(() => orig(self, permaDeathMode, bossRushMode)) != true) {
+            orig(self, permaDeathMode, bossRushMode);
+        }
 
         GameManagerStartNewGame?.Invoke();
     }
 
     private static void OnGameManagerContinueGame(Action<GameManager> orig, GameManager self) {
-        orig(self);
+        if (HoldGameStart?.Invoke(() => orig(self)) != true) {
+            orig(self);
+        }
 
         GameManagerContinueGame?.Invoke();
     }

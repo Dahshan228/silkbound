@@ -39,4 +39,11 @@ internal static class WaitingRoom {
     /// waits for its host's Start; the console server has no host to press it.
     /// </summary>
     public static bool StartedAtLaunch(bool hostedFromGame) => !hostedFromGame;
+
+    /// <summary>
+    /// Whether a player the server dropped (kicked, shut down, timed out) is sent back to the main menu: not while
+    /// waiting, as the game is on the menu already, and the game's return to it saves whatever save is in memory into
+    /// whatever slot the menu last loaded.
+    /// </summary>
+    public static bool ReturnsToMenuOnDrop(bool waiting) => !waiting;
 }
