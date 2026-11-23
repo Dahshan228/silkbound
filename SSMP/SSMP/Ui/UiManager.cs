@@ -567,8 +567,14 @@ internal class UiManager : IUiManager {
         HideWaitingRoom();
     }
 
-    /// <summary>(coop) Shows the waiting room on the multiplayer menu (Start for the host only).</summary>
-    public void ShowWaitingRoom(bool isHost) => _connectInterface.ShowWaitingRoom(isHost);
+    /// <summary>
+    /// (coop) Shows the waiting room on the multiplayer menu (Start for the host only), bringing the menu up first when
+    /// it is down (a connect from a Steam invite accepted on the main menu).
+    /// </summary>
+    public void ShowWaitingRoom(bool isHost) {
+        _connectInterface.ShowWaitingRoom(isHost);
+        if (!_connectGroup.IsActive()) UM.StartCoroutine(GoToMultiplayerMenu());
+    }
 
     /// <summary>(coop) Hides the waiting room.</summary>
     public void HideWaitingRoom() => _connectInterface.HideWaitingRoom();
@@ -1013,6 +1019,9 @@ internal class UiManager : IUiManager {
     /// Called every frame by Unity's update system.
     /// </summary>
     private void CheckKeyBinds() {
+        // (coop) the waiting room is left through its Leave only: Pause went to the main menu still connected, where a
+        // save picked from Start Game played into the shared one
+        if (_connectInterface.WaitingRoom.IsShown) return;
         if (_connectGroup.IsActive() && InputHandler.Instance.inputActions.Pause.IsPressed) {
             HandlePauseKey();
         }

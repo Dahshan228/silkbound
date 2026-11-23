@@ -324,6 +324,7 @@ internal abstract class ServerManager : IServerManager {
 
         // Register a handler for when a client wants to connect
         _netServer.ConnectionRequestEvent += OnConnectionRequest;
+        _netServer.ClientRegisteredEvent += OnClientRegistered;
     }
 
     /// <summary>
@@ -502,6 +503,16 @@ internal abstract class ServerManager : IServerManager {
             if (GameStarted) return;
             GameStarted = true;
             _netServer.SetDataForAllClients(updateManager => updateManager.SetGameStart());
+        }
+    }
+
+    /// <summary>
+    /// (coop) A client finished connecting: after the start it gets GameStart too, as its ServerInfo may predate the
+    /// start, and a GameStart sent to every client before it was registered may not have reached it.
+    /// </summary>
+    private void OnClientRegistered(ushort id) {
+        lock (_serverStateLock) {
+            if (GameStarted) _netServer.GetUpdateManagerForClient(id)?.SetGameStart();
         }
     }
 
@@ -1741,7 +1752,7 @@ internal abstract class ServerManager : IServerManager {
         }
 
         serverInfo.PlayerInfos = playerInfo;
-        serverInfo.GameStarted = GameStarted;
+        lock (_serverStateLock) serverInfo.GameStarted = GameStarted;
 
         ApplyHeldSaveUpdates(netServerClient.Id, clientInfo);
 

@@ -303,6 +303,9 @@ internal class ClientManager : IClientManager {
                 Connect(address, port, username, transportType, fallbackAddress);
             };
         _uiManager.RequestClientDisconnectEvent += Disconnect;
+        // (coop) registered once, not per connection: a GameStart that came as the connection finished was dropped
+        // before its per-connection handler existed (OnGameStart ignores it when not waiting)
+        _packetManager.RegisterClientUpdatePacketHandler(ClientUpdatePacketId.GameStart, OnGameStart);
         _uiManager.RequestServerStartHostEvent += (_, _, _, _, _) => { _saveManager.IsHostingServer = true; };
         _uiManager.RequestServerStopHostEvent += () => { _saveManager.IsHostingServer = false; };
 
@@ -430,7 +433,6 @@ internal class ClientManager : IClientManager {
             ClientUpdatePacketId.ChatMessage,
             OnChatMessage
         );
-        _packetManager.RegisterClientUpdatePacketHandler(ClientUpdatePacketId.GameStart, OnGameStart);
         _packetManager.RegisterClientUpdatePacketHandler<ClientPlayerSettingUpdate>(
             ClientUpdatePacketId.PlayerSetting,
             OnPlayerSettingUpdate
@@ -476,7 +478,6 @@ internal class ClientManager : IClientManager {
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ServerSettingsUpdated);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ChatMessage);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerSetting);
-        _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.GameStart);
 
         if (_fullSynchronisation) {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.EntitySpawn);
@@ -732,8 +733,8 @@ internal class ClientManager : IClientManager {
             _netClient.UpdateManager.AddPlayerSettingUpdate(
                 crestType: CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID)
             );
-            // (coop) the host's own client: its game's start is held in the waiting room (UiManager)
-            _waiting = !serverInfo.GameStarted;
+            // (coop) the host's own client waits while its game's start is held in the waiting room (UiManager)
+            _waiting = _uiManager.HasHeldGame;
         }
 
         // Fill the player data dictionary with the info from the packet
