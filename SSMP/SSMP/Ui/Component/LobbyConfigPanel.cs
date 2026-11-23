@@ -270,7 +270,8 @@ internal class LobbyConfigPanel : IComponent {
         };
     }
 
-    private static GameObject CreateText(
+    /// <summary>A text object in the panels' style (also the waiting room's).</summary>
+    internal static GameObject CreateText(
         string text,
         Vector2 pos,
         float width,
@@ -296,7 +297,8 @@ internal class LobbyConfigPanel : IComponent {
         return go;
     }
 
-    private static GameObject CreateButton(
+    /// <summary>A button in the panels' style (also the waiting room's).</summary>
+    internal static GameObject CreateButton(
         string text,
         Vector2 pos,
         Vector2 size,
