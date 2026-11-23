@@ -12,6 +12,7 @@ using SSMP.Networking.Transport.HolePunch;
 using SSMP.Networking.Transport.SteamP2P;
 using SSMP.Networking.Transport.UDP;
 using SSMP.Game.Server.Save;
+using SSMP.Game.Client;
 using SSMP.Game.Client.Save;
 using SSMP.Hooks;
 using SSMP.Ui;
@@ -180,6 +181,8 @@ internal class ModServerManager : ServerManager {
             ServerSaveData.PlayerSaveData[_modSettings.AuthKey!] =
                 SaveManager.GetCurrentSaveData(false, InternalServerSettings.ItemSharing);
             ServerSaveData.HostAuthKey = _modSettings.AuthKey;
+            // (coop) the server starts now, its game not started yet
+            ServerSaveData.NewGameWaiting = WaitingRoom.StartsNewGame(_uiManager.HeldNewGame, gameStarted: false);
             ServerSaveData.SeparateCarried(modSaveFile?.Uncarried);
 
             if (modSaveFile?.ItemSharing == null) {

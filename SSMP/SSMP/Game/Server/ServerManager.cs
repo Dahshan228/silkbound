@@ -502,6 +502,8 @@ internal abstract class ServerManager : IServerManager {
         lock (_serverStateLock) {
             if (GameStarted) return;
             GameStarted = true;
+            // (coop) players connecting from now on get the host's save, not a new game
+            ServerSaveData.NewGameWaiting = false;
             _netServer.SetDataForAllClients(updateManager => updateManager.SetGameStart());
         }
     }

@@ -207,11 +207,11 @@ public static class EventHooks {
     public static event Action? GameManagerContinueGame;
 
     /// <summary>
-    /// (coop) Takes a save's start (GameManager.ContinueGame or StartNewGame, as a call to run later) and returns true to
-    /// hold it: the original is then not run now, and the event above is raised all the same. The waiting room holds the
-    /// host's start until the host presses Start.
+    /// (coop) Takes a save's start (GameManager.ContinueGame, or a new game's load RunStartNewGame, as a call to run
+    /// later) and whether it is a new game's, and returns true to hold it: the original is then not run now. The waiting
+    /// room holds the host's start until the host presses Start.
     /// </summary>
-    public static Func<Action, bool>? HoldGameStart;
+    public static Func<Action, bool, bool>? HoldGameStart;
 
     /// <summary>
     /// Event that is called before GameManager.QuitGame is called.
@@ -569,7 +569,7 @@ public static class EventHooks {
     /// (coop) A new game's load: held by the waiting room (<see cref="HoldGameStart"/>) as a coroutine to start later.
     /// </summary>
     private static IEnumerator OnGameManagerRunStartNewGame(Func<GameManager, IEnumerator> orig, GameManager self) {
-        if (HoldGameStart?.Invoke(() => self.StartCoroutine(orig(self))) == true) {
+        if (HoldGameStart?.Invoke(() => self.StartCoroutine(orig(self)), true) == true) {
             return Nothing();
         }
 
@@ -581,7 +581,7 @@ public static class EventHooks {
     }
 
     private static void OnGameManagerContinueGame(Action<GameManager> orig, GameManager self) {
-        if (HoldGameStart?.Invoke(() => orig(self)) != true) {
+        if (HoldGameStart?.Invoke(() => orig(self), false) != true) {
             orig(self);
         }
 

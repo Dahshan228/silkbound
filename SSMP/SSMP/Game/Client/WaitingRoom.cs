@@ -46,4 +46,10 @@ internal static class WaitingRoom {
     /// whatever slot the menu last loaded.
     /// </summary>
     public static bool ReturnsToMenuOnDrop(bool waiting) => !waiting;
+
+    /// <summary>
+    /// Whether a player without a save of their own starts a new game, not a copy of the host's: on the host's new game
+    /// before its start, so every player plays the opening together. After the start a late joiner gets the host's save.
+    /// </summary>
+    public static bool StartsNewGame(bool hostNewGame, bool gameStarted) => hostNewGame && !gameStarted;
 }
