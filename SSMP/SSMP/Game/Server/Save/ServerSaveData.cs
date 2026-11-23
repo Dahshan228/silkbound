@@ -64,6 +64,12 @@ internal class ServerSaveData {
     public string? HostAuthKey { get; set; }
 
     /// <summary>
+    /// (coop) The host's new game, before its start (WaitingRoom.StartsNewGame): a player without a save of their own
+    /// then starts a new game too, not a copy of the host's.
+    /// </summary>
+    public bool NewGameWaiting { get; set; }
+
+    /// <summary>
     /// Static constructor for initializing the indices for the Steel Soul variable.
     /// </summary>
     static ServerSaveData() {
@@ -94,7 +100,12 @@ internal class ServerSaveData {
         var currentSave = new CurrentSave();
 
         if (!PlayerSaveData.TryGetValue(authKey, out var playerSaveData)) {
-            if (HostAuthKey != null && PlayerSaveData.TryGetValue(HostAuthKey, out var hostSaveData)) {
+            if (NewGameWaiting) {
+                // (coop) the host's new game, before its start: this player starts a new game too, so every player
+                // plays the opening together
+                playerSaveData = new Dictionary<ushort, byte[]>();
+                currentSave.NewForPlayer = true;
+            } else if (HostAuthKey != null && PlayerSaveData.TryGetValue(HostAuthKey, out var hostSaveData)) {
                 // Continue the host's game: a new game would start this player at the opening scene, away from
                 // everyone else
                 playerSaveData = FirstJoinSave.FromHost(hostSaveData, FirstJoinResets);

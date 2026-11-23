@@ -144,6 +144,12 @@ internal class UiManager : IUiManager {
     /// <summary>(coop) Whether this game holds its host's start (it hosts and waits in the waiting room).</summary>
     public bool HasHeldGame => _heldGameStart != null;
 
+    /// <summary>(coop) Whether the held start is a new game's (the host picked an empty slot).</summary>
+    private bool _heldNewGame;
+
+    /// <summary>(coop) Whether this game holds its host's start and that start is a new game's.</summary>
+    public bool HeldNewGame => HasHeldGame && _heldNewGame;
+
     /// <summary>
     /// Event raised when the user requests to connect to a server from the UI.
     /// Parameters: address, port, username, transport type, is auto-connect (localhost), fallback address.
@@ -528,8 +534,9 @@ internal class UiManager : IUiManager {
         string? fallbackAddress
     ) {
         // (coop) the picked save's start is held: the host waits in the waiting room until Start
-        EventHooks.HoldGameStart = start => {
+        EventHooks.HoldGameStart = (start, newGame) => {
             _heldGameStart = start;
+            _heldNewGame = newGame;
             return true;
         };
         OpenSaveSlotSelection(saveSelected => {
