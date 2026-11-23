@@ -448,6 +448,15 @@ internal class ConnectInterface {
     /// </summary>
     private readonly LobbyConfigPanel _lobbyConfigPanel;
 
+    /// <summary>(coop) The waiting room: the host waits here after picking a save, early joiners until the start.</summary>
+    public WaitingRoomPanel WaitingRoom { get; }
+
+    /// <summary>(coop) The host pressed Start in the waiting room.</summary>
+    public event Action? WaitingRoomStartPressed;
+
+    /// <summary>(coop) Leave was pressed in the waiting room.</summary>
+    public event Action? WaitingRoomLeavePressed;
+
     // Steam tab components
     /// <summary>
     /// Button to create a new Steam lobby.
@@ -711,6 +720,11 @@ internal class ConnectInterface {
                 _matchmakingGroup.SetActive(true);
             }
         );
+
+        // (coop) the waiting room, where the lobby panels show
+        WaitingRoom = new WaitingRoomPanel(_backgroundGroup, new Vector2(InitialX, currentY), new Vector2(ContentWidth, 280f));
+        WaitingRoom.SetOnStart(() => WaitingRoomStartPressed?.Invoke());
+        WaitingRoom.SetOnLeave(() => WaitingRoomLeavePressed?.Invoke());
 
         var directIpComponents = CreateDirectIpTab(currentY);
         _directIpGroup = directIpComponents.group;
@@ -1180,6 +1194,35 @@ internal class ConnectInterface {
         _steamGroup?.SetActive(tab == Tab.Steam);
         _directIpGroup.SetActive(tab == Tab.DirectIp);
         RefreshMatchmakingStatusFeedback();
+    }
+
+    /// <summary>
+    /// (coop) Shows the waiting room in place of the tabs and their content (Start for the host only).
+    /// </summary>
+    public void ShowWaitingRoom(bool isHost) {
+        _lobbyBrowserPanel.Hide();
+        _steamLobbyBrowserPanel?.Hide();
+        _lobbyConfigPanel.Hide();
+        _steamLobbyConfigPanel?.Hide();
+        _matchmakingTab.SetActive(false);
+        _steamTab?.SetActive(false);
+        _directIpTab.SetActive(false);
+        _matchmakingGroup.SetActive(false);
+        _steamGroup?.SetActive(false);
+        _directIpGroup.SetActive(false);
+        WaitingRoom.Show(isHost);
+    }
+
+    /// <summary>
+    /// (coop) Hides the waiting room and shows the tabs again, on the one that was active.
+    /// </summary>
+    public void HideWaitingRoom() {
+        if (!WaitingRoom.IsShown) return;
+        WaitingRoom.Hide();
+        _matchmakingTab.SetActive(true);
+        _steamTab?.SetActive(true);
+        _directIpTab.SetActive(true);
+        SwitchTab(_activeTab);
     }
 
     /// <summary>
@@ -1799,6 +1842,7 @@ internal class ConnectInterface {
     /// Resets the connection UI to allow reconnection.
     /// </summary>
     public void OnClientDisconnect() {
+        HideWaitingRoom();
         ResetConnectionButtons();
     }
 
