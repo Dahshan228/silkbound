@@ -68,6 +68,9 @@ public static class EventHooks {
     /// </summary>
     private static Hook? _gameManagerQuitGameHook;
 
+    /// <summary>(coop) Hook for GameManager.RunStartNewGame: a new game's load, which the waiting room holds.</summary>
+    private static Hook? _gameManagerRunStartNewGameHook;
+
     /// <summary>
     /// Hook for GameManager.SaveGame.
     /// </summary>
@@ -371,6 +374,10 @@ public static class EventHooks {
             typeof(GameManager).GetMethod(nameof(GameManager.QuitGame)),
             OnGameManagerQuitGame
         );
+        _gameManagerRunStartNewGameHook = new Hook(
+            typeof(GameManager).GetMethod(nameof(GameManager.RunStartNewGame)),
+            OnGameManagerRunStartNewGame
+        );
         _gameManagerSaveGameHook = new Hook(
             typeof(GameManager).GetMethod(
                 nameof(GameManager.SaveGame),
@@ -550,11 +557,27 @@ public static class EventHooks {
         bool permaDeathMode,
         bool bossRushMode
     ) {
-        if (HoldGameStart?.Invoke(() => orig(self, permaDeathMode, bossRushMode)) != true) {
-            orig(self, permaDeathMode, bossRushMode);
-        }
+        // (coop) runs whole: it makes the new game's PlayerData before its load starts, and the waiting room holds only
+        // that load (OnGameManagerRunStartNewGame); held here whole, the server was built from whatever save the menu
+        // had loaded last
+        orig(self, permaDeathMode, bossRushMode);
 
         GameManagerStartNewGame?.Invoke();
+    }
+
+    /// <summary>
+    /// (coop) A new game's load: held by the waiting room (<see cref="HoldGameStart"/>) as a coroutine to start later.
+    /// </summary>
+    private static IEnumerator OnGameManagerRunStartNewGame(Func<GameManager, IEnumerator> orig, GameManager self) {
+        if (HoldGameStart?.Invoke(() => self.StartCoroutine(orig(self))) == true) {
+            return Nothing();
+        }
+
+        return orig(self);
+
+        static IEnumerator Nothing() {
+            yield break;
+        }
     }
 
     private static void OnGameManagerContinueGame(Action<GameManager> orig, GameManager self) {

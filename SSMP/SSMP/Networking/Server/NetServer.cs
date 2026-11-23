@@ -79,6 +79,9 @@ internal class NetServer : INetServer {
     /// </summary>
     public event Action<ushort>? ClientTimeoutEvent;
 
+    /// <summary>(coop) A client finished connecting (registered): its ID.</summary>
+    public event Action<ushort>? ClientRegisteredEvent;
+
     /// <summary>
     /// Event that is called when the server shuts down.
     /// </summary>
@@ -330,6 +333,7 @@ internal class NetServer : INetServer {
                     Logger.Debug("Connection has finished sending data, registering client");
 
                     client.IsRegistered = true;
+                    ClientRegisteredEvent?.Invoke(client.Id);
                     client.ChunkReceiver.MaxAllowedChunkSize = ConnectionManager.MaxChunkSize;
                     client.ConnectionManager.AllowAddonChunks = true;
                     client.ConnectionManager.StopAcceptingConnection();

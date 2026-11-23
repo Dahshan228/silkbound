@@ -222,8 +222,8 @@ internal class ModServerManager : ServerManager {
         base.DeregisterCommands();
 
         CommandManager.DeregisterCommand(_settingsCommand);
-
-        EventHooks.GameManagerSaveGame -= OnGameSave;
+        // (coop) EventHooks.GameManagerSaveGame stays subscribed (Initialize): OnGameSave does nothing while no server
+        // runs, and removing it here left a second hosting in the same run without the friends' mod save
     }
 
     /// <summary>
