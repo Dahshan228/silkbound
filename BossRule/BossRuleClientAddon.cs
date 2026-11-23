@@ -216,6 +216,11 @@ internal class BossRuleClientAddon : ClientAddon {
         });
 
         Marks.Connect(clientApi, mark => sender.SendSingleData(BossPacketId.Mark, mark));
+        // (coop, 0.3.23.3) this player's cutscene skip goes to every other player; theirs skip this game's in that room
+        SharedSkips.Send = scene => {
+            if (_connected) sender.SendSingleData(BossPacketId.CutsceneSkip, new CutsceneSkip { Scene = scene });
+        };
+        receiver.RegisterPacketHandler<CutsceneSkip>(BossPacketId.CutsceneSkip, SharedSkips.Received);
         // (coop) A friend's talk: this game's pages and quests go out while connected; theirs come in to the box or the chat
         DialogueHooks.Username = () => clientApi.ClientManager.Username;
         DialogueChat.AddMessage = line => clientApi.UiManager.ChatBox.AddMessage(line);

@@ -20,7 +20,8 @@ internal enum BossPacketId {
     DropTaken,
     TollCoins,
     Greeting,
-    Fight
+    Fight,
+    CutsceneSkip
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -49,6 +50,8 @@ internal abstract class BossPacket : IPacketData {
         // (0.3.22) a collection: her greeting enters several states in one frame (Do Camlock?, Shout Burst, Hero Anim)
         BossPacketId.Greeting => new PacketDataCollection<GreetingState>(),
         BossPacketId.Fight => new PacketDataCollection<FightFrame>(),
+        // (coop, 0.3.23.3) the default below is Outcome: a missing case would read a skip as an outcome
+        BossPacketId.CutsceneSkip => new CutsceneSkip(),
         _ => new Outcome()
     };
 
@@ -349,4 +352,16 @@ internal class FightFrame : BossPacket {
         Shown = packet.ReadBool();
         Clip = packet.ReadString();
     }
+}
+
+/// <summary>
+/// (coop, 0.3.23.3) A player skipped a cutscene in that room: from that game to the server, and from the server to every
+/// other connected player, whose game skips too if it is in the same room and in its cutscene (SharedSkips).
+/// </summary>
+internal class CutsceneSkip : BossPacket {
+    public string Scene = "";
+
+    public override void WriteData(IPacket packet) => packet.Write(Scene);
+
+    public override void ReadData(IPacket packet) => Scene = packet.ReadString();
 }

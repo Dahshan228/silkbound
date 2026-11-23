@@ -61,6 +61,12 @@ internal class BossRuleServerAddon : ServerAddon {
             if (others.Length > 0 && marks.Take(id)) _sender.SendSingleData(BossPacketId.Mark, packet, others);
         });
         serverApi.ServerManager.PlayerDisconnectEvent += player => marks.Forget(player.Id);
+        // (coop, 0.3.23.3) A cutscene skip goes to every other connected player: a cinematic room is no SSMP scene, so
+        // each game decides itself whether it is in that cutscene (SharedSkips)
+        receiver.RegisterPacketHandler<CutsceneSkip>(BossPacketId.CutsceneSkip, (id, packet) => {
+            var others = serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray();
+            if (others.Length > 0) _sender.SendSingleData(BossPacketId.CutsceneSkip, packet, others);
+        });
         // (coop) A friend's talk and quests go to every other connected player, in any room: each game routes them itself
         receiver.RegisterPacketHandler<DialogueMessage>(BossPacketId.Dialogue, (id, message) => {
             var others = serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray();
