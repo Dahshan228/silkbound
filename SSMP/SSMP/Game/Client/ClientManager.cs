@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using GlobalEnums;
 using Steamworks;
@@ -126,6 +127,15 @@ internal class ClientManager : IClientManager {
     /// This is used to determine whether to apply save data from the server to the client and warp them to a bench.
     /// </summary>
     private bool _autoConnect;
+
+    /// <summary>
+    /// (coop) Whether this game waits in the waiting room for the host's Start (GameStart): a joiner connected before
+    /// the start, or the host's own client.
+    /// </summary>
+    private bool _waiting;
+
+    /// <summary>(coop) A waiting joiner's save from the server, applied as it enters (as a join applies it today).</summary>
+    private CurrentSave? _waitingSave;
 
     /// <summary>
     /// Stores the fallback address (IP:Port) of the last connection attempt for automatic retries.
@@ -420,6 +430,7 @@ internal class ClientManager : IClientManager {
             ClientUpdatePacketId.ChatMessage,
             OnChatMessage
         );
+        _packetManager.RegisterClientUpdatePacketHandler(ClientUpdatePacketId.GameStart, OnGameStart);
         _packetManager.RegisterClientUpdatePacketHandler<ClientPlayerSettingUpdate>(
             ClientUpdatePacketId.PlayerSetting,
             OnPlayerSettingUpdate
@@ -465,6 +476,7 @@ internal class ClientManager : IClientManager {
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ServerSettingsUpdated);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ChatMessage);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerSetting);
+        _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.GameStart);
 
         if (_fullSynchronisation) {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.EntitySpawn);
@@ -571,6 +583,8 @@ internal class ClientManager : IClientManager {
         // Clear the player data dictionary
         Logger.Info($"Clearing {_playerData.Count} player(s) from store");
         _playerData.Clear();
+        _waiting = false;
+        _waitingSave = null;
 
         _uiManager.OnClientDisconnect();
 
@@ -686,8 +700,16 @@ internal class ClientManager : IClientManager {
                 // This was not an auto-connect and full synchronisation is enabled, so we set save data.
                 // Otherwise, with hosting we already have the save data, or with no full synchronisation, we don't
                 // need it.
-                _saveManager.SetSaveWithData(serverInfo.CurrentSave);
-                _uiManager.EnterGameFromMultiplayerMenu(serverInfo.CurrentSave.NewForPlayer);
+                // (coop) before the host's start the player waits in the waiting room, and the save is set as it
+                // enters (OnGameStart)
+                if (WaitingRoom.OnConnect(false, true, serverInfo.GameStarted) == ConnectStep.EnterNow) {
+                    _saveManager.SetSaveWithData(serverInfo.CurrentSave);
+                    _uiManager.EnterGameFromMultiplayerMenu(serverInfo.CurrentSave.NewForPlayer);
+                } else {
+                    _waitingSave = serverInfo.CurrentSave;
+                    _waiting = true;
+                    _uiManager.ShowWaitingRoom(isHost: false);
+                }
             } else {
                 // This was not an auto-connect and full synchronisation is disabled, so we need to prompt the user
                 // with a local save file that they want to use
@@ -710,6 +732,8 @@ internal class ClientManager : IClientManager {
             _netClient.UpdateManager.AddPlayerSettingUpdate(
                 crestType: CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID)
             );
+            // (coop) the host's own client: its game's start is held in the waiting room (UiManager)
+            _waiting = !serverInfo.GameStarted;
         }
 
         // Fill the player data dictionary with the info from the packet
@@ -722,6 +746,8 @@ internal class ClientManager : IClientManager {
                 CrestType = playerInfo.CrestType
             };
         }
+
+        RefreshWaitingRoom();
 
         // Add the username to the player if we are in-game already
         if (HeroController.instance && HeroController.instance.gameObject) {
@@ -781,10 +807,40 @@ internal class ClientManager : IClientManager {
                 throw new ArgumentOutOfRangeException();
         }
 
-        _uiManager.ReturnToMainMenuFromGame();
+        if (WaitingRoom.ReturnsToMenuOnDrop(_waiting)) {
+            _uiManager.ReturnToMainMenuFromGame();
+        }
 
         // Disconnect without sending the server that we disconnect, because the server knows that already
         InternalDisconnect();
+    }
+
+    /// <summary>
+    /// (coop) The host started the game: a game waiting in the waiting room enters it now, the host's its held start, a
+    /// joiner the server's save.
+    /// </summary>
+    private void OnGameStart() {
+        if (!_waiting) return;
+        _waiting = false;
+        _uiManager.HideWaitingRoom();
+
+        if (_autoConnect) {
+            _uiManager.EnterHeldGame();
+            return;
+        }
+
+        var save = _waitingSave!;
+        _waitingSave = null;
+        _saveManager.SetSaveWithData(save);
+        _uiManager.EnterGameFromMultiplayerMenu(save.NewForPlayer);
+    }
+
+    /// <summary>(coop) While waiting, the waiting room shows this player, then the others in the order they joined.</summary>
+    private void RefreshWaitingRoom() {
+        if (!_waiting) return;
+        var names = new List<string> { _username! };
+        names.AddRange(_playerData.Values.OrderBy(player => player.Id).Select(player => player.Username));
+        _uiManager.SetWaitingRoomPlayers(names);
     }
 
     /// <summary>
@@ -799,6 +855,7 @@ internal class ClientManager : IClientManager {
             Username = playerConnect.Username,
         };
         _playerData[playerConnect.Id] = playerData;
+        RefreshWaitingRoom();
 
         UiManager.InternalChatBox.AddMessage($"Player '{playerConnect.Username}' connected to the server");
 
@@ -839,6 +896,7 @@ internal class ClientManager : IClientManager {
 
         // Clear the player from the player data mapping
         _playerData.Remove(id);
+        RefreshWaitingRoom();
 
         UiManager.InternalChatBox.AddMessage(
             playerDisconnect.TimedOut
@@ -1423,7 +1481,9 @@ internal class ClientManager : IClientManager {
 
         Logger.Info("Connection to server timed out, moving to main menu");
 
-        _uiManager.ReturnToMainMenuFromGame();
+        if (WaitingRoom.ReturnsToMenuOnDrop(_waiting)) {
+            _uiManager.ReturnToMainMenuFromGame();
+        }
 
         UiManager.InternalChatBox.AddMessage("You are disconnected from the server (server timed out)");
 

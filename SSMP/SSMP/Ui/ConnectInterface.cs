@@ -1173,6 +1173,8 @@ internal class ConnectInterface {
     /// <param name="tab">The tab to activate.</param>
     private void SwitchTab(Tab tab) {
         _activeTab = tab;
+        // (coop) the waiting room covers the tabs: a later switch (the matchmaking check's) waits for it to close
+        if (WaitingRoom.IsShown) return;
 
         // Hide lobby browsers and config panels if visible
         _lobbyBrowserPanel.Hide();
