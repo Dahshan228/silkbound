@@ -56,6 +56,7 @@
         <Compile Include="..\SSMP\Game\Server\CoopAutoSave.cs" Link="Linked\CoopAutoSave.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Action\PickRules.cs" Link="Linked\PickRules.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\Pieces.cs" Link="Linked\Pieces.cs"/>
+        <Compile Include="..\SSMP\Game\Client\WaitingRoom.cs" Link="Linked\WaitingRoom.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\UpdateOrder.cs" Link="Linked\UpdateOrder.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\ThrownCopies.cs" Link="Linked\ThrownCopies.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\CopyCulling.cs" Link="Linked\CopyCulling.cs"/>
