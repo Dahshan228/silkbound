@@ -19,7 +19,7 @@ public class BossRulePlugin : BaseUnityPlugin {
     /// server refuses a friend whose version differs, since synced values travel as positions in a list built into
     /// the mod.
     /// </summary>
-    internal const string Version = "0.3.23.2";
+    internal const string Version = "0.3.23.3";
 
     private BossRuleClientAddon? _client;
 
@@ -35,6 +35,8 @@ public class BossRulePlugin : BaseUnityPlugin {
         Marks.Init(Config, Logger, folder);
 
         var harmony = new Harmony("bossrule");
+        harmony.Patch(AccessTools.Method(typeof(GameManager), nameof(GameManager.SkipCutscene)),
+            prefix: new HarmonyMethod(typeof(SharedSkips), nameof(SharedSkips.SkipPrefix)));
         harmony.Patch(AccessTools.Method(typeof(Fsm), nameof(Fsm.ProcessEvent), [typeof(FsmEvent), typeof(FsmEventData)]),
             prefix: new HarmonyMethod(typeof(StartGate), nameof(StartGate.ProcessEventPrefix)));
         harmony.Patch(AccessTools.Method(typeof(BattleScene), nameof(BattleScene.StartBattle)),
@@ -111,6 +113,7 @@ public class BossRulePlugin : BaseUnityPlugin {
         _client?.Tick();
         if (_client?.Connected == true) CaravanRespawn.Tick();
         Marks.Tick(_client?.Connected == true);
+        if (_client?.Connected == true) SharedSkips.Tick();
         QuestRewards.Tick();
         GreetingFollow.Tick();
         FightFollow.Tick();
