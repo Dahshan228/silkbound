@@ -12,6 +12,7 @@ using SSMP.Api.Eventing.ServerEvents;
 using SSMP.Api.Server;
 using SSMP.Eventing;
 using SSMP.Eventing.ServerEvents;
+using SSMP.Game.Client;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Entity.Component;
 using SSMP.Game.Command.Server;
@@ -460,6 +461,8 @@ internal abstract class ServerManager : IServerManager {
     /// <param name="transportServer">The transport server to use.</param>
     public virtual void Start(int port, bool fullSynchronisation, IEncryptedTransportServer transportServer) {
         lock (_serverStateLock) {
+            // (coop) a server hosted from the game waits for its host's Start (the waiting room)
+            GameStarted = WaitingRoom.StartedAtLaunch(HostedFromGame);
             // Stop existing server (including deregistering commands)
             if (_netServer.IsStarted) {
                 Logger.Info("Server was running, shutting it down before starting");
@@ -478,6 +481,27 @@ internal abstract class ServerManager : IServerManager {
 
             // Start server again with given port
             _netServer.Start(port, transportServer);
+        }
+    }
+
+    /// <summary>
+    /// (coop) Whether the host has started the game: until then players who connect wait in the waiting room; after
+    /// it they enter at once. Set when the server starts (<see cref="WaitingRoom.StartedAtLaunch"/>).
+    /// </summary>
+    public bool GameStarted { get; private set; }
+
+    /// <summary>(coop) Whether this server is hosted from inside the game, whose host starts it from the waiting room.</summary>
+    protected virtual bool HostedFromGame => false;
+
+    /// <summary>
+    /// (coop) The host pressed Start: every connected player's game enters the save now (GameStart), and players who
+    /// connect later enter at once. Nothing when it has started already.
+    /// </summary>
+    public void StartGame() {
+        lock (_serverStateLock) {
+            if (GameStarted) return;
+            GameStarted = true;
+            _netServer.SetDataForAllClients(updateManager => updateManager.SetGameStart());
         }
     }
 
@@ -1717,6 +1741,7 @@ internal abstract class ServerManager : IServerManager {
         }
 
         serverInfo.PlayerInfos = playerInfo;
+        serverInfo.GameStarted = GameStarted;
 
         ApplyHeldSaveUpdates(netServerClient.Id, clientInfo);
 

@@ -569,6 +569,15 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// (coop) Set that the host started the game: a client waiting in the waiting room enters it.
+    /// </summary>
+    public void SetGameStart() {
+        lock (Lock) {
+            CurrentUpdatePacket.SetSendingPacketData(ClientUpdatePacketId.GameStart, new ReliableEmptyData());
+        }
+    }
+
+    /// <summary>
     /// Set that the client is disconnected from the server with the given reason.
     /// </summary>
     /// <param name="reason">The reason for the disconnect.</param>

@@ -98,4 +98,9 @@ internal enum ClientUpdatePacketId {
     /// Value in the save file has updated.
     /// </summary>
     SaveUpdate = 18,
+
+    /// <summary>
+    /// Notify that the host started the game: clients waiting in the waiting room enter it.
+    /// </summary>
+    GameStart = 19,
 }

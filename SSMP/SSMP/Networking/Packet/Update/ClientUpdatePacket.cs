@@ -47,6 +47,9 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<ChatMessage>();
             case ClientUpdatePacketId.SaveUpdate:
                 return new PacketDataCollection<SaveUpdate>();
+            // (coop) reliable: the default EmptyData is not, and a lost start would leave a player waiting
+            case ClientUpdatePacketId.GameStart:
+                return new ReliableEmptyData();
             default:
                 return new EmptyData();
         }
