@@ -63,6 +63,12 @@ internal class ServerInfo : IPacketData {
     /// </summary>
     public ulong RunId { get; set; }
 
+    /// <summary>
+    /// (coop) Whether the host has started the game: a player connecting before the start waits in the waiting room,
+    /// one connecting after it enters at once (accepted joins only, after <see cref="RunId"/>).
+    /// </summary>
+    public bool GameStarted { get; set; }
+
     /// <inheritdoc />
     public void WriteData(IPacket packet) {
         packet.Write((byte) ConnectionResult);
@@ -89,6 +95,7 @@ internal class ServerInfo : IPacketData {
             }
 
             packet.Write(RunId);
+            packet.Write(GameStarted);
 
             return;
         }
@@ -139,6 +146,7 @@ internal class ServerInfo : IPacketData {
             }
 
             RunId = packet.ReadULong();
+            GameStarted = packet.ReadBool();
 
             return;
         }

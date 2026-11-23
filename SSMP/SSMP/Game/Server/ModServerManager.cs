@@ -23,6 +23,9 @@ namespace SSMP.Game.Server;
 /// Specialization of <see cref="ServerManager"/> that adds handlers for the mod specific things.
 /// </summary>
 internal class ModServerManager : ServerManager {
+    /// <inheritdoc />
+    protected override bool HostedFromGame => true;
+
     /// <summary>
     /// The UiManager instance for registering events for starting and stopping a server.
     /// </summary>
