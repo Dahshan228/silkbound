@@ -121,10 +121,7 @@ internal class ServerSaveData {
             }
         }
 
-        var saveData = new Dictionary<ushort, byte[]>(GlobalSaveData);
-        foreach (var data in playerSaveData) {
-            saveData[data.Key] = data.Value;
-        }
+        var saveData = FirstJoinSave.Joined(GlobalSaveData, playerSaveData);
 
         // (coop, 0.3.22) the shared Collectables plus the player's own delivery items, every other one at 0
         if (CarriedApart(out var collectables)) {
