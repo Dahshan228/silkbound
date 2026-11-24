@@ -13,8 +13,8 @@ namespace BossRule;
 /// (Silkbound 0.3.24, shared economy) The group's cocoon. Its money, room and marker are shared values (SSMP), so every
 /// game spawns it when it loads that room. A death keeps the money of a cocoon not yet broken (<see cref="CocoonRule"/>:
 /// the game's own death sets the cocoon's money to the wallet). Another game's death or break shows here at once: the
-/// cocoon this game shows goes, the new one comes out if this game is in its room, and a break gives this player's
-/// spool back as breaking their own would. Each player breaks it with their own hits (remote hits stay off it,
+/// cocoon this game shows goes, the new one comes out if this game is in its room, and a break gives a player who died
+/// into it what breaking their own gives (9 silk, the spool mended: <see cref="CocoonRule.OwnRestore"/>). Each player breaks it with their own hits (remote hits stay off it,
 /// PersonalCocoon), and SSMP's claim on the break (ClaimHooks) pays it once when two break it at once.
 /// Only while connected with a shared wallet (full synchronisation).
 /// </summary>
@@ -27,6 +27,9 @@ internal static class SharedCocoon {
     // the cocoon last seen ("scene|marker"), and whether this game's own death or break made the change
     private static string? _seen;
     private static bool _own;
+
+    // whether this player died into the cocoon since it was last broken (another player's break gives their silk back)
+    private static bool _died;
 
     public static void Apply(Harmony harmony) {
         var die = AccessTools.Method(typeof(HeroController), "Die", [typeof(bool), typeof(bool)]);
@@ -45,20 +48,23 @@ internal static class SharedCocoon {
     /// <summary>The step of the game's death that moved the wallet into the cocoon: the old cocoon's money is kept.</summary>
     public static void DieStepPostfix((int Pool, int Wallet, string Key) __state) {
         var pd = PlayerData.instance;
-        if (Key(pd) != __state.Key) _own = true;  // this game's death moved the cocoon
+        if (Key(pd) != __state.Key) _own = _died = true;  // this game's death moved the cocoon
         if (!Shares() || !CocoonRule.DeathRan(__state.Pool, pd.HeroCorpseMoneyPool, __state.Wallet, pd.geo)) return;
         try {
             var deadPurse = Gameplay.DeadPurseTool is { } purse && purse.IsEquipped;
             (pd.HeroCorpseMoneyPool, pd.geo) =
                 CocoonRule.PoolAfterDeath(__state.Pool, __state.Wallet, deadPurse, Gameplay.DeadPurseHoldPercent);
-            _own = true;
+            _own = _died = true;
             Debug.Log($"[BossRule] Death: the cocoon holds {pd.HeroCorpseMoneyPool} ({__state.Pool} kept), wallet {pd.geo}");
         } catch (Exception e) {
             Debug.LogWarning($"[BossRule] The cocoon's money is the game's own: {e.GetBaseException().Message}");
         }
     }
 
-    public static void BrokenPrefix() => _own = true;
+    public static void BrokenPrefix() {
+        _own = true;
+        _died = false;  // the game's own break gives this player their silk
+    }
 
     private static string Key(PlayerData pd) =>
         (pd.HeroCorpseScene ?? "") + "|" + (pd.HeroCorpseMarkerGuid is { } guid ? Convert.ToBase64String(guid) : "");
@@ -85,11 +91,15 @@ internal static class SharedCocoon {
                 Object.Destroy(shown);
             }
             if (string.IsNullOrEmpty(pd.HeroCorpseScene)) {
-                Debug.Log("[BossRule] Another player broke the cocoon");
-                if (pd.IsSilkSpoolBroken && pd.silkMax > 9) {  // as HeroController.CocoonBroken
+                // what breaking their own gives (HeroController.CocoonBroken), to a player who died into it
+                var (silk, spool) = CocoonRule.OwnRestore(_died, pd.IsSilkSpoolBroken, pd.silkMax);
+                _died = false;
+                Debug.Log($"[BossRule] Another player broke the cocoon: silk back here {silk}, spool mended {spool}");
+                if (spool) {
                     pd.IsSilkSpoolBroken = false;
                     EventRegister.SendEvent(EventRegisterEvents.SpoolUnbroken);
                 }
+                if (silk && HeroController.SilentInstance is { } hero) hero.AddSilk(9, heroEffect: true);
             } else if (GameManager.SilentInstance is { } gm && pd.HeroCorpseScene == gm.sceneName) {
                 Spawn(pd);
             }
