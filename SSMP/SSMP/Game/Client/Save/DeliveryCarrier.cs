@@ -29,8 +29,11 @@ internal static partial class DeliveryCarrier {
     /// </summary>
     public static readonly string[] RosarySets = ["Rosary_Set_Medium", "Rosary_Set_Large"];
 
-    /// <summary>A player's own entries of the Collectables: the delivery items it carries, and the rosary sets.</summary>
-    public static HashSet<string> OwnNames(IEnumerable<string> carried) => [.. carried, .. RosarySets];
+    /// <summary>
+    /// A player's own entries of the Collectables: the delivery items it carries. (Silkbound 0.3.24) Not the rosary sets
+    /// any more: with one wallet for the group they are the group's like any item.
+    /// </summary>
+    public static HashSet<string> OwnNames(IEnumerable<string> carried) => [.. carried];
 
     /// <summary>An own entry of a player, as forwarded to the other games.</summary>
     public static string Tag(string entry, string player) => $"{entry}{TagMark}{player}";

@@ -2123,15 +2123,15 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Byte[]",
       "Additive": false,
-      "Kind": "Personal"
+      "Kind": "Shared"
     },
     "HeroCorpseMoneyPool": {
       "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
-      "Additive": false,
-      "Kind": "Personal"
+      "Additive": true,
+      "Kind": "Shared"
     },
     "HeroCorpseScene": {
       "Sync": true,
@@ -2139,7 +2139,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.String",
       "Additive": false,
-      "Kind": "Personal"
+      "Kind": "Shared"
     },
     "HeroCorpseType": {
       "Sync": true,
@@ -2147,7 +2147,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
       "Additive": false,
-      "Kind": "Personal"
+      "Kind": "Shared"
     },
     "HeroDeathScenePos": {
       "Sync": true,
@@ -3911,8 +3911,8 @@
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
-      "Additive": false,
-      "Kind": "Personal"
+      "Additive": true,
+      "Kind": "Shared"
     },
     "ShopkeeperQuestMentioned": {
       "Sync": true,
@@ -4030,7 +4030,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Byte[]",
       "Additive": true,
-      "Kind": "Item"
+      "Kind": "Personal"
     },
     "ToolKitUpgrades": {
       "Sync": true,
@@ -6897,8 +6897,8 @@
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
-      "Additive": false,
-      "Kind": "Personal"
+      "Additive": true,
+      "Kind": "Shared"
     },
     "gillyAct3Convo": {
       "Sync": true,
