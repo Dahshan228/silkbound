@@ -1,55 +1,58 @@
-# Silksong Together
+# Silkbound
 
-Play Hollow Knight: Silksong with 2 to 4 friends, on one shared save.
+**Silksong: complete co-op experience.** A co-op mod for Hollow Knight: Silksong, for playing the whole game
+together, from the opening to the credits. In development (private for now).
 
-It's an unofficial mod and a work in progress: Act 1 is tested with two players.
+Silkbound continues from [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23 by Ceplargo, which
+builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for Silksong. Its original README is kept
+in `docs/SilksongTogether-README.md`.
 
-## Get it
+## What Silkbound adds so far
 
-1. Open [Releases](https://github.com/Ceplargo/SilksongTogether/releases) and download the newest `SilksongCoop-<version>.zip`.
-2. Back up your saves, then unzip it into your game folder. `INSTALL.txt` in the zip walks you through every step.
-3. Everyone who plays together needs the same version.
+- **Waiting room.** The host picks the save and waits on the multiplayer menu, with everyone who has joined listed,
+  until they press Start. Then every player's game starts at the same moment. Someone who joins later, or reconnects
+  after a drop, goes straight in.
+- **A new game together.** Starting a new save from the waiting room plays the opening for everyone, together.
+- **Shared cutscenes.** When you are in the same cutscene, a skip by anyone skips it for everyone in it. A cutscene in
+  several parts, like the opening, skips one part per press, as in the game alone.
+- **Safer saves.** A player dropped while waiting is never sent through the game's save-on-quit, and a friend's game
+  never deletes the backups of its own save slots.
 
-You need the Steam version of the game, on Windows. Invites go through Steam.
+## Planned
 
-## Play together
+- **A shared economy.** One wallet (rosaries, shell shards), the same drops on every screen with each pickup taken
+  for everyone, and shared items and shop purchases, while each player keeps their own crest, tools and build.
 
-- **The host:** Start Multiplayer, open the Steam tab, choose + CREATE LOBBY with Visibility on Friends, and pick a save slot. Then press Y in the game, type `/invite` and pick your friends.
-- **Everyone else:** Start Multiplayer, then accept the host's invite in Steam.
+## Play
 
-## What's shared
-
-- **Shared:** the story, the world (doors, levers, things picked up in the world) and quests.
-- **Your own:** health and silk, where you are, your bench, your crest and tools, and your rosaries.
-- **Enemies and bosses** are the same fight for everyone in the room.
-- **Boss fights** start once everyone is in the arena. If you go down while a friend still fights, you watch until they win, then you're back with full health. A boss gets more health for each extra player, and the host can change that.
-- **Cutscenes:** many of Act 1's cutscenes play for everyone.
-
-## Known problems
-
-Each release lists its known problems and the small differences you may notice between players' screens.
-
-## Report a problem
-
-Open an [issue](https://github.com/Ceplargo/SilksongTogether/issues). Say what happened and roughly when, and attach your log file; `INSTALL.txt` says where to find it. Please send problems with this mod here, not to the authors of SSMP.
+Everyone who plays together installs the same release zip (its `INSTALL.txt` has the steps) and checks that the first
+line of `VERSION.txt` in the game folder matches. There is no public release yet.
 
 ## For developers
 
 | Folder | What it is | License |
 |---|---|---|
-| `BossRule/` | The add-on: boss fights, spectating, cutscenes | MIT (`LICENSE`) |
+| `BossRule/` | The add-on: boss fights, spectating, shared cutscenes and skips | MIT (`LICENSE`) |
 | `BossRule.Tests/` | Its unit tests | MIT (`LICENSE`) |
 | `SSMP/` | A modified copy of [SSMP](https://github.com/Extremelyd1/SSMP), based on its `world-sync` branch (commit `b62a2f4`). Every change is listed in `SSMP/CHANGES-COOP.md`. | LGPL-2.1 (`SSMP/LICENSE`) |
 
-To build it you need the .NET 9 SDK. The game's reference assemblies come from NuGet (`Silksong.GameLibs`).
+The `dev` branch holds the test harness: a helper plugin (CoopProbe) and scripts that run two copies of the game on
+one PC, one hosting and one joining through a simulated long-distance connection, and check boss fights, the waiting
+room and the shared cutscenes, plus the design notes and findings.
+
+To build you need the .NET 9 SDK. The game's reference assemblies come from NuGet (`Silksong.GameLibs`).
 
 1. Build SSMP: `dotnet build SSMP/SSMP.sln -c Release`. It writes `SSMP/bin/Release/netstandard2.1/SSMP.dll`.
 2. Build the add-on: `dotnet build BossRule/BossRule.csproj -c Release`.
+3. Tests: `dotnet test SSMP/SSMP.Tests` and `dotnet test BossRule.Tests`.
 
-## Credits
+## Credits and licenses
 
-- [SSMP](https://github.com/Extremelyd1/SSMP) by Extremelyd1 and its contributors: the multiplayer mod this builds on, including its enemy and world sync work.
+- [Silksong Together](https://github.com/Ceplargo/SilksongTogether) by Ceplargo: the co-op mod Silkbound continues
+  from (MIT, `LICENSE`).
+- [SSMP](https://github.com/Extremelyd1/SSMP) by Extremelyd1 and its contributors: the multiplayer mod underneath,
+  including its enemy and world sync (LGPL-2.1, `SSMP/LICENSE`; our changes are in `SSMP/CHANGES-COOP.md`).
 - [BepInEx](https://github.com/BepInEx/BepInEx): the mod loader.
-- The code was written with [Claude](https://claude.ai), Anthropic's AI, which is co-author of the commits here.
+- Written with [Claude](https://claude.ai), Anthropic's AI, co-author of the commits here.
 
-This project is not made by, or affiliated with, SSMP's authors or Team Cherry.
+Silkbound is not made by, or affiliated with, Team Cherry, SSMP's authors or Silksong Together's author.
