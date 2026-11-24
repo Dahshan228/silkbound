@@ -27,15 +27,11 @@ internal class ServerSaveData {
     private static readonly ushort SteelSoulIndex;
 
     /// <summary>
-    /// Player values that a player joining for the first time does not copy from the host: their rosaries, shell
-    /// shards and death cocoon start empty.
+    /// Player values that a player joining for the first time does not copy from the host. (Silkbound 0.3.24) None now:
+    /// the rosaries, shell shards and death cocoon are the group's shared values (the shared economy), so a first join
+    /// gets them as everyone has them.
     /// </summary>
-    private static readonly Dictionary<string, object> FirstJoinResetValues = new() {
-        ["geo"] = 0,
-        ["ShellShards"] = 0,
-        ["HeroCorpseMoneyPool"] = 0,
-        ["HeroCorpseScene"] = ""
-    };
+    private static readonly Dictionary<string, object> FirstJoinResetValues = new();
 
     /// <summary>
     /// The encoded values of <see cref="FirstJoinResetValues"/>, mapped by save data index.

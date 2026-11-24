@@ -76,17 +76,20 @@ public class DeliveryCarrierTests {
     }
 
     [Fact]
-    public void A_rosary_set_is_each_players_own() {
-        // (0.3.22, A2) each player in the game is paid its own set: shared, two payments would make two for everyone
+    public void A_rosary_set_is_the_groups_with_one_wallet() {
+        // (Silkbound 0.3.24, shared economy) one wallet for the group, and a quest's rosaries paid once: the rosary sets
+        // are the group's like any item (0.3.22's A2 paid each player its own set); a carried delivery item stays own
         var own = DeliveryCarrier.OwnNames([Supplies]);
-        Assert.Contains("Rosary_Set_Medium", own);
-        Assert.Contains("Rosary_Set_Large", own);
+        Assert.DoesNotContain("Rosary_Set_Medium", own);
+        Assert.DoesNotContain("Rosary_Set_Large", own);
         Assert.Contains(Supplies, own);
         var (shared, owned) = DeliveryCarrier.Split([new EntryChange("Rosary_Set_Medium", "Amount", 1)], own);
-        Assert.Empty(shared);
-        Assert.Single(owned);
-        // a player with no store of its own joins with none, whatever its own game held: an old save's friend starts at 0
-        Assert.Equal(0, Amounts(DeliveryCarrier.JoinSnapshot(Snapshot(("Rosary_Set_Medium", 2)), null, own, Spec))["Rosary_Set_Medium"]);
+        Assert.Single(shared);
+        Assert.Empty(owned);
+        // a joiner gets the group's rosary sets; a carried item of its own still starts at 0 with no store of its own
+        var joined = Amounts(DeliveryCarrier.JoinSnapshot(Snapshot(("Rosary_Set_Medium", 2), (Supplies, 5)), null, own, Spec));
+        Assert.Equal(2, joined["Rosary_Set_Medium"]);
+        Assert.Equal(0, joined[Supplies]);
     }
 
     [Fact]
