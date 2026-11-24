@@ -28,6 +28,11 @@ internal static class SharedCocoon {
     private static string? _seen;
     private static bool _own;
 
+    // the values the key was made from: a change replaces them (new string, new array), so a frame that kept both makes
+    // no key (no string a frame)
+    private static string? _seenScene;
+    private static byte[]? _seenGuid;
+
     // whether this player died into the cocoon since it was last broken (another player's break gives their silk back)
     private static bool _died;
 
@@ -76,6 +81,11 @@ internal static class SharedCocoon {
             _seen = null;
             return;
         }
+        if (_seen != null && ReferenceEquals(pd.HeroCorpseScene, _seenScene) && ReferenceEquals(pd.HeroCorpseMarkerGuid, _seenGuid)) {
+            return;
+        }
+        _seenScene = pd.HeroCorpseScene;
+        _seenGuid = pd.HeroCorpseMarkerGuid;
         var key = Key(pd);
         if (key == _seen) return;
         var first = _seen == null;
