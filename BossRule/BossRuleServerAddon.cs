@@ -83,6 +83,20 @@ internal class BossRuleServerAddon : ServerAddon {
             }
         });
 
+        // (Silkbound 0.3.24) A coin's first take goes to every other player, whose games remove that coin unpaid; a take
+        // that came second goes back to its taker, whose game takes the money back (each coin pays the wallet once)
+        var coins = new CoinClaims();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        receiver.RegisterPacketHandler<CoinTake>(BossPacketId.CoinTake, (id, take) => {
+            if (coins.First(take.Source + "|" + take.Number, clock.Elapsed.TotalSeconds)) {
+                var others = serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray();
+                if (others.Length > 0) _sender.SendCollectionData(BossPacketId.CoinTake, take, others);
+            } else {
+                take.Refused = true;
+                _sender.SendCollectionData(BossPacketId.CoinTake, take, id);
+            }
+        });
+
         // (0.3.21) A toll's payment sound goes to every other player: a game whose machine still waits plays it
         receiver.RegisterPacketHandler<TollCoins>(BossPacketId.TollCoins, (id, packet) => {
             var others = serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray();

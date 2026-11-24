@@ -688,6 +688,8 @@ internal class ClientManager : IClientManager {
 
         // Note whether full synchronization is enabled
         _fullSynchronisation = serverInfo.FullSynchronisation;
+        // (Silkbound 0.3.24) the wallet is shared with full synchronisation: coins are matched only then
+        Economy.KillDrops.WalletShared = _fullSynchronisation;
 
         // Register hooks and packet handlers before we load into the game
         RegisterHooks();

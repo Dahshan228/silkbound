@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Economy;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
@@ -99,6 +100,12 @@ internal class HealthManagerComponent : EntityComponent {
     /// Boolean indicating whether the health manager of the client entity is allowed to die.
     /// </summary>
     private bool _allowDeath;
+
+    /// <summary>(Silkbound 0.3.24) The money perks of the player whose received hit is being applied (it may kill).</summary>
+    private byte? _remotePerks;
+
+    /// <summary>(Silkbound 0.3.24) Picks a kill's drop id in the scene host's game (KillDrops).</summary>
+    private static readonly System.Random DropIds = new();
 
     /// <summary>
     /// MonoMod hook for HealthManager.Die.
@@ -321,7 +328,11 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         _hostCorpse = null;
-        InvokeOrig();
+        // (Silkbound 0.3.24) the kill's drops: an id every game seeds the death and its coins from, with the killer's
+        // money perks (another player's when their received hit killed it here)
+        var dropId = DropIds.Next();
+        var perks = _remotePerks ?? KillDrops.OwnPerks();
+        KillDrops.Run(self, dropId, perks, InvokeOrig);
 
         var data = ObjectPool<EntityNetworkData>.Get();
         data.Type = EntityComponentType.Death;
@@ -354,6 +365,8 @@ internal class HealthManagerComponent : EntityComponent {
         // A scripted death can mark it dead while its native animation still runs.
         data.Packet.Write(SpecialDeath.UsesRegularPath(self.isDead, self.hasSpecialDeath, overrideSpecialDeath,
             _followsScriptedDeath));
+        data.Packet.Write(dropId);
+        data.Packet.Write(perks);
 
         _hostCorpse = null;
 
@@ -441,6 +454,7 @@ internal class HealthManagerComponent : EntityComponent {
             hpData.Packet.Write(_pendingStun);
             var sentKind = newHp < previousHp ? HitKind.ForDrop(_pendingKind, _pendingKindFrame, Time.frameCount) : HitKind.None;
             hpData.Packet.Write(sentKind);
+            hpData.Packet.Write(KillDrops.OwnPerks());
 
             SendData(hpData);
             if (LogsHealth) {
@@ -512,6 +526,8 @@ internal class HealthManagerComponent : EntityComponent {
                 }
 
                 var regularDeath = data.Packet.ReadBool();
+                var dropId = data.Packet.ReadInt();
+                var perks = data.Packet.ReadByte();
 
                 // Set a boolean to indicate that the client health manager is allowed to execute the Die method
                 _allowDeath = true;
@@ -525,7 +541,7 @@ internal class HealthManagerComponent : EntityComponent {
                 // (coop) its death leaves out the hit sounds this game's own killing hit just played (KillSounds)
                 if (SkipsKillRepeats()) KillSounds.Seen.BeginDeath(client.GetInstanceID(), Time.unscaledTimeAsDouble);
                 try {
-                    client.Die(attackDirection, attackType, ignoreEvasion);
+                    KillDrops.Run(client, dropId, perks, () => client.Die(attackDirection, attackType, ignoreEvasion));
                 } finally {
                     KillSounds.Seen.EndDeath();
                 }
@@ -631,6 +647,7 @@ internal class HealthManagerComponent : EntityComponent {
         var healthEpoch = data.Packet.ReadUInt();
         var stun = data.Packet.ReadFloat();
         var kind = data.Packet.ReadInt();
+        var perks = data.Packet.ReadByte();
 
         if (alreadyInSceneUpdate) {
             ResetHealthOrderingForEpoch(healthEpoch);
@@ -678,7 +695,12 @@ internal class HealthManagerComponent : EntityComponent {
             }
 
             var before = GetCurrentHp();
-            ApplyHp(currentHp + change, triggerHostDeath: true);
+            _remotePerks = perks;
+            try {
+                ApplyHp(currentHp + change, triggerHostDeath: true);
+            } finally {
+                _remotePerks = null;
+            }
             if (merges) {
                 _lastHp = lastSent + change;
             }
