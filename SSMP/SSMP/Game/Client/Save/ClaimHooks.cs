@@ -12,7 +12,7 @@ namespace SSMP.Game.Client.Save;
 /// <summary>
 /// (coop) The one-of-a-kind action this player's game is doing, by its marker (decision "The lock"): a mask shard's
 /// pickup (pb:scene:object), a wish handed in or its items deposited (quest:name), or a one-of-a-kind shop item bought
-/// (shop:item). Each save
+/// (shop:item), or (Silkbound 0.3.24) the group's cocoon broken (cocoon:scene:money). Each save
 /// update of the action's own changes (ActionClaims.Owns) the game sends while it is open carries the marker, so the
 /// server keeps the action for the first player whose changes for it arrive and puts a second player's game back. It
 /// stays open while the hero is held (the shard's animation, the board's prompts, the shop's menu, however long a player
@@ -42,6 +42,7 @@ internal static class ClaimHooks {
     private static Hook? _consumeHook;
     private static Hook? _purchaseHook;
     private static Hook? _pickupHook;
+    private static Hook? _cocoonHook;
 
     private static (string Marker, string? Own, string Room, float Opened, float BusyUntil)? _open;
 
@@ -87,6 +88,10 @@ internal static class ClaimHooks {
             _pickupHook ??= new Hook(
                 typeof(SendEventToRegister).GetMethod(nameof(SendEventToRegister.OnEnter))!, SendEventToRegisterOnEnter
             );
+            _cocoonHook ??= new Hook(
+                typeof(HeroController).GetMethod(nameof(HeroController.CocoonBroken), [typeof(bool), typeof(bool)])!,
+                CocoonBroken
+            );
         } catch (Exception e) {
             Logger.Error($"Could not hook the one-of-a-kind actions, each player's counts as before:\n{e}");
         }
@@ -98,7 +103,8 @@ internal static class ClaimHooks {
         _consumeHook?.Dispose();
         _purchaseHook?.Dispose();
         _pickupHook?.Dispose();
-        _endQuestHook = _consumeHook = _purchaseHook = _pickupHook = null;
+        _cocoonHook?.Dispose();
+        _endQuestHook = _consumeHook = _purchaseHook = _pickupHook = _cocoonHook = null;
         _open = null;
     }
 
@@ -209,5 +215,20 @@ internal static class ClaimHooks {
         }
 
         orig(self);
+    }
+
+    /// <summary>
+    /// (Silkbound 0.3.24) The group's cocoon broken in this game: its money goes into the shared wallet (the game's own
+    /// code), marked by the cocoon, so two players breaking it at once in their games pay it once (the second's wallet
+    /// and cocoon money are put back).
+    /// </summary>
+    private static void CocoonBroken(Action<HeroController, bool, bool> orig, HeroController self, bool doAirPause,
+        bool forceCanBind) {
+        var pd = PlayerData.instance;
+        if (!string.IsNullOrEmpty(pd.HeroCorpseScene)) {
+            Open($"cocoon:{pd.HeroCorpseScene}:{pd.HeroCorpseMoneyPool}", nameof(PlayerData.HeroCorpseMoneyPool));
+        }
+
+        orig(self, doAirPause, forceCanBind);
     }
 }

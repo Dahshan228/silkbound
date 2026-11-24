@@ -96,6 +96,7 @@ public class BossRulePlugin : BaseUnityPlugin {
             prefix: new HarmonyMethod(typeof(GreetingFollow), nameof(GreetingFollow.VoicePrefix)));
         DialogueHooks.Apply(harmony);
         SharedCoins.Apply(harmony);
+        SharedCocoon.Apply(harmony);
         DialogueOverlay.Make();
         // SSMP's two copy dispatchers: a mark's record has the last 10 s of copied actions
         var ssmp = typeof(ClientAddon).Assembly;
@@ -116,6 +117,7 @@ public class BossRulePlugin : BaseUnityPlugin {
         Marks.Tick(_client?.Connected == true);
         if (_client?.Connected == true) SharedSkips.Tick();
         QuestRewards.Tick();
+        SharedCocoon.Tick(_client?.Connected == true);
         GreetingFollow.Tick();
         FightFollow.Tick();
     }
