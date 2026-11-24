@@ -341,7 +341,9 @@ internal class HealthManagerComponent : EntityComponent {
         _hostCorpse = null;
         // (Silkbound 0.3.24) the kill's drops: an id every game seeds the death and its coins from, with the killer's
         // money perks (another player's when their received hit killed it here)
-        var dropId = DropIds.Next();
+        // a Die on an enemy already dead (it returns at once) keeps its kill's id: a new one would reach a copy whose corpse
+        // has not landed yet and pair its coins with nothing
+        var dropId = self.isDead && KillDrops.TryGet(self, out var killed) ? killed : DropIds.Next();
         var perks = _remotePerks ?? KillDrops.OwnPerks();
         var counts = DropCounts.Select(count => count(self)).ToArray();
         KillDrops.Run(self, dropId, perks, InvokeOrig);
