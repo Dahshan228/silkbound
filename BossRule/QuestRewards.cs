@@ -7,8 +7,9 @@ namespace BossRule;
 /// (its game's TryEndQuest ends it), the other games get the quest note DialogueHooks already sends, and each pays this
 /// player the quest's reward through the game's own Get: money (rosaries, shell shards: a CurrencyCollectable) and the
 /// rosary sets, which SSMP keeps as each player's own (DeliveryCarrier.RosarySets). A one-of-a-kind reward is never paid
-/// again: shared items already reach every game. A player not in the game gets nothing (the owner's pick). The Unity
-/// side is in QuestRewards.Game.cs.
+/// again: shared items already reach every game. A player not in the game gets nothing (the owner's pick). (Silkbound
+/// 0.3.24) With one wallet (full synchronisation) the money and the rosary sets are the group's: the hand-in's own Get
+/// paid everyone, so nothing is paid again. The Unity side is in QuestRewards.Game.cs.
 /// </summary>
 internal static partial class QuestRewards {
     /// <summary>The money class of the game's rewards.</summary>
@@ -48,6 +49,8 @@ internal static partial class QuestRewards {
     /// <param name="rewardClass">The reward item's class name.</param>
     /// <param name="rewardName">The reward item's asset name.</param>
     /// <param name="unique">Whether the reward is one of a kind.</param>
-    public static bool PaysOthers(string? rewardClass, string? rewardName, bool unique) =>
-        !unique && (rewardClass == Money || rewardName != null && RosarySets.Contains(rewardName));
+    /// <param name="walletShared">(Silkbound 0.3.24) Whether the wallet and the rosary sets are the group's: the
+    /// hand-in's own Get paid everyone, so nothing is paid again.</param>
+    public static bool PaysOthers(string? rewardClass, string? rewardName, bool unique, bool walletShared = false) =>
+        !walletShared && !unique && (rewardClass == Money || rewardName != null && RosarySets.Contains(rewardName));
 }

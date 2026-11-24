@@ -22,6 +22,14 @@ public class QuestRewardsTests {
         Assert.False(QuestRewards.PaysOthers("CurrencyCollectable", "Money Reward", unique: true));
     }
 
+    // (Silkbound 0.3.24) one wallet and shared rosary sets: the hand-in's own Get paid the group already
+    [Fact]
+    public void Money_rewards_are_paid_once_with_one_wallet() {
+        Assert.False(QuestRewards.PaysOthers("CurrencyCollectable", "Money Reward", unique: false, walletShared: true));
+        Assert.False(QuestRewards.PaysOthers("CollectableItemBasic", "Rosary_Set_Medium", unique: false, walletShared: true));
+        Assert.False(QuestRewards.PaysOthers("CollectableItemBasic", "Heart Piece", unique: false, walletShared: true));
+    }
+
     [Fact]
     public void A_quest_with_no_reward_pays_nothing() => Assert.False(QuestRewards.PaysOthers(null, null, unique: false));
 
