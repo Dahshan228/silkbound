@@ -361,7 +361,16 @@ internal class FightFrame : BossPacket {
 internal class CutsceneSkip : BossPacket {
     public string Scene = "";
 
-    public override void WriteData(IPacket packet) => packet.Write(Scene);
+    /// <summary>The sender's skips in that room's cutscene with this one (SharedSkip: a part per skip).</summary>
+    public ushort Count;
 
-    public override void ReadData(IPacket packet) => Scene = packet.ReadString();
+    public override void WriteData(IPacket packet) {
+        packet.Write(Scene);
+        packet.Write(Count);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Scene = packet.ReadString();
+        Count = packet.ReadUShort();
+    }
 }
