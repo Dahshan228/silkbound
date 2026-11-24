@@ -1,6 +1,6 @@
 # Silkbound
 
-**Silksong: complete co-op experience.** A co-op mod for Hollow Knight: Silksong, for playing the whole game
+**Silkbound: complete co-op experience.** A co-op mod for Hollow Knight: Silksong, for playing the whole game
 together, from the opening to the credits. In development (private for now).
 
 Silkbound continues from [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23 by Ceplargo, which
