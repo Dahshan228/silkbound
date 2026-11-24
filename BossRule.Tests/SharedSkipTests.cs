@@ -20,7 +20,7 @@ public class SharedSkipTests {
     [Fact]
     public void A_held_skip_applies_once_skippable_within_10_s() {
         var skip = new SharedSkip();
-        skip.Received("A", 0);
+        skip.Received("A", 1, 0);
         Assert.False(skip.TakeDue("A", inCutscene: true, skippable: false, now: 3));
         Assert.True(skip.TakeDue("A", inCutscene: true, skippable: true, now: 9.5));
     }
@@ -29,16 +29,55 @@ public class SharedSkipTests {
     [Fact]
     public void A_held_skip_is_dropped_after_10_s() {
         var skip = new SharedSkip();
-        skip.Received("A", 0);
+        skip.Received("A", 1, 0);
         Assert.False(skip.TakeDue("A", inCutscene: true, skippable: true, now: 10.5));
     }
 
-    // both pressed: each game skips once, never the cutscene after
     [Fact]
     public void A_skip_is_used_once() {
         var skip = new SharedSkip();
-        skip.Received("A", 0);
+        skip.Received("A", 1, 0);
         Assert.True(skip.TakeDue("A", inCutscene: true, skippable: true, now: 1));
         Assert.False(skip.TakeDue("A", inCutscene: true, skippable: true, now: 2));
+    }
+
+    // a cutscene of several parts (the opening: one skip skips one part): both pressing for the same part skip it once,
+    // never the part after (each game's own press, then the other's, skipped two parts)
+    [Fact]
+    public void Both_pressing_for_the_same_part_skips_it_once() {
+        var skip = new SharedSkip();
+        Assert.Equal(1, skip.OwnSkip("A"));
+        skip.Received("A", 1, 0);
+        Assert.False(skip.TakeDue("A", inCutscene: true, skippable: true, now: 1));
+    }
+
+    // a game behind by two skips catches up, one part at a time
+    [Fact]
+    public void A_game_behind_catches_up_one_skip_at_a_time() {
+        var skip = new SharedSkip();
+        skip.Received("A", 2, 0);
+        Assert.True(skip.TakeDue("A", inCutscene: true, skippable: true, now: 1));
+        Assert.True(skip.TakeDue("A", inCutscene: true, skippable: true, now: 2));
+        Assert.False(skip.TakeDue("A", inCutscene: true, skippable: true, now: 3));
+    }
+
+    // the count starts again in each room's cutscene (the game checks each frame, so it is in B before B's skips come)
+    [Fact]
+    public void Skips_are_counted_per_room() {
+        var skip = new SharedSkip();
+        skip.OwnSkip("A");
+        Assert.False(skip.TakeDue("B", inCutscene: true, skippable: true, now: 0));
+        skip.Received("B", 1, 0);
+        Assert.True(skip.TakeDue("B", inCutscene: true, skippable: true, now: 1));
+    }
+
+    // a skip from a cutscene in another room leaves this room's count alone (three players, two cutscenes)
+    [Fact]
+    public void Another_rooms_skips_do_not_touch_this_rooms_count() {
+        var skip = new SharedSkip();
+        skip.OwnSkip("A");
+        skip.Received("B", 5, 0);
+        skip.Received("A", 1, 0);
+        Assert.False(skip.TakeDue("A", inCutscene: true, skippable: true, now: 1));
     }
 }

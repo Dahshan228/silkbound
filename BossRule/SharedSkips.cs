@@ -11,8 +11,10 @@ namespace BossRule;
 /// that came from another game is never sent on, so none echoes back or skips the cutscene after.
 /// </summary>
 internal static class SharedSkips {
-    /// <summary>Sends this game's skip of a cutscene in that room (set by the client add-on, while connected).</summary>
-    public static Action<string>? Send;
+    /// <summary>
+    /// Sends this game's skip of a cutscene in that room, with its count of skips there (set by the client add-on).
+    /// </summary>
+    public static Action<string, int>? Send;
 
     private static readonly SharedSkip Pending = new();
 
@@ -23,7 +25,8 @@ internal static class SharedSkips {
     // ReSharper disable once InconsistentNaming: Harmony binds it by name
     public static bool SkipPrefix(GameManager __instance) {
         if (!_applyingReceived && __instance.GameState == GameState.CUTSCENE) {
-            Send?.Invoke(SceneManager.GetActiveScene().name);
+            var scene = SceneManager.GetActiveScene().name;
+            Send?.Invoke(scene, Pending.OwnSkip(scene));
         }
 
         return true;
@@ -31,7 +34,7 @@ internal static class SharedSkips {
 
     /// <summary>Another game's skip of a cutscene in that room.</summary>
     public static void Received(CutsceneSkip packet) =>
-        Pending.Received(packet.Scene, UnityEngine.Time.unscaledTimeAsDouble);
+        Pending.Received(packet.Scene, packet.Count, UnityEngine.Time.unscaledTimeAsDouble);
 
     /// <summary>Each frame: a pending skip skips this game's cutscene in that room once it is skippable.</summary>
     public static void Tick() {
