@@ -4,8 +4,7 @@
 together, from the opening to the credits. In development (private for now).
 
 Silkbound continues from [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23 by Ceplargo, which
-builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for Silksong. Its original README is kept
-in `docs/SilksongTogether-README.md`.
+builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for Silksong.
 
 ## What Silkbound adds so far
 
