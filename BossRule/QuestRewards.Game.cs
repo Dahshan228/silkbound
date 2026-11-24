@@ -83,7 +83,7 @@ internal static partial class QuestRewards {
     private static void Pay(string questKey) {
         try {
             if (QuestManager.GetQuest(questKey) is not { } quest || quest.RewardItem is not { } reward ||
-                !PaysOthers(reward.GetType().Name, reward.name, reward.IsUnique)) {
+                !PaysOthers(reward.GetType().Name, reward.name, reward.IsUnique, SSMP.Game.Client.Economy.KillDrops.WalletShared)) {
                 return;
             }
 
