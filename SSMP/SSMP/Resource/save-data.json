@@ -2155,7 +2155,7 @@
       "IgnoreSceneHost": true,
       "VarType": "SSMP.Math.Vector2",
       "Additive": false,
-      "Kind": "Personal"
+      "Kind": "Shared"
     },
     "HeroDeathSceneSize": {
       "Sync": true,
@@ -2163,7 +2163,7 @@
       "IgnoreSceneHost": true,
       "VarType": "SSMP.Math.Vector2",
       "Additive": false,
-      "Kind": "Personal"
+      "Kind": "Shared"
     },
     "HuntressQuestOffered": {
       "Sync": true,

@@ -39,6 +39,9 @@ public class SharedEconomyRulesTests {
         Assert.Equal("Shared", Kind("HeroCorpseScene"));
         Assert.Equal("Shared", Kind("HeroCorpseType"));
         Assert.Equal("Shared", Kind("HeroCorpseMarkerGuid"));
+        // where it lies in a room without a corpse marker, and the map's corpse icon
+        Assert.Equal("Shared", Kind("HeroDeathScenePos"));
+        Assert.Equal("Shared", Kind("HeroDeathSceneSize"));
     }
 
     // with one wallet the rosary sets (rosaries kept as items) are the group's like any item
