@@ -704,8 +704,7 @@ internal class ClientManager : IClientManager {
                 // (coop) before the host's start the player waits in the waiting room, and the save is set as it
                 // enters (OnGameStart)
                 if (WaitingRoom.OnConnect(false, true, serverInfo.GameStarted) == ConnectStep.EnterNow) {
-                    _saveManager.SetSaveWithData(serverInfo.CurrentSave);
-                    _uiManager.EnterGameFromMultiplayerMenu(serverInfo.CurrentSave.NewForPlayer);
+                    EnterJoinedGame(serverInfo.CurrentSave);
                 } else {
                     _waitingSave = serverInfo.CurrentSave;
                     _waiting = true;
@@ -832,6 +831,21 @@ internal class ClientManager : IClientManager {
 
         var save = _waitingSave!;
         _waitingSave = null;
+        EnterJoinedGame(save);
+    }
+
+    /// <summary>
+    /// (coop) A joiner enters the server's save: a new game of its own starts from a new PlayerData, as the game's
+    /// StartNewGame makes one (the join path runs only its load, RunStartNewGame), not from the save the menu last
+    /// loaded (a co-op session's or the player's own), which carried into the opening.
+    /// </summary>
+    private void EnterJoinedGame(CurrentSave save) {
+        if (save.NewForPlayer) {
+            var gm = global::GameManager.instance;
+            gm.playerData = PlayerData.CreateNewSingleton(addEditorOverrides: false);
+            gm.inputHandler.RefreshPlayerData();
+        }
+
         _saveManager.SetSaveWithData(save);
         _uiManager.EnterGameFromMultiplayerMenu(save.NewForPlayer);
     }
