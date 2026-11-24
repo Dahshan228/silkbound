@@ -16,11 +16,11 @@ builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for S
   several parts, like the opening, skips one part per press, as in the game alone.
 - **Safer saves.** A player dropped while waiting is never sent through the game's save-on-quit, and a friend's game
   never deletes the backups of its own save slots.
-
-## Planned
-
-- **A shared economy.** One wallet (rosaries, shell shards), the same drops on every screen with each pickup taken
-  for everyone, and shared items and shop purchases, while each player keeps their own crest, tools and build.
+- **A shared economy** (0.3.24). One wallet for rosaries and shell shards. An enemy's drop shows the same coins on
+  every screen, and a coin one player picks up disappears for everyone and pays once. Quest money is paid once, shops
+  and items are shared, and each player keeps their own crest and equipped tools. A money tool (the thief's charm, the
+  bone necklace) counts for whoever lands the kill. A death puts the wallet into a cocoon every player sees and anyone
+  can break; a second death before it is broken keeps the first's money in it.
 
 ## Play
 
