@@ -26,4 +26,22 @@ internal static class FirstJoinSave {
 
         return data;
     }
+
+    /// <summary>
+    /// (Silkbound 0.3.24) A player's save: the shared values, then the player's own. A value the save shares is the
+    /// group's even where the player's store still holds an old copy of it (kept while that value was per player, before
+    /// a build shared it: a joiner's own 0 shell shards hid the group's 3).
+    /// </summary>
+    public static Dictionary<ushort, byte[]> Joined(
+        IReadOnlyDictionary<ushort, byte[]> global,
+        IReadOnlyDictionary<ushort, byte[]> player
+    ) {
+        var data = new Dictionary<ushort, byte[]>();
+        foreach (var pair in global) data[pair.Key] = pair.Value;
+        foreach (var pair in player) {
+            if (!global.ContainsKey(pair.Key)) data[pair.Key] = pair.Value;
+        }
+
+        return data;
+    }
 }
