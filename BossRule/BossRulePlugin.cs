@@ -95,6 +95,7 @@ public class BossRulePlugin : BaseUnityPlugin {
                 [typeof(RandomAudioClipTable), typeof(UnityEngine.Vector3), typeof(UnityEngine.AudioSource), typeof(NPCSpeakingAudio)]),
             prefix: new HarmonyMethod(typeof(GreetingFollow), nameof(GreetingFollow.VoicePrefix)));
         DialogueHooks.Apply(harmony);
+        SharedCoins.Apply(harmony);
         DialogueOverlay.Make();
         // SSMP's two copy dispatchers: a mark's record has the last 10 s of copied actions
         var ssmp = typeof(ClientAddon).Assembly;

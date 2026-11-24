@@ -21,7 +21,8 @@ internal enum BossPacketId {
     TollCoins,
     Greeting,
     Fight,
-    CutsceneSkip
+    CutsceneSkip,
+    CoinTake
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -52,6 +53,8 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.Fight => new PacketDataCollection<FightFrame>(),
         // (coop, 0.3.23.3) the default below is Outcome: a missing case would read a skip as an outcome
         BossPacketId.CutsceneSkip => new CutsceneSkip(),
+        // (Silkbound 0.3.24) a collection: a magnet pulls several coins in in one frame
+        BossPacketId.CoinTake => new PacketDataCollection<CoinTake>(),
         _ => new Outcome()
     };
 
@@ -372,5 +375,37 @@ internal class CutsceneSkip : BossPacket {
     public override void ReadData(IPacket packet) {
         Scene = packet.ReadString();
         Count = packet.ReadUShort();
+    }
+}
+
+/// <summary>
+/// (Silkbound 0.3.24) A coin taken (<see cref="SharedCoins"/>): from the taker's game to the server; from the server to
+/// every other connected player when it is the coin's first take (their games remove it, unpaid), or back to the taker
+/// (Refused) when another game's came first (its game takes the money back).
+/// </summary>
+internal class CoinTake : BossPacket {
+    public string Room = "";
+    public string Source = "";
+    public int Number;
+    public int Amount;
+    public byte Type;
+    public bool Refused;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Room);
+        packet.Write(Source);
+        packet.Write(Number);
+        packet.Write(Amount);
+        packet.Write(Type);
+        packet.Write(Refused);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Room = packet.ReadString();
+        Source = packet.ReadString();
+        Number = packet.ReadInt();
+        Amount = packet.ReadInt();
+        Type = packet.ReadByte();
+        Refused = packet.ReadBool();
     }
 }

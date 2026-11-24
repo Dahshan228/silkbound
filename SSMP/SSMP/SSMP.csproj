@@ -40,6 +40,8 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="SSMPServer"/>
+        <!-- (Silkbound 0.3.24) BossRule's shared coins read a kill's id and perks (KillDrops, CoinPlan) -->
+        <InternalsVisibleTo Include="BossRule"/>
     </ItemGroup>
 
     <ItemGroup>

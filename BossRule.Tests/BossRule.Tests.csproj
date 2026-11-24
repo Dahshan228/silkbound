@@ -10,6 +10,7 @@
     <ItemGroup>
         <Compile Include="..\BossRule\WaitRule.cs" Link="WaitRule.cs"/>
         <Compile Include="..\BossRule\SharedSkip.cs" Link="SharedSkip.cs"/>
+        <Compile Include="..\BossRule\CoinLedger.cs" Link="CoinLedger.cs"/>
         <Compile Include="..\BossRule\HiddenArea.cs" Link="HiddenArea.cs"/>
         <Compile Include="..\BossRule\DropRule.cs" Link="DropRule.cs"/>
         <Compile Include="..\BossRule\CaravanRule.cs" Link="CaravanRule.cs"/>
