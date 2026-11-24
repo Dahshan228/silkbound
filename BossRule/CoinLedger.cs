@@ -88,3 +88,20 @@ internal sealed class CoinClaims {
         foreach (var key in old) _at.Remove(key);
     }
 }
+
+/// <summary>
+/// (Silkbound 0.3.24, final review #1, #2) Which money flings are shared. Only a synced enemy's kill: every game runs its
+/// death from the scene host's word and seeds the fling from the kill's id, so its coins match. A room object's fling
+/// (a rosary deposit, a cache, a pot, the hero's thief-charm loss) comes out in the game whose own player hit it, unshared,
+/// and pays once there; another player's hit (the copy of their swing, SSMP's replayed rosary hit) flings nothing here.
+/// Numbered per visit, those drifted between games (a player entering late paid later hits twice) and each player's own
+/// thief-charm coins shared one key. Unity-free.
+/// </summary>
+internal static class CoinRule {
+    public enum Fling { Shared, Own, None }
+
+    /// <param name="kill">The kill's source during HealthManager.SpawnCurrency, "" for an unsynced enemy, null otherwise.</param>
+    /// <param name="foreignHit">Whether another player's hit is running here (their game flings these coins).</param>
+    public static Fling Of(string? kill, bool foreignHit) =>
+        !string.IsNullOrEmpty(kill) ? Fling.Shared : kill == null && foreignHit ? Fling.None : Fling.Own;
+}

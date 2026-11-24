@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using HutongGames.PlayMaker.Actions;
@@ -43,6 +44,7 @@ internal static class ClaimHooks {
     private static Hook? _purchaseHook;
     private static Hook? _pickupHook;
     private static Hook? _cocoonHook;
+    private static Hook? _deathHook;
 
     private static (string Marker, string? Own, string Room, float Opened, float BusyUntil)? _open;
 
@@ -92,6 +94,11 @@ internal static class ClaimHooks {
                 typeof(HeroController).GetMethod(nameof(HeroController.CocoonBroken), [typeof(bool), typeof(bool)])!,
                 CocoonBroken
             );
+            _deathHook ??= new Hook(
+                typeof(HeroController).GetMethod("Die", BindingFlags.NonPublic | BindingFlags.Instance, null,
+                    [typeof(bool), typeof(bool)], null)!,
+                HeroDie
+            );
         } catch (Exception e) {
             Logger.Error($"Could not hook the one-of-a-kind actions, each player's counts as before:\n{e}");
         }
@@ -104,7 +111,8 @@ internal static class ClaimHooks {
         _purchaseHook?.Dispose();
         _pickupHook?.Dispose();
         _cocoonHook?.Dispose();
-        _endQuestHook = _consumeHook = _purchaseHook = _pickupHook = _cocoonHook = null;
+        _deathHook?.Dispose();
+        _endQuestHook = _consumeHook = _purchaseHook = _pickupHook = _cocoonHook = _deathHook = null;
         _open = null;
     }
 
@@ -230,5 +238,15 @@ internal static class ClaimHooks {
         }
 
         orig(self, doAirPause, forceCanBind);
+    }
+
+    /// <summary>
+    /// (Silkbound 0.3.24, final review #4) A lethal death moves the shared wallet into the cocoon: marked, so two players
+    /// dying within a round trip move it once (the second death's move is put back; its cocoon keeps the first's money).
+    /// </summary>
+    private static IEnumerator HeroDie(Func<HeroController, bool, bool, IEnumerator> orig, HeroController self, bool nonLethal,
+        bool frostDeath) {
+        if (!nonLethal) Open("death", nameof(PlayerData.HeroCorpseMoneyPool));
+        return orig(self, nonLethal, frostDeath);
     }
 }

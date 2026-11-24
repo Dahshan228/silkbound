@@ -92,6 +92,22 @@ public class CoinLedgerTests {
         Assert.False(ledger.Spawned("Bone_05", "kill:9/0", 0, new Coin()));
     }
 
+    // (final review #1, #2) only a synced kill's coins are numbered: a room object's per-visit counts drifted between
+    // games (a friend entering late paid hits twice), and each player's own thief-charm coins shared one key
+    [Fact]
+    public void A_synced_kills_coins_are_shared() =>
+        Assert.Equal(CoinRule.Fling.Shared, CoinRule.Of(kill: "kill:7", foreignHit: false));
+
+    [Fact]
+    public void Another_players_hit_flings_nothing_here() =>
+        Assert.Equal(CoinRule.Fling.None, CoinRule.Of(kill: null, foreignHit: true));
+
+    [Fact]
+    public void This_games_own_hit_flings_its_own_coins() {
+        Assert.Equal(CoinRule.Fling.Own, CoinRule.Of(kill: null, foreignHit: false));
+        Assert.Equal(CoinRule.Fling.Own, CoinRule.Of(kill: "", foreignHit: false));  // an unsynced enemy's kill
+    }
+
     [Fact]
     public void The_server_gives_a_coin_to_the_first_take() {
         var claims = new CoinClaims();

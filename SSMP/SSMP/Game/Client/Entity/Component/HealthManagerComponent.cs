@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Linq;
 using System.Runtime.CompilerServices;
+using HarmonyLib;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Economy;
 using SSMP.Networking.Client;
@@ -106,6 +108,15 @@ internal class HealthManagerComponent : EntityComponent {
 
     /// <summary>(Silkbound 0.3.24) Picks a kill's drop id in the scene host's game (KillDrops).</summary>
     private static readonly System.Random DropIds = new();
+
+    /// <summary>
+    /// (Silkbound 0.3.24, final review #3) The kill's drop counts Die flings from, sent with the death so the copy flings the
+    /// scene host's: Thief Pick's steal lowers them in the hitter's game only, and a size whose count differed (or became
+    /// 0, its fling skipped) paired other coins between the games.
+    /// </summary>
+    private static readonly AccessTools.FieldRef<HealthManager, int>[] DropCounts =
+        new[] { "smallGeoDrops", "mediumGeoDrops", "largeGeoDrops", "largeSmoothGeoDrops", "shellShardDrops" }
+            .Select(AccessTools.FieldRefAccess<HealthManager, int>).ToArray();
 
     /// <summary>
     /// MonoMod hook for HealthManager.Die.
@@ -332,6 +343,7 @@ internal class HealthManagerComponent : EntityComponent {
         // money perks (another player's when their received hit killed it here)
         var dropId = DropIds.Next();
         var perks = _remotePerks ?? KillDrops.OwnPerks();
+        var counts = DropCounts.Select(count => count(self)).ToArray();
         KillDrops.Run(self, dropId, perks, InvokeOrig);
 
         var data = ObjectPool<EntityNetworkData>.Get();
@@ -367,6 +379,7 @@ internal class HealthManagerComponent : EntityComponent {
             _followsScriptedDeath));
         data.Packet.Write(dropId);
         data.Packet.Write(perks);
+        foreach (var count in counts) data.Packet.Write(count);
 
         _hostCorpse = null;
 
@@ -528,6 +541,7 @@ internal class HealthManagerComponent : EntityComponent {
                 var regularDeath = data.Packet.ReadBool();
                 var dropId = data.Packet.ReadInt();
                 var perks = data.Packet.ReadByte();
+                var counts = DropCounts.Select(_ => data.Packet.ReadInt()).ToArray();
 
                 // Set a boolean to indicate that the client health manager is allowed to execute the Die method
                 _allowDeath = true;
@@ -541,6 +555,7 @@ internal class HealthManagerComponent : EntityComponent {
                 // (coop) its death leaves out the hit sounds this game's own killing hit just played (KillSounds)
                 if (SkipsKillRepeats()) KillSounds.Seen.BeginDeath(client.GetInstanceID(), Time.unscaledTimeAsDouble);
                 try {
+                    for (var i = 0; i < counts.Length; i++) DropCounts[i](client) = counts[i];
                     KillDrops.Run(client, dropId, perks, () => client.Die(attackDirection, attackType, ignoreEvasion));
                 } finally {
                     KillSounds.Seen.EndDeath();

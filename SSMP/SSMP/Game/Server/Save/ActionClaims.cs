@@ -15,6 +15,16 @@ internal class ActionClaims {
     /// </summary>
     public const double KeepSeconds = 60;
 
+    /// <summary>
+    /// (Silkbound 0.3.24) How long a cocoon's marker stays: a break's (cocoon:scene:money) or a death's moving the shared
+    /// wallet into it (death): only the race of two at once (a round trip and the marker's own shortest time); a later
+    /// cocoon with the same room and money, or a later death, is another one.
+    /// </summary>
+    public const double CocoonKeepSeconds = 5;
+
+    private static double KeepFor(string marker) =>
+        marker.StartsWith("cocoon:") || marker == "death" ? CocoonKeepSeconds : KeepSeconds;
+
     private readonly Dictionary<string, (string Player, double Time)> _claims = new();
 
     /// <summary>
@@ -62,7 +72,7 @@ internal class ActionClaims {
     /// <param name="player">The player's auth key, which a rejoin keeps.</param>
     /// <param name="now">The time in seconds.</param>
     public bool Claim(string marker, string player, double now) {
-        if (_claims.TryGetValue(marker, out var claim) && claim.Player != player && now - claim.Time < KeepSeconds) {
+        if (_claims.TryGetValue(marker, out var claim) && claim.Player != player && now - claim.Time < KeepFor(marker)) {
             return false;
         }
 
