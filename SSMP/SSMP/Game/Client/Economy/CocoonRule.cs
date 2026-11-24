@@ -15,6 +15,16 @@ internal static class CocoonRule {
         return (oldPool + wallet - keep, keep);
     }
 
+    /// <summary>
+    /// Another player broke the cocoon: what this player gets, as breaking their own gives (HeroController.CocoonBroken:
+    /// 9 silk; the spool mended when they have more than the base 9 silk). Only a player who died into it: remembered
+    /// since the death, or, after a reconnect, a broken spool the game would mend.
+    /// </summary>
+    public static (bool Silk, bool Spool) OwnRestore(bool diedSinceBreak, bool spoolBroken, int silkMax) {
+        var spool = spoolBroken && silkMax > 9;
+        return (diedSinceBreak || spool, spool);
+    }
+
     /// <summary>Whether a step of the game's death moved the money (its lethal block ran): the pool or the wallet changed.</summary>
     public static bool DeathRan(int poolBefore, int poolAfter, int walletBefore, int walletAfter) =>
         poolBefore != poolAfter || walletBefore != walletAfter;
