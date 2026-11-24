@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using GlobalEnums;
 using UnityEngine.SceneManagement;
 
@@ -17,6 +18,12 @@ internal static class SharedSkips {
     public static Action<string, int>? Send;
 
     private static readonly SharedSkip Pending = new();
+
+    /// <summary>
+    /// InputHandler.skippingCutscene, through reflection: a plugin reading that field directly made the host's hosting hang
+    /// (CoopProbe's skip, 2026-11-23: hosting froze every time with it, never with it read through reflection).
+    /// </summary>
+    private static readonly FieldInfo? Skipping = typeof(InputHandler).GetField("skippingCutscene");
 
     /// <summary>True while this game runs a skip another game sent: that one is not sent on.</summary>
     private static bool _applyingReceived;
@@ -41,13 +48,17 @@ internal static class SharedSkips {
         var gm = GameManager.SilentInstance;
         var input = InputHandler.Instance;
         if (gm == null || input == null) return;
-        var skippable = input.SkipMode is SkipPromptMode.SKIP_PROMPT or SkipPromptMode.SKIP_INSTANT;
+        // as the game's own input (InputHandler.CutsceneInput): not while a skip runs, its prompt still up during the
+        // skip's fade; a skip applied then skipped the part after too
+        var skipping = Skipping != null && (bool) Skipping.GetValue(input);
+        var skippable = !skipping && input.SkipMode is SkipPromptMode.SKIP_PROMPT or SkipPromptMode.SKIP_INSTANT;
         if (!Pending.TakeDue(SceneManager.GetActiveScene().name, gm.GameState == GameState.CUTSCENE, skippable,
                 UnityEngine.Time.unscaledTimeAsDouble)) {
             return;
         }
 
         _applyingReceived = true;
+        Skipping?.SetValue(input, true);   // as CutsceneInput sets it; the skip's end (SkipCutsceneNoMash) clears it
         try {
             gm.SkipCutscene();
         } finally {

@@ -61,6 +61,15 @@ public class SharedSkipTests {
         Assert.False(skip.TakeDue("A", inCutscene: true, skippable: true, now: 3));
     }
 
+    // each applied skip opens a new hold for the next: the next part's skip charge (about 8 s in the opening) fits
+    [Fact]
+    public void Catching_up_holds_from_each_applied_skip() {
+        var skip = new SharedSkip();
+        skip.Received("A", 2, 0);
+        Assert.True(skip.TakeDue("A", inCutscene: true, skippable: true, now: 3));
+        Assert.True(skip.TakeDue("A", inCutscene: true, skippable: true, now: 12));
+    }
+
     // the count starts again in each room's cutscene (the game checks each frame, so it is in B before B's skips come)
     [Fact]
     public void Skips_are_counted_per_room() {

@@ -139,6 +139,9 @@ internal class SaveManager {
     /// </summary>
     private Hook? _saveGameHook;
 
+    /// <summary>(coop) The hook that keeps a friend's game's version backups (<see cref="KeepBackupsUnlessHosting"/>).</summary>
+    private Hook? _deleteBackupsHook;
+
     /// <summary>(coop, 0.3.21) The hook that sends this game's semi-persistent resets (<see cref="ResetSemiEverywhere"/>).
     /// </summary>
     private Hook? _resetSemiHook;
@@ -261,6 +264,14 @@ internal class SaveManager {
             );
         } catch (Exception e) {
             Logger.Error($"Could not hook the game's save, a friend's game saves into its own folder as before:\n{e}");
+        }
+        try {
+            _deleteBackupsHook ??= new Hook(
+                typeof(global::Platform).GetMethod(nameof(global::Platform.DeleteVersionBackupsForSlot))!,
+                KeepBackupsUnlessHosting
+            );
+        } catch (Exception e) {
+            Logger.Error($"Could not hook the game's backup deletion, a friend's new game may delete its own:\n{e}");
         }
         try {
             _resetSemiHook ??= new Hook(
@@ -880,6 +891,25 @@ internal class SaveManager {
     /// host's mod save); the game saves by itself at a bench and when a quest ends, and a friend's game in co-op is on
     /// profile 0, so it wrote user.dat (slot 0), its restore point and shared.dat into the friend's own save folder.
     /// </summary>
+    /// <summary>
+    /// (coop) A friend's game (connected, not hosting) deletes no version backups: its new game in the host's world ran
+    /// the game's RunStartNewGame, which deletes those of the slot its menu last loaded, the player's own.
+    /// </summary>
+    private void KeepBackupsUnlessHosting(
+        Action<global::Platform, int, Action<bool>> orig,
+        global::Platform self,
+        int slot,
+        Action<bool> callback
+    ) {
+        if (_netClient.IsConnected && !IsHostingServer) {
+            Logger.Info($"Kept slot {slot}'s version backups: this game plays in the host's world");
+            callback?.Invoke(true);
+            return;
+        }
+
+        orig(self, slot, callback);
+    }
+
     private void SaveGameUnlessFriend(
         Action<global::GameManager, int, Action<bool>, bool, AutoSaveName> orig,
         global::GameManager self,

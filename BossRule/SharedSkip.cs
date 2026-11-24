@@ -55,6 +55,8 @@ internal sealed class SharedSkip {
 
         if (!skippable || !inCutscene) return false;
         _made++;
+        // the next skip waits from here: the next part's skip charge comes after this one's fade
+        _at = now;
         return true;
     }
 
