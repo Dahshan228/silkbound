@@ -4,6 +4,27 @@ using Xunit;
 namespace SSMP.Tests;
 
 public class ActionClaimsTests {
+    // (Silkbound 0.3.24, final review #5) a cocoon's break is claimed only for the race of two breaks at once: a new
+    // cocoon in the same room with the same money, broken by the other player within a minute, was refused (its money
+    // put back into a cocoon that was gone)
+    // (final review #4) two players dying within a round trip both moved the shared wallet into the cocoon (the wallet
+    // went below 0): the second death's move is put back; deaths apart are each their own
+    [Fact]
+    public void Two_deaths_at_once_move_the_wallet_once() {
+        var claims = new ActionClaims();
+        Assert.True(claims.Claim("death", "host", 0));
+        Assert.False(claims.Claim("death", "friend", 0.3));
+        Assert.True(claims.Claim("death", "friend", 30));
+    }
+
+    [Fact]
+    public void A_cocoon_break_is_claimed_only_for_the_race() {
+        var claims = new ActionClaims();
+        Assert.True(claims.Claim("cocoon:Bone_05:120", "host", 0));
+        Assert.False(claims.Claim("cocoon:Bone_05:120", "friend", 1));
+        Assert.True(claims.Claim("cocoon:Bone_05:120", "friend", 30));
+    }
+
     [Fact]
     public void A_second_claim_of_one_marker_is_refused() {
         var claims = new ActionClaims();

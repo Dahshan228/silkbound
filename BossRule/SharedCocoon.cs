@@ -24,9 +24,9 @@ internal static class SharedCocoon {
 
     private static bool Shares() => _connected && KillDrops.WalletShared;
 
-    // the cocoon last seen ("scene|marker"), and whether this game's own death or break made the change
-    private static string? _seen;
-    private static bool _own;
+    // the cocoon's changes: this game's own death or break, or another game's
+    private static readonly CocoonWatch Watch = new();
+    private static bool _looked;
 
     // the values the key was made from: a change replaces them (new string, new array), so a frame that kept both makes
     // no key (no string a frame)
@@ -53,13 +53,15 @@ internal static class SharedCocoon {
     /// <summary>The step of the game's death that moved the wallet into the cocoon: the old cocoon's money is kept.</summary>
     public static void DieStepPostfix((int Pool, int Wallet, string Key) __state) {
         var pd = PlayerData.instance;
-        if (Key(pd) != __state.Key) _own = _died = true;  // this game's death moved the cocoon
+        var after = Key(pd);
+        Watch.OwnStep(__state.Key, after);
+        if (after != __state.Key) _died = true;  // this game's death moved the cocoon
         if (!Shares() || !CocoonRule.DeathRan(__state.Pool, pd.HeroCorpseMoneyPool, __state.Wallet, pd.geo)) return;
         try {
             var deadPurse = Gameplay.DeadPurseTool is { } purse && purse.IsEquipped;
             (pd.HeroCorpseMoneyPool, pd.geo) =
                 CocoonRule.PoolAfterDeath(__state.Pool, __state.Wallet, deadPurse, Gameplay.DeadPurseHoldPercent);
-            _own = _died = true;
+            _died = true;
             Debug.Log($"[BossRule] Death: the cocoon holds {pd.HeroCorpseMoneyPool} ({__state.Pool} kept), wallet {pd.geo}");
         } catch (Exception e) {
             Debug.LogWarning($"[BossRule] The cocoon's money is the game's own: {e.GetBaseException().Message}");
@@ -67,7 +69,7 @@ internal static class SharedCocoon {
     }
 
     public static void BrokenPrefix() {
-        _own = true;
+        if (PlayerData.instance is { } pd) Watch.OwnStep(Key(pd), "|");  // a break clears the cocoon (Key of none)
         _died = false;  // the game's own break gives this player their silk
     }
 
@@ -78,22 +80,17 @@ internal static class SharedCocoon {
     public static void Tick(bool connected) {
         _connected = connected;
         if (!Shares() || PlayerData.instance is not { } pd) {
-            _seen = null;
+            Watch.Reset();
+            _looked = false;
             return;
         }
-        if (_seen != null && ReferenceEquals(pd.HeroCorpseScene, _seenScene) && ReferenceEquals(pd.HeroCorpseMarkerGuid, _seenGuid)) {
+        if (_looked && ReferenceEquals(pd.HeroCorpseScene, _seenScene) && ReferenceEquals(pd.HeroCorpseMarkerGuid, _seenGuid)) {
             return;
         }
+        _looked = true;
         _seenScene = pd.HeroCorpseScene;
         _seenGuid = pd.HeroCorpseMarkerGuid;
-        var key = Key(pd);
-        if (key == _seen) return;
-        var first = _seen == null;
-        _seen = key;
-        if (first || _own) {
-            _own = false;
-            return;
-        }
+        if (Watch.Next(Key(pd)) != CocoonWatch.Change.Remote) return;
 
         try {
             foreach (var shown in Object.FindObjectsByType<HitResponse>(FindObjectsSortMode.None)
