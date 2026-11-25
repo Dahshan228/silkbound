@@ -800,6 +800,25 @@ internal class ConnectInterface {
             alignment: TextAnchor.MiddleLeft
         );
 
+        // (Silkbound) the dress colour, on the label's row at its right: each press the next colour, kept in the settings
+        // and sent with the next join
+        const float dressWidth = 150f;
+        var dressButton = new ButtonComponent(
+            _backgroundGroup,
+            new Vector2(InitialX + ContentWidth / 2f - dressWidth / 2f, currentY),
+            // a text taller than its button is not drawn at all: 18 fits the 26 the row has above the name input
+            new Vector2(dressWidth, 26f),
+            DressText(),
+            Resources.TextureManager.ButtonBg,
+            Resources.FontManager.UIFontRegular,
+            18
+        );
+        dressButton.SetOnPress(() => {
+            _modSettings.DressColor = Game.Client.Skin.DressColors.Next(_modSettings.DressColor);
+            _modSettings.Save();
+            dressButton.SetText(DressText());
+        });
+
         currentY -= LabelToInputSpacing / UiManager.ScreenHeightRatio;
 
         var usernameInput = new InputComponent(
@@ -816,6 +835,9 @@ internal class ConnectInterface {
 
         return usernameInput;
     }
+
+    /// <summary>(Silkbound) The dress button's text: the colour picked.</summary>
+    private string DressText() => "Dress: " + Game.Client.Skin.DressColors.Name(_modSettings.DressColor);
 
     /// <summary>
     /// Creates the tab navigation buttons (Matchmaking, Steam, Direct IP).

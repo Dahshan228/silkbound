@@ -114,6 +114,7 @@
         <Compile Include="..\SSMP\Game\Client\Entity\Component\FireballFollow.cs" Link="Linked\FireballFollow.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\PartStart.cs" Link="Linked\PartStart.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\BodyBox.cs" Link="Linked\BodyBox.cs"/>
+        <Compile Include="..\SSMP\Game\Client\Skin\DressColors.cs" Link="Linked\DressColors.cs"/>
     </ItemGroup>
 
     <ItemGroup>

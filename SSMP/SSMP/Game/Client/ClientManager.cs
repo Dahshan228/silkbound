@@ -738,6 +738,10 @@ internal class ClientManager : IClientManager {
             _waiting = _uiManager.HasHeldGame;
         }
 
+        // (Silkbound) this player's dress colour, as a skin id the server keeps and every game applies to their hero
+        var dress = Skin.DressColors.SkinId(_modSettings.DressColor);
+        if (dress != 0) _netClient.UpdateManager.AddPlayerSettingUpdate(skinId: dress);
+
         // Fill the player data dictionary with the info from the packet
         foreach (var playerInfo in serverInfo.PlayerInfos) {
             _playerData[playerInfo.Id] = new ClientPlayerData {

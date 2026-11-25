@@ -72,6 +72,11 @@ internal class ModSettings : IModSettings {
     } = true;
 
     /// <summary>
+    /// (Silkbound) The colour of this player's dress, an index into DressColors (0: the game's own red).
+    /// </summary>
+    public int DressColor { get; set; }
+
+    /// <summary>
     /// Set of addon names for addons that are disabled by the user.
     /// </summary>
     // ReSharper disable once AutoPropertyCanBeMadeGetOnly.Global
