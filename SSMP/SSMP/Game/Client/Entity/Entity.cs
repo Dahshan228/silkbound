@@ -1318,6 +1318,33 @@ internal class Entity {
     internal static bool HidesGoneOriginals() => true;
 
     /// <summary>
+    /// (Silkbound 0.3.26) At a takeover, after the start-up replay and before the states are entered, each part of the
+    /// original is switched on or off as this game showed it on the copy (the scene host's switches reach the copy:
+    /// ActivateGameObject is sent). The replay's start-up switches otherwise stood: a Dock Worker taken over mid-walk lost
+    /// its Walk Voice Loop (Init switches it off) until its next walk. Parts match by name among siblings; a part that is
+    /// an entity of its own is left to its own takeover.
+    /// </summary>
+    private static void CopyPartsActive(Transform copy, Transform original) {
+        var taken = new HashSet<Transform>();
+        foreach (Transform part in copy) {
+            Transform? match = null;
+            foreach (Transform candidate in original) {
+                if (candidate.name == part.name && taken.Add(candidate)) {
+                    match = candidate;
+                    break;
+                }
+            }
+
+            if (match == null || EntityRegistry.TryGetEntry(match.gameObject, out _)) continue;
+            if (match.gameObject.activeSelf != part.gameObject.activeSelf) {
+                Logger.Debug($"(coop) takeover: {original.name}/{match.name} switched {(part.gameObject.activeSelf ? "on" : "off")} as shown");
+                match.gameObject.SetActive(part.gameObject.activeSelf);
+            }
+            CopyPartsActive(part, match);
+        }
+    }
+
+    /// <summary>
     /// Makes the entity a host entity if the client user became the scene host.
     /// </summary>
     public void MakeHost(uint sceneHostEpoch) {
@@ -1436,6 +1463,8 @@ internal class Entity {
                 fsm.FsmVariables.Vector3Variables[i].Value = snapshot.Vector3s[i];
             }
         }
+
+        CopyPartsActive(Object.Client.transform, Object.Host.transform);
 
         // We need to set the isKinematic property of rigid bodies to ensure physics work again after enabling
         // the host object. In Hornet 1 this is necessary because another state sets this property normally in the
