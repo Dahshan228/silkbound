@@ -45,6 +45,9 @@ internal static class ClaimHooks {
     private static Hook? _pickupHook;
     private static Hook? _cocoonHook;
     private static Hook? _deathHook;
+    private static Hook? _itemPickupHook;
+    private static Hook? _blockerHook;
+    private static Hook? _silkHeartHook;
 
     private static (string Marker, string? Own, string Room, float Opened, float BusyUntil)? _open;
 
@@ -99,6 +102,16 @@ internal static class ClaimHooks {
                     [typeof(bool), typeof(bool)], null)!,
                 HeroDie
             );
+            _itemPickupHook ??= new Hook(
+                typeof(CollectableItemPickup).GetMethod("DoPickupAction", BindingFlags.NonPublic | BindingFlags.Instance)!,
+                DoPickupAction
+            );
+            _blockerHook ??= new Hook(
+                typeof(AddHeroInputBlocker).GetMethod(nameof(AddHeroInputBlocker.OnEnter))!, AddHeroInputBlockerOnEnter
+            );
+            _silkHeartHook ??= new Hook(
+                typeof(HeroController).GetMethod(nameof(HeroController.AddToMaxSilkRegen))!, AddToMaxSilkRegen
+            );
         } catch (Exception e) {
             Logger.Error($"Could not hook the one-of-a-kind actions, each player's counts as before:\n{e}");
         }
@@ -112,7 +125,11 @@ internal static class ClaimHooks {
         _pickupHook?.Dispose();
         _cocoonHook?.Dispose();
         _deathHook?.Dispose();
+        _itemPickupHook?.Dispose();
+        _blockerHook?.Dispose();
+        _silkHeartHook?.Dispose();
         _endQuestHook = _consumeHook = _purchaseHook = _pickupHook = _cocoonHook = _deathHook = null;
+        _itemPickupHook = _blockerHook = _silkHeartHook = null;
         _open = null;
     }
 
@@ -218,11 +235,43 @@ internal static class ClaimHooks {
 
     /// <summary>A mask shard's pickup starting (its FSM's Get state), marked by the shard's room and object.</summary>
     private static void SendEventToRegisterOnEnter(Action<SendEventToRegister> orig, SendEventToRegister self) {
-        if (self.eventName?.Value == ShardPickupEvent && self.Owner is { } owner) {
-            Open($"pb:{owner.scene.name}:{owner.name}", $"{owner.scene.name}:{owner.name}");
-        }
-
+        if (self.eventName?.Value == ShardPickupEvent && self.Owner is { } owner) OpenPickup(owner);
         orig(self);
+    }
+
+    /// <summary>
+    /// (Silkbound) A placed pickup taken (a key, a locket, craft metal: CollectableItemPickup), marked by its room and
+    /// object, so two players taking it at once get it once. A spawned one ("(Clone)": an enemy's drop) is DropShare's.
+    /// </summary>
+    private static bool DoPickupAction(Func<CollectableItemPickup, bool, bool> orig, CollectableItemPickup self,
+        bool breakIfAtMax) {
+        if (!self.name.EndsWith("(Clone)")) OpenPickup(self.gameObject);
+        return orig(self, breakIfAtMax);
+    }
+
+    /// <summary>
+    /// (Silkbound) A saved world object taking the hero's input (a spool piece's pickup, its Set PD state), marked by its
+    /// room and object: both players took Bone_East_13's spool piece at once and it counted twice (a whole spool).
+    /// </summary>
+    private static void AddHeroInputBlockerOnEnter(Action<AddHeroInputBlocker> orig, AddHeroInputBlocker self) {
+        if (self.Blocker.GetSafe(self) is { } go && go.GetComponent<PersistentBoolItem>() != null) OpenPickup(go);
+        orig(self);
+    }
+
+    /// <summary>
+    /// (Silkbound) A silk heart given (its memory's end), marked by the memory's room: both players went through
+    /// Memory_Silk_Heart_BellBeast and the group had two hearts from one.
+    /// </summary>
+    private static void AddToMaxSilkRegen(Action<HeroController, int> orig, HeroController self, int amount) {
+        Open($"heart:{Room()}", nameof(PlayerData.silkRegenMax));
+        orig(self, amount);
+    }
+
+    /// <summary>A world object's pickup, marked by its room and object (its saved value's key).</summary>
+    private static void OpenPickup(GameObject go) {
+        var scene = global::GameManager.GetBaseSceneName(go.scene.name);
+        var key = $"{scene}:{go.name}";
+        Open($"pb:{key}", key);
     }
 
     /// <summary>

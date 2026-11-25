@@ -110,6 +110,19 @@ public class ActionClaimsTests {
         Assert.True(ActionClaims.Closes(now: 121, opened: 0, busyUntil: 200, roomLeft: false, min: 2, max: 120));
     }
 
+    // (Silkbound, 2026-11-24 play) both players took Bone_East_13's spool piece and both went through the Bell Beast's
+    // heart memory: one piece made a whole spool, one heart counted twice. A world object or a heart is taken once, ever
+    [Theory]
+    [InlineData("pb:Bone_East_13:Silk Spool")]
+    [InlineData("heart:Memory_Silk_Heart_BellBeast")]
+    public void A_one_of_a_kind_pickup_stays_its_first_players(string marker) {
+        var claims = new ActionClaims();
+        Assert.True(claims.Claim(marker, "friend", 0));
+        Assert.False(claims.Claim(marker, "host", 2));
+        Assert.False(claims.Claim(marker, "host", 600));
+        Assert.True(claims.Claim(marker, "friend", 600));
+    }
+
     [Fact]
     public void A_claim_ends_a_minute_after_its_players_last_update() {
         var claims = new ActionClaims();

@@ -22,8 +22,14 @@ internal class ActionClaims {
     /// </summary>
     public const double CocoonKeepSeconds = 5;
 
+    /// <summary>
+    /// (Silkbound) A world object's pickup (pb:) or a silk heart's memory (heart:) is one of a kind for good: it stays its
+    /// first player's, so a second player taking the same one a minute later gets nothing twice.
+    /// </summary>
     private static double KeepFor(string marker) =>
-        marker.StartsWith("cocoon:") || marker == "death" ? CocoonKeepSeconds : KeepSeconds;
+        marker.StartsWith("cocoon:") || marker == "death" ? CocoonKeepSeconds
+        : marker.StartsWith("pb:") || marker.StartsWith("heart:") ? double.PositiveInfinity
+        : KeepSeconds;
 
     private readonly Dictionary<string, (string Player, double Time)> _claims = new();
 
