@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Reflection;
 using GlobalEnums;
@@ -60,6 +61,11 @@ internal sealed class PauseManager {
     private Hook? _heroControllerDieFromHazardHook;
 
     /// <summary>
+    /// (Silkbound) Hook for <c>GameManager.SetIsInventoryOpen</c>: the game pauses the world while its inventory is open.
+    /// </summary>
+    private Hook? _setIsInventoryOpenHook;
+
+    /// <summary>
     /// Creates a new pause manager.
     /// </summary>
     /// <param name="netClient">The client used to determine multiplayer connection state.</param>
@@ -91,6 +97,11 @@ internal sealed class PauseManager {
             HeroControllerOnDieFromHazard
         );
 
+        _setIsInventoryOpenHook = new Hook(
+            typeof(global::GameManager).GetMethod(nameof(global::GameManager.SetIsInventoryOpen), InstanceMemberFlags)!,
+            GameManagerOnSetIsInventoryOpen
+        );
+
         EventHooks.HeroControllerDie += HeroControllerDieHook;
     }
 
@@ -109,6 +120,9 @@ internal sealed class PauseManager {
 
         _heroControllerDieFromHazardHook?.Dispose();
         _heroControllerDieFromHazardHook = null;
+
+        _setIsInventoryOpenHook?.Dispose();
+        _setIsInventoryOpenHook = null;
 
         EventHooks.HeroControllerDie -= HeroControllerDieHook;
 
@@ -143,6 +157,15 @@ internal sealed class PauseManager {
         }
     }
 
+
+    /// <summary>
+    /// (Silkbound) The inventory opened or closed: the game's own pauses the world (SetPausedState), the other players'
+    /// world goes on, so while connected this one does too, as the pause menu's.
+    /// </summary>
+    private void GameManagerOnSetIsInventoryOpen(Action<global::GameManager, bool> orig, global::GameManager self, bool value) {
+        orig(self, value);
+        if (value && _netClient.IsConnected) SetTimeScale(1f);
+    }
 
     /// <summary>
     /// Event callback fired when the hero dies.
@@ -266,10 +289,12 @@ internal sealed class PauseManager {
     }
 
     /// <summary>
-    /// Sets Unity time scale using the same lower-bound behavior as <c>GameManager.SetTimeScale</c>.
+    /// Sets the time scale as <c>GameManager.SetTimeScale</c> does: through the game's TimeManager, which works
+    /// Time.timeScale out again whenever a time control comes or goes (a hit's freeze). (Silkbound) Set on Unity's
+    /// alone, the pause's 0 stayed in TimeManager and the next hit froze the world again.
     /// </summary>
     /// <param name="timeScale">The requested time scale.</param>
     public static void SetTimeScale(float timeScale) {
-        Time.timeScale = timeScale > MinPositiveTimeScale ? timeScale : 0f;
+        TimeManager.TimeScale = timeScale > MinPositiveTimeScale ? timeScale : 0f;
     }
 }
