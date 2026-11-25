@@ -22,7 +22,8 @@ internal enum BossPacketId {
     Greeting,
     Fight,
     CutsceneSkip,
-    CoinTake
+    CoinTake,
+    CoinFling
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -55,6 +56,8 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.CutsceneSkip => new CutsceneSkip(),
         // (Silkbound 0.3.24) a collection: a magnet pulls several coins in in one frame
         BossPacketId.CoinTake => new PacketDataCollection<CoinTake>(),
+        // (Silkbound 0.3.27) a collection: one break flings several kinds of coin at once
+        BossPacketId.CoinFling => new PacketDataCollection<CoinFling>(),
         _ => new Outcome()
     };
 
@@ -407,5 +410,43 @@ internal class CoinTake : BossPacket {
         Amount = packet.ReadInt();
         Type = packet.ReadByte();
         Refused = packet.ReadBool();
+    }
+}
+
+/// <summary>
+/// (Silkbound 0.3.27) A room object's coins, flung in the game of the player who broke it (<see cref="SharedCoins"/>): the
+/// server passes it to every other player, whose game in that room flings the same coins (same seed, same numbers), so
+/// everyone sees them and the first touch pays.
+/// </summary>
+internal class CoinFling : BossPacket {
+    public string Room = "";
+    public string Source = "";
+    public byte Prefab;
+    public bool Shards;
+    public float SpeedMin, SpeedMax, AngleMin, AngleMax, OriginX, OriginY, X, Y, Z, BlackThread;
+    public int AmountMin, AmountMax;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Room);
+        packet.Write(Source);
+        packet.Write(Prefab);
+        packet.Write(Shards);
+        foreach (var f in new[] { SpeedMin, SpeedMax, AngleMin, AngleMax, OriginX, OriginY, X, Y, Z, BlackThread }) packet.Write(f);
+        packet.Write(AmountMin);
+        packet.Write(AmountMax);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Room = packet.ReadString();
+        Source = packet.ReadString();
+        Prefab = packet.ReadByte();
+        Shards = packet.ReadBool();
+        SpeedMin = packet.ReadFloat(); SpeedMax = packet.ReadFloat();
+        AngleMin = packet.ReadFloat(); AngleMax = packet.ReadFloat();
+        OriginX = packet.ReadFloat(); OriginY = packet.ReadFloat();
+        X = packet.ReadFloat(); Y = packet.ReadFloat(); Z = packet.ReadFloat();
+        BlackThread = packet.ReadFloat();
+        AmountMin = packet.ReadInt();
+        AmountMax = packet.ReadInt();
     }
 }

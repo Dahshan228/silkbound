@@ -97,6 +97,12 @@ internal class BossRuleServerAddon : ServerAddon {
             }
         });
 
+        // (Silkbound 0.3.27) A room object's coins go to every other player: their game in that room flings the same ones
+        receiver.RegisterPacketHandler<CoinFling>(BossPacketId.CoinFling, (id, fling) => {
+            var others = serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray();
+            if (others.Length > 0) _sender.SendCollectionData(BossPacketId.CoinFling, fling, others);
+        });
+
         // (0.3.21) A toll's payment sound goes to every other player: a game whose machine still waits plays it
         receiver.RegisterPacketHandler<TollCoins>(BossPacketId.TollCoins, (id, packet) => {
             var others = serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray();
