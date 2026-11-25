@@ -513,6 +513,28 @@ internal class HealthManagerComponent : EntityComponent {
         ResetHealthOrderingForEpoch(sceneHostEpoch);
         var currentHp = GetCurrentHp();
         ApplyHp(currentHp, triggerHostDeath: false);
+        SendBaseline(currentHp);
+    }
+
+    /// <summary>
+    /// (Silkbound 0.3.26) The scene host's health as it takes the enemy, sent as a change of nothing (previous and new
+    /// the same; a change is never sent otherwise): a health its room's script set before the enemy was registered was
+    /// never sent, so the other games' copies kept the room's own and took every later change on that (the Cogwork
+    /// Dancers: Dancer Control's Init sets both to their phase-1 190 at load, and a friend's copies kept 300, showing
+    /// 395 for the host's 285 all fight). A copy takes it as its health (UpdateHealth), as a late entry's snapshot is.
+    /// </summary>
+    private void SendBaseline(int hp) {
+        if (hp <= 0) return;
+        _lastHp = hp;
+        var data = ObjectPool<EntityNetworkData>.Get();
+        data.Type = EntityComponentType.Health;
+        data.Packet.Write(hp);
+        data.Packet.Write(hp);
+        data.Packet.Write(_currentHealthEpoch);
+        data.Packet.Write(0f);
+        data.Packet.Write(HitKind.None);
+        data.Packet.Write(KillDrops.OwnPerks());
+        SendData(data);
     }
 
     /// <inheritdoc />
@@ -706,6 +728,18 @@ internal class HealthManagerComponent : EntityComponent {
                 if (isControlled) {
                     _currentHealthEpoch = healthEpoch;
                 }
+            }
+
+            // (Silkbound 0.3.26) the scene host's baseline (SendBaseline): this copy's health becomes it, less its own
+            // hits not sent yet (sent next frame on the new last sent)
+            if (newHp == previousHp) {
+                if (isControlled && newHp > 0) {
+                    var unsent = System.Math.Max(0, _lastHp - GetCurrentHp());
+                    ApplyHp(newHp - unsent, triggerHostDeath: false);
+                    _lastHp = newHp;
+                    if (LogsHealth) Logger.Debug($"(coop) health baseline: {newHp}, own unsent {unsent}");
+                }
+                return;
             }
 
             // (coop) The change goes onto this game's current health, so a hit of its own that it has not sent yet

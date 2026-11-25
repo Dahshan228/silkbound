@@ -27,6 +27,11 @@ builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for S
   one of you leaves the room mid-fight.
 - **See each other** (0.3.25). A friend who takes a hit flashes red, and each player can pick a dress colour (the
   Dress button on the multiplayer screen) that everyone sees.
+- **Boss fixes** (0.3.26). The Coral Drillers: a friend's hits on either driller count, a friend can land the
+  finishing hits, the arena opens for everyone after the win, and their faster second phase comes at the right point
+  for two players. An enemy taken over when the host leaves the room keeps every part you saw (a Dock Worker no
+  longer goes quiet). A friend sees a boss's real health from the start (the Cogwork Dancers showed a friend 110
+  more than the host all fight).
 
 ## Play
 
