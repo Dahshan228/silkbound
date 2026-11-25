@@ -1215,5 +1215,49 @@
     "value": 389
    }
   ]
+ },
+ {
+  "flag": "defeatedFirstWeaver",
+  "scene": "Slab_10b",
+  "gate": "left1",
+  "boss": "First Weaver",
+  "start": {
+   "kind": "fsm",
+   "object": "First Weaver",
+   "fsm": "Control",
+   "state": "Dormant",
+   "event": "INTRO|REFIGHT START"
+  },
+  "area": {
+   "kind": "room"
+  },
+  "needs": {},
+  "hp": 1300,
+  "phases": [
+   {
+    "object": "First Weaver",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 650
+   },
+   {
+    "object": "First Weaver",
+    "fsm": "Fake Death",
+    "var": "P2 HP",
+    "value": 650
+   },
+   {
+    "object": "First Weaver",
+    "fsm": "Control",
+    "var": "Can Bind HP",
+    "value": 1105
+   },
+   {
+    "object": "First Weaver",
+    "fsm": "Control",
+    "var": "Bind Heal Amount",
+    "value": 130
+   }
+  ]
  }
 ]
