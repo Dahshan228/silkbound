@@ -54,7 +54,8 @@ internal static class EntityInitializer {
     /// Initialize the FSM of a client entity by finding initialize states and executing the actions in those states.
     /// </summary>
     /// <param name="fsm">The FSM to initialize.</param>
-    public static void InitializeFsm(PlayMakerFSM fsm) {
+    /// <param name="takeover">A takeover's, which replays no resting state (<see cref="TakeoverStates.ReplaysAtTakeover"/>).</param>
+    public static void InitializeFsm(PlayMakerFSM fsm, bool takeover = false) {
         // Create a list of states to initialize later
         var statesToInit = new List<FsmState>();
         // Keep track of the indices where the individual initialization states begin in our final list
@@ -67,7 +68,7 @@ internal static class EntityInitializer {
             var stateName = state.Name.ToLower();
             var index = Array.IndexOf(InitStateNames, stateName);
             // Check if it is a "init" state
-            if (index == -1) {
+            if (index == -1 || takeover && !TakeoverStates.ReplaysAtTakeover(stateName)) {
                 continue;
             }
 
@@ -89,7 +90,8 @@ internal static class EntityInitializer {
                     continue;
                 }
 
-                if (ToSkipTypes.Contains(action.GetType())) {
+                if (ToSkipTypes.Contains(action.GetType()) ||
+                    takeover && !TakeoverStates.ReplaysActionAtTakeover(action.GetType().Name)) {
                     continue;
                 }
 

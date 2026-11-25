@@ -31,4 +31,22 @@ internal static class TakeoverStates {
     /// <summary>Not inlined: takeover_coral's twin skips it, which gives false (a refused state not entered again).</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static bool EntersRefusedAgain() => true;
+
+    /// <summary>
+    /// (Silkbound) Whether a takeover replays this start-up state's actions (EntityInitializer.InitializeFsm) before it
+    /// enters the scene host's state. Not a resting state (an arena enemy's Dormant, a battle gate's Opened): the enemy
+    /// may have left it long ago, and the state entered next is the real one. Replayed, Room_Forge's Dormant hid a Dock
+    /// Flyer that was mid-attack when the host left (its renderer off, its hit box on, the replay skips SetCollider):
+    /// invisible in both games and still hitting (2026-11-24 play, repro'd live).
+    /// </summary>
+    public static bool ReplaysAtTakeover(string stateName) => stateName.ToLower() is not ("dormant" or "opened");
+
+    /// <summary>
+    /// (Silkbound) Whether a takeover's replay of a start-up state runs this action. Not one that only sets how the enemy
+    /// looks (its renderer, its colour or fade): what the players saw is the scene host's, already on the hidden original
+    /// (SSMP's renderer components set it there too), and a start-up that hides the enemy until it emerges hid one
+    /// already out, in both games, with its hit box on (2026-11-24 play: many enemies, not only Room_Forge's Dock Flyer).
+    /// </summary>
+    public static bool ReplaysActionAtTakeover(string actionType) => actionType is not
+        ("SetMeshRenderer" or "SetSpriteRenderer" or "Tk2dSpriteSetColor" or "Tk2dSpriteTweenColor" or "FadeNestedFadeGroup");
 }
