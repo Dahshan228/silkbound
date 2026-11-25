@@ -1408,7 +1408,7 @@ internal class Entity {
             //Logger.Debug($"    Restoring variables for FSM: {fsm.Fsm.Name}");
 
             // Force initialize the host FSM, since it might have been disabled before initializing
-            EntityInitializer.InitializeFsm(fsm);
+            EntityInitializer.InitializeFsm(fsm, takeover: true);
 
             var snapshot = _fsmSnapshots[fsmIndex];
 
