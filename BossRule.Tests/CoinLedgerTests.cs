@@ -108,6 +108,16 @@ public class CoinLedgerTests {
         Assert.Equal(CoinRule.Fling.Own, CoinRule.Of(kill: "", foreignHit: false));  // an unsynced enemy's kill
     }
 
+    // (0.3.27) the player's own break is flung here, numbered under a source only this game makes, and sent: the other
+    // games fling the same coins, so everyone sees them and the first touch pays
+    [Fact]
+    public void This_games_players_break_is_mirrored() {
+        Assert.Equal(CoinRule.Fling.Mirrored, CoinRule.Of(kill: null, foreignHit: false, localHit: true));
+        Assert.Equal(CoinRule.Fling.None, CoinRule.Of(kill: null, foreignHit: true, localHit: true));  // theirs comes in
+        Assert.Equal(CoinRule.Fling.Shared, CoinRule.Of(kill: "kill:7", foreignHit: false, localHit: true));
+        Assert.Equal(CoinRule.Fling.Own, CoinRule.Of(kill: "", foreignHit: false, localHit: true));
+    }
+
     [Fact]
     public void The_server_gives_a_coin_to_the_first_take() {
         var claims = new CoinClaims();

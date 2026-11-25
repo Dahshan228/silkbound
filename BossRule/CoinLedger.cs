@@ -98,10 +98,15 @@ internal sealed class CoinClaims {
 /// thief-charm coins shared one key. Unity-free.
 /// </summary>
 internal static class CoinRule {
-    public enum Fling { Shared, Own, None }
+    /// <summary>Mirrored (0.3.27): this game's player broke it; flung here, numbered, and sent so every game shows them.</summary>
+    public enum Fling { Shared, Own, None, Mirrored }
 
     /// <param name="kill">The kill's source during HealthManager.SpawnCurrency, "" for an unsynced enemy, null otherwise.</param>
     /// <param name="foreignHit">Whether another player's hit is running here (their game flings these coins).</param>
-    public static Fling Of(string? kill, bool foreignHit) =>
-        !string.IsNullOrEmpty(kill) ? Fling.Shared : kill == null && foreignHit ? Fling.None : Fling.Own;
+    /// <param name="localHit">Whether this game's own player's hit is running here.</param>
+    public static Fling Of(string? kill, bool foreignHit, bool localHit = false) =>
+        !string.IsNullOrEmpty(kill) ? Fling.Shared
+        : kill != null ? Fling.Own
+        : foreignHit ? Fling.None
+        : localHit ? Fling.Mirrored : Fling.Own;
 }

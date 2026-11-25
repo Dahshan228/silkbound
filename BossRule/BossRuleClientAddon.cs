@@ -231,6 +231,7 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<DropTaken>(BossPacketId.DropTaken, DropShare.Received);
         receiver.RegisterPacketHandler<TollCoins>(BossPacketId.TollCoins, TollFollow.Received);
         receiver.RegisterPacketHandler<CoinTake>(BossPacketId.CoinTake, SharedCoins.Received);
+        receiver.RegisterPacketHandler<CoinFling>(BossPacketId.CoinFling, SharedCoins.ReceivedFling);
         receiver.RegisterPacketHandler<GreetingState>(BossPacketId.Greeting, GreetingFollow.Received);
         receiver.RegisterPacketHandler<FightFrame>(BossPacketId.Fight, FightFollow.Received);
 
@@ -254,6 +255,7 @@ internal class BossRuleClientAddon : ClientAddon {
             DropShare.Send = (scene, id) => sender.SendSingleData(BossPacketId.DropTaken, new DropTaken { Scene = scene, Id = id });
             TollFollow.Send = (scene, state) => sender.SendSingleData(BossPacketId.TollCoins, new TollCoins { Scene = scene, State = state });
             SharedCoins.Send = take => sender.SendCollectionData(BossPacketId.CoinTake, take);
+            SharedCoins.SendFling = fling => sender.SendCollectionData(BossPacketId.CoinFling, fling);
             GreetingFollow.Send = (scene, fsm, state) =>
                 sender.SendCollectionData(BossPacketId.Greeting, new GreetingState { Scene = scene, Fsm = fsm, State = state });
             FightFollow.Send = frame => sender.SendCollectionData(BossPacketId.Fight, frame);
@@ -265,6 +267,7 @@ internal class BossRuleClientAddon : ClientAddon {
             DropShare.Send = null;
             TollFollow.Send = null;
             SharedCoins.Send = null;
+            SharedCoins.SendFling = null;
             GreetingFollow.Send = null;
             FightFollow.Send = null;
             FightFollow.SceneHost = null;

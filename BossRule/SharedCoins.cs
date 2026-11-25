@@ -13,7 +13,8 @@ namespace BossRule;
 /// (FlingUtils.SpawnAndFling / SpawnAndFlingShellShards with a rosary or shard prefab) runs with Unity's random seeded
 /// from its source, so every game that runs it flings the same coins the same way, numbered in spawn order into the
 /// <see cref="CoinLedger{T}"/>. Only a synced enemy's kill is shared, sourced by the drop id its death came with (SSMP's
-/// KillDrops); a room object's coins come out in the game whose own player hit it (<see cref="CoinRule"/>). A touch pays the shared
+/// KillDrops); a room object's coins come out in the game whose own player hit it (<see cref="CoinRule"/>), and (0.3.27)
+/// that game sends the fling (<see cref="CoinFling"/>) so the other games in the room fling the same coins. A touch pays the shared
 /// wallet once here and sends the take; another game's take removes the coin here, unpaid; a take the server refused
 /// (another game's came first) takes its money back. An unsynced enemy's coins stay this game's own, as before.
 /// Only while connected with a shared wallet (full synchronisation).
@@ -31,8 +32,24 @@ internal static class SharedCoins {
     // during HealthManager.SpawnCurrency: the kill's source, or "" for an unsynced enemy (this game's own coins)
     private static string? _kill;
 
-    // another player's hits running here on a money object (their game flings its coins): CoinRule
-    private static int _foreign;
+    // another player's hits running here on a money object (their game flings its coins), and this game's player's
+    // (flung here and sent: Mirrored): CoinRule
+    private static int _foreign, _local;
+
+    /// <summary>(0.3.27) Sends a room object's fling to the other games; null while not connected.</summary>
+    public static Action<CoinFling>? SendFling;
+
+    // this game's mirrored flings: "fling:<game>/<n>", never the same as another game's
+    private static readonly string Game = Guid.NewGuid().ToString("N").Substring(0, 8);
+    private static int _sent;
+
+    // during another game's fling replayed here: its source
+    private static string? _mirror;
+
+    private static GameObject?[] Prefabs() => [
+        Gameplay.SmallGeoPrefab, Gameplay.MediumGeoPrefab, Gameplay.LargeGeoPrefab, Gameplay.LargeSmoothGeoPrefab,
+        Gameplay.ShellShardPrefab, Gameplay.ShellShardMidPrefab
+    ];
 
     // during a shared coin's collect: the wallet change it made
     private static bool _collecting;
@@ -67,14 +84,18 @@ internal static class SharedCoins {
         }
     }
 
-    public static void HitPrefix(MonoBehaviour __instance, HitInstance damageInstance, out bool __state) {
-        __state = Shares() && (SSMP.Util.RemoteAttackComponent.IsRemoteAttack(damageInstance.Source) ||
-                               damageInstance.Source == __instance.gameObject);
-        if (__state) _foreign++;
+    // __state: 1 another player's hit, 2 this game's player's, 0 neither (a hazard, an enemy: as before, this game's own)
+    public static void HitPrefix(MonoBehaviour __instance, HitInstance damageInstance, out byte __state) {
+        __state = !Shares() ? (byte) 0
+            : SSMP.Util.RemoteAttackComponent.IsRemoteAttack(damageInstance.Source) || damageInstance.Source == __instance.gameObject ? (byte) 1
+            : damageInstance.IsHeroDamage ? (byte) 2 : (byte) 0;
+        if (__state == 1) _foreign++;
+        if (__state == 2) _local++;
     }
 
-    public static Exception? HitFinalizer(bool __state, Exception? __exception) {
-        if (__state) _foreign--;
+    public static Exception? HitFinalizer(byte __state, Exception? __exception) {
+        if (__state == 1) _foreign--;
+        if (__state == 2) _local--;
         return __exception;
     }
 
@@ -115,15 +136,34 @@ internal static class SharedCoins {
     }
 
     /// <summary>False skips the fling: another player's hit, whose game flings these coins.</summary>
-    public static bool FlingPrefix(FlingUtils.Config config, ref List<GameObject>? addToList, out Fling? __state) {
+    public static bool FlingPrefix(FlingUtils.Config config, Transform? spawnPoint, Vector3 positionOffset,
+        ref List<GameObject>? addToList, object[] __args, System.Reflection.MethodBase __originalMethod, out Fling? __state) {
         __state = null;
         if (!Shares() || !IsMoney(config.Prefab)) return true;
-        var fling = CoinRule.Of(_kill, _foreign > 0);
-        if (fling == CoinRule.Fling.None) return false;
-        if (fling == CoinRule.Fling.Own) return true;
+        var source = _mirror;
+        if (source == null) {
+            var fling = CoinRule.Of(_kill, _foreign > 0, _local > 0);
+            if (fling == CoinRule.Fling.None) return false;
+            if (fling == CoinRule.Fling.Own) return true;
+            if (fling == CoinRule.Fling.Mirrored) {
+                var prefab = Array.IndexOf(Prefabs(), config.Prefab);
+                if (prefab < 0) return true;  // a coin the other games could not make: this game's own, as before
+                source = $"fling:{Game}/{_sent++}";
+                var at = spawnPoint ? spawnPoint!.TransformPoint(positionOffset) : positionOffset;
+                SendFling?.Invoke(new CoinFling {
+                    Room = Room(), Source = source, Prefab = (byte) prefab,
+                    Shards = __originalMethod.Name == nameof(FlingUtils.SpawnAndFlingShellShards),
+                    SpeedMin = config.SpeedMin, SpeedMax = config.SpeedMax, AngleMin = config.AngleMin, AngleMax = config.AngleMax,
+                    OriginX = config.OriginVariationX, OriginY = config.OriginVariationY, X = at.x, Y = at.y, Z = at.z,
+                    BlackThread = __args.Length > 4 ? (float) __args[4] : -1f,
+                    AmountMin = config.AmountMin, AmountMax = config.AmountMax
+                });
+            } else {
+                source = _kill + "/" + Next(_kill!);
+            }
+        }
         try {
             var room = Room();
-            var source = _kill + "/" + Next(_kill!);
             addToList ??= [];
             __state = new Fling { Coins = addToList, Start = addToList.Count, Room = room, Source = source, Saved = Random.state };
             Random.InitState(CoinPlan.Seed(source));
@@ -193,6 +233,26 @@ internal static class SharedCoins {
         }
         if (!Shares()) return;
         if (Ledger.TakeRemote(take.Room, Room(), take.Source, take.Number) is { } coin && coin) coin.Disable(0f);
+    }
+
+    /// <summary>(0.3.27) Another player broke a money object in this room: the same coins come out here.</summary>
+    public static void ReceivedFling(CoinFling f) {
+        if (!Shares() || f.Room != Room()) return;
+        if (f.Prefab >= Prefabs().Length || Prefabs()[f.Prefab] is not { } prefab || !prefab) return;
+        var config = new FlingUtils.Config {
+            Prefab = prefab, SpeedMin = f.SpeedMin, SpeedMax = f.SpeedMax, AngleMin = f.AngleMin, AngleMax = f.AngleMax,
+            OriginVariationX = f.OriginX, OriginVariationY = f.OriginY, AmountMin = f.AmountMin, AmountMax = f.AmountMax
+        };
+        var at = new Vector3(f.X, f.Y, f.Z);
+        _mirror = f.Source;
+        try {
+            if (f.Shards) FlingUtils.SpawnAndFlingShellShards(config, null, at);
+            else FlingUtils.SpawnAndFling(config, null, at, null, f.BlackThread);
+        } catch (Exception e) {
+            Debug.LogWarning($"[BossRule] Another player's coins did not come out here: {e.GetBaseException().Message}");
+        } finally {
+            _mirror = null;
+        }
     }
 
     /// <summary>A lost connection: the coins left out are this game's.</summary>
