@@ -1003,8 +1003,10 @@ internal partial class GamePatcher {
         // health (HitNotes: a blast the enemy ignores took the slash's kind in that frame)
         var local = IsLocalHitSource(hitInstance);
         var remote = IsRemotePlayerSource(hitInstance.Source);
-        var replaced = HitNotes.Notes(local, remote, true) ? HealthManagerComponent.NoteOwnHit(self, hitInstance) : null;
-        var hp = self.hp;
+        // (Silkbound 0.3.26) noted on the body that loses the health: Coral Driller B's hits all take Driller A's
+        var taker = HealthManagerComponent.Taker(self);
+        var replaced = HitNotes.Notes(local, remote, true) ? HealthManagerComponent.NoteOwnHit(taker, hitInstance) : null;
+        var hp = taker.hp;
         // (coop) a world object's hit: a copy shows no block of its own (its timer set, as just after one), and the scene
         // host's game sends the block it shows (BlockedHits: Bone_09's Dock Flyer blocking a DF Lava Rock)
         var world = BlockedHits.World(local, remote, hitInstance.IsHeroDamage);
@@ -1024,8 +1026,8 @@ internal partial class GamePatcher {
             return response;
         } finally {
             (_hitSource, _hitIsFirst) = (source, first);
-            if (replaced is { } note && !HitNotes.Notes(local, remote, self.hp < hp)) {
-                HealthManagerComponent.PutBackOwnHit(self, note);
+            if (replaced is { } note && !HitNotes.Notes(local, remote, taker.hp < hp)) {
+                HealthManagerComponent.PutBackOwnHit(taker, note);
             }
 
             var blocked = response.response == IHitResponder.Response.Invincible && !self.PreventInvincibleEffect;

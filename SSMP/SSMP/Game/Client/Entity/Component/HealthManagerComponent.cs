@@ -171,6 +171,7 @@ internal class HealthManagerComponent : EntityComponent {
         _clientId = healthManager.Client.GetInstanceID();
         ByManager[_hostId] = this;
         ByManager[_clientId] = this;
+        LinkSendDamage();
 
         _hostDeathEffects = gameObject.Host.GetComponent<EnemyDeathEffects>();
         if (_hostDeathEffects != null) {
@@ -208,6 +209,29 @@ internal class HealthManagerComponent : EntityComponent {
 
         _healthManagerDieHook = new Hook(dieMethod, HealthManagerOnDie);
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+    }
+
+    private static readonly AccessTools.FieldRef<HealthManager, HealthManager> SendDamageToField =
+        AccessTools.FieldRefAccess<HealthManager, HealthManager>("sendDamageTo");
+
+    /// <summary>
+    /// (Silkbound 0.3.26) A body whose hits all go to another (HealthManager.sendDamageTo: Coral Driller B's go to
+    /// Driller A, the pair's one health) kept that link on its copy as Instantiate left it, on the other's original,
+    /// which a game that does not run the room keeps hidden and unwatched: a friend's hits on B lowered nothing the
+    /// fight saw. Each copy's link moves to its target's copy, whichever of the two is registered first.
+    /// </summary>
+    private void LinkSendDamage() {
+        foreach (var other in ByManager.Values) {
+            if (other._healthManager.Client == null) continue;
+            Relink(_healthManager.Client, other._healthManager);
+            Relink(other._healthManager.Client, _healthManager);
+        }
+
+        // (references, not Unity's ==: an empty link would equal a destroyed original)
+        static void Relink(HealthManager copy, HostClientPair<HealthManager> target) {
+            var link = SendDamageToField(copy);
+            if (link is not null && ReferenceEquals(link, target.Host)) SendDamageToField(copy) = target.Client;
+        }
     }
 
     /// <summary>
@@ -741,7 +765,7 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     private static void PlayMissedHits(HealthManager healthManager) {
         var due = MissedHits.For(healthManager.GetInstanceID()).DueHits(Time.unscaledTime, GamePatcher.OnlyLandedHits());
-        for (var i = 0; i < due.Count && PlaysMissedHits() && healthManager.hp > 0; i++) {
+        for (var i = 0; i < due.Count && PlaysMissedHits() && PlaysAt(healthManager); i++) {
             // (coop) the drop's own kind of hit (HitKind); none for a drop no hit made: it showed no hit where it came
             var (attack, element, effects) = HitKind.Unpack(due[i].Kind);
             var played = HitKind.Plays();
@@ -752,7 +776,8 @@ internal class HealthManagerComponent : EntityComponent {
                 AttackType = played ? (AttackTypes) attack : AttackTypes.Nail,
                 NailElement = played ? (NailElements) element : NailElements.None,
                 DamageDealt = 1,
-                StunDamage = due[i].Stun,
+                // (a hit at no health stuns nothing: the game's own goes to Die before any stun)
+                StunDamage = healthManager.hp > 0 ? due[i].Stun : 0f,
                 // the hit's way, from the player: one standing to her right hits leftward
                 Direction = source != null && source.transform.position.x > healthManager.transform.position.x
                     ? 180f
@@ -783,6 +808,16 @@ internal class HealthManagerComponent : EntityComponent {
             healthManager.hp = hp;
         }
     }
+
+    /// <summary>
+    /// (coop) Whether another player's landed hit still plays on this enemy: while it has health, and (Silkbound 0.3.26)
+    /// in the scene host's game also at no health while its own death script holds it alive (HealthManager's special
+    /// death: Die only sent ZERO HP). The Coral Drillers end on a hit after their shared health is gone (each one's
+    /// Death Checker: TOOK DAMAGE at a total of 0 or less, then another, sends KILL HIT), so a friend's hits alone
+    /// never ended the fight. The game's own hit there also takes that path (TakeDamage sends TOOK DAMAGE, then Die).
+    /// </summary>
+    private static bool PlaysAt(HealthManager healthManager) =>
+        healthManager.hp > 0 || !healthManager.isDead && HostsHits(healthManager);
 
     /// <summary>
     /// (coop) Whether this game runs that enemy (the scene host's original) and so takes its other players' hits from
@@ -839,6 +874,10 @@ internal class HealthManagerComponent : EntityComponent {
         c._pendingKindFrame = Time.frameCount;
         return replaced;
     }
+
+    /// <summary>(Silkbound 0.3.26) The body whose health a hit on that one takes (its HealthManager.sendDamageTo, or itself).</summary>
+    internal static HealthManager Taker(HealthManager manager) =>
+        manager.SendDamageTo != null ? manager.SendDamageTo : manager;
 
     /// <summary>(coop) The note a hit that took no health replaced, put back (HitNotes).</summary>
     internal static void PutBackOwnHit(HealthManager manager, (int Kind, int Frame) note) {
