@@ -29,4 +29,16 @@ public class HiddenAreaTests {
 
     [Fact]
     public void A_plain_mask_has_no_blackout_cover() => Assert.False(HiddenArea.HidesCover(false, true, false));
+
+    // (Silkbound, 2026-11-24 play) an inverse mask covers the world outside its area when uncovered: opened for the
+    // friend who went in, it dimmed the screen of the player who stayed out
+    [Fact]
+    public void An_inverse_mask_never_opens_for_a_friend() => Assert.False(HiddenArea.OpenFor(false, true, inverse: true));
+
+    [Fact]
+    public void The_outside_cover_stays_hidden_from_a_hero_outside() {
+        Assert.True(HiddenArea.HidesOutsideCover(connected: true, selfInside: false));
+        Assert.False(HiddenArea.HidesOutsideCover(connected: true, selfInside: true));
+        Assert.False(HiddenArea.HidesOutsideCover(connected: false, selfInside: false)); // alone: the game's own
+    }
 }

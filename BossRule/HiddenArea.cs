@@ -12,9 +12,19 @@ namespace BossRule;
 /// area black (probe_cave08_hide, 2026-11-11): a game whose own hero is outside it hides that cover (HidesCover).
 /// </summary>
 internal static class HiddenArea {
-    /// <summary>Whether this game uncovers the mask for the other players: one of them is inside it.</summary>
+    /// <summary>
+    /// Whether this game uncovers the mask for the other players: one of them is inside it. (Silkbound) Not an inverse
+    /// mask: uncovered it covers the world outside the area (its sprite fades in), so opened for a friend inside it
+    /// dimmed the screen of the player who stayed out (2026-11-24 report).
+    /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static bool OpenFor(bool blackout, bool friendInside) => friendInside;
+    public static bool OpenFor(bool blackout, bool friendInside, bool inverse = false) => friendInside && !inverse;
+
+    /// <summary>
+    /// (Silkbound) Whether a mask's linked inverse group (drawn as the area uncovers: the dark over the world outside it)
+    /// is kept hidden here: connected, with this game's own hero outside the area.
+    /// </summary>
+    public static bool HidesOutsideCover(bool connected, bool selfInside) => connected && !selfInside;
 
     /// <summary>Whether this game hides a blackout mask's cover sprites: open for another player while this game's own
     /// hero is outside it (inside, the game's own dark around the area needs the cover to show it).</summary>

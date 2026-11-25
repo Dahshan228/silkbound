@@ -94,6 +94,8 @@ public class BossRulePlugin : BaseUnityPlugin {
         harmony.Patch(AccessTools.Method(typeof(NPCSpeakingAudio), "PlayVoice",
                 [typeof(RandomAudioClipTable), typeof(UnityEngine.Vector3), typeof(UnityEngine.AudioSource), typeof(NPCSpeakingAudio)]),
             prefix: new HarmonyMethod(typeof(GreetingFollow), nameof(GreetingFollow.VoicePrefix)));
+        harmony.Patch(AccessTools.Method(typeof(Remasker), "OnAlphaChanged"),
+            postfix: new HarmonyMethod(typeof(HiddenAreas), nameof(HiddenAreas.AlphaChangedPostfix)));
         DialogueHooks.Apply(harmony);
         SharedCoins.Apply(harmony);
         SharedCocoon.Apply(harmony);
