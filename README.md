@@ -21,6 +21,12 @@ builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for S
   and items are shared, and each player keeps their own crest and equipped tools. A money tool (the thief's charm, the
   bone necklace) counts for whoever lands the kill. A death puts the wallet into a cocoon every player sees and anyone
   can break; a second death before it is broken keeps the first's money in it.
+- **Playtest fixes** (0.3.25). A hidden area a friend walks into no longer blacks out your screen; a friend's
+  weaver shrine no longer leaves you unable to move; a spool piece, a placed item or a silk heart two players take at
+  once counts once; the inventory no longer pauses the world; enemies no longer turn invisible (still hitting) when
+  one of you leaves the room mid-fight.
+- **See each other** (0.3.25). A friend who takes a hit flashes red, and each player can pick a dress colour (the
+  Dress button on the multiplayer screen) that everyone sees.
 
 ## Play
 
