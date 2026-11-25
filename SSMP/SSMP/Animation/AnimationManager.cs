@@ -681,6 +681,8 @@ internal class AnimationManager {
         // (coop) a soft landing at the copy, as the game alone lands its own hero
         // (coop) a hard landing at the copy, its sound and dust, as the game alone lands its own hero, with no shake
         { AnimationClip.HardLand, new HardLanding() },
+        // (Silkbound) a hit taken: the copy flashes red
+        { AnimationClip.Recoil, new HurtFlash() },
 
         // Silk Skills
         { AnimationClip.NeedleThrowThrowing, new SilkSpear() },
