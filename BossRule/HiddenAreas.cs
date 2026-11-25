@@ -29,6 +29,14 @@ internal static class HiddenAreas {
     private static readonly AccessTools.FieldRef<Remasker, SpriteRenderer[]> SpritesRef =
         AccessTools.FieldRefAccess<Remasker, SpriteRenderer[]>("childSprites");
 
+    private static readonly AccessTools.FieldRef<Remasker, bool> InverseRef =
+        AccessTools.FieldRefAccess<Remasker, bool>("inverse");
+
+    private static readonly AccessTools.FieldRef<Remasker, TeamCherry.NestedFadeGroup.NestedFadeGroupBase> LinkedRef =
+        AccessTools.FieldRefAccess<Remasker, TeamCherry.NestedFadeGroup.NestedFadeGroupBase>("linkedInverseGroup");
+
+    private static bool _connected;
+
     // the blackout covers this hid: only these are shown again (a cover the game itself turned off stays off)
     private static readonly HashSet<SpriteRenderer> Hidden = [];
 
@@ -39,6 +47,7 @@ internal static class HiddenAreas {
 
     /// <summary>Every frame: each mask uncovered for whoever else is inside it; none while not connected.</summary>
     public static void Tick(bool connected) {
+        _connected = connected;
         var scene = GameManager.SilentInstance?.sceneName;
         if (scene != _scene || Time.unscaledTime >= _nextLook) {
             if (scene != _scene) Hidden.RemoveWhere(sprite => !sprite);
@@ -60,12 +69,22 @@ internal static class HiddenAreas {
         foreach (var mask in _masks) {
             if (!mask) continue;
             var blackout = BlackoutRef(mask);
-            var open = HiddenArea.OpenFor(blackout, Inside(mask, bodies));
+            var open = HiddenArea.OpenFor(blackout, Inside(mask, bodies), InverseRef(mask));
             if (mask.ForceUncovered != open) {
                 Debug.Log($"[BossRule] Hidden area {(open ? "opened" : "left")} for another player: {mask.name} ({scene})");
                 mask.ForceUncovered = open;
             }
             if (blackout) Show(mask, !HiddenArea.HidesCover(true, open, InsideRef(mask)), scene);
+        }
+    }
+
+    /// <summary>
+    /// (Silkbound) After a mask's alpha changed (Remasker.OnAlphaChanged sets its linked inverse group to 1 - alpha): the
+    /// group stays hidden while this game's hero is outside, so an area opened for a friend dims nothing here.
+    /// </summary>
+    public static void AlphaChangedPostfix(Remasker __instance) {
+        if (HiddenArea.HidesOutsideCover(_connected, InsideRef(__instance)) && LinkedRef(__instance) is { } group && group) {
+            group.AlphaSelf = 0f;
         }
     }
 
