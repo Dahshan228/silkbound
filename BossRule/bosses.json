@@ -249,9 +249,24 @@
    "kind": "trigger",
    "object": "Start Region"
   },
+  "end": {
+   "object": "Boss Scene",
+   "fsm": "Control",
+   "state": "Battle End",
+   "from": "Arena Start|Start Pause|Start Pause S|Battle Start|Kill Final Driller|Send Mourn Driller"
+  },
   "needs": {},
   "hp": 400,
-  "phases": []
+  "phases": [
+   {
+    "object": "Boss Scene",
+    "fsm": "Boss AI",
+    "state": "Idle Pause",
+    "action": "IntTestToBool",
+    "field": "int2",
+    "value": 180
+   }
+  ]
  },
  {
   "flag": "defeatedCoralDrillerSolo",
