@@ -145,6 +145,9 @@ internal sealed class CutsceneFollower {
     /// The messages up in this game (a crest's, an item's, a skill's) closed as their end closes them: the setter's
     /// game closed its own and went on. Left up, a crest's message was torn down by its room's reload before it ended,
     /// and its pause of pickups, the inventory and the pause menu stayed (UIMsgProxy.SetIsInMsg(false) never ran).
+    /// (Silkbound) A skill's, an Ancestral Art's or a tool's message blocks the hero's input (SkillGetMsg.Spawn's
+    /// AddInputBlocker) until its own end: stopped here, that end never came, and the follower's hero stood still for good
+    /// after the leader's shrine (Silk Spear, 2026-11-24), taking input but blocked.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)] // a check's twin switches it off with a patch
     public static void CloseMessages() {
@@ -152,6 +155,7 @@ internal sealed class CutsceneFollower {
         foreach (var msg in UnityEngine.Object.FindObjectsByType<UIMsgProxy>(FindObjectsSortMode.None)) {
             msg.StopAllCoroutines();
             msg.SetIsInMsg(false);
+            HeroController.SilentInstance?.RemoveInputBlocker(msg);
             msg.gameObject.SetActive(false);
         }
     }
