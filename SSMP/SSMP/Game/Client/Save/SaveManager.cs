@@ -1582,8 +1582,11 @@ internal class SaveManager {
                     pd.SetVariable(name, decodedIntList);
                     break;
                 case byte[] decodedBytes: {
+                    // (Silkbound) one array in both, as a sent change leaves them: the per-frame check compares by
+                    // reference, so two copies read as a change, went back, and the two games sent an arrived
+                    // HeroCorpseMarkerGuid to each other forever (12k times in one session)
                     var copy = decodedBytes.ToArray();
-                    _lastPlayerData?.SetVariable(name, copy.ToArray());
+                    _lastPlayerData?.SetVariable(name, copy);
                     pd.SetVariable(name, copy);
                     break;
                 }
