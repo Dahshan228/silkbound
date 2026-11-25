@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using SSMP.Hooks;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -57,7 +58,12 @@ internal class SkinManager {
         }
 
         InitializeSpritesOnLocalPlayer(HeroController.instance.gameObject);
+        // (Silkbound) the skin the server gave this player before its hero was out (the waiting room's dress colour)
+        if (_localSkinId != 0) UpdatePlayerSkin(HeroController.instance.gameObject, _localSkinId);
     }
+
+    /// <summary>(Silkbound) The local player's skin id as the server last gave it, applied again to a new hero.</summary>
+    private byte _localSkinId;
 
     /// <summary>
     /// This method loads the Sprint animation on the local player to ensure that whenever the animation
@@ -91,8 +97,9 @@ internal class SkinManager {
         }
 
         var playerSkin = _defaultPlayerSkin;
+        var dressHue = DressColors.Hue(skinId);
 
-        if (skinId != 0) {
+        if (skinId != 0 && dressHue == null) {
             if (!_playerSkins.TryGetValue(skinId, out playerSkin)) {
                 Logger.Warn($"Tried to update skin with ID: {skinId}, but there was no such skin loaded");
 
@@ -130,13 +137,45 @@ internal class SkinManager {
                 .material
                 .mainTexture = playerSkin.SprintTexture;
         }
+
+        SetDressHue(spriteAnimator, dressHue);
     }
+
+    /// <summary>
+    /// (Silkbound) The dress colour on every material the hero's sprites draw with (a remote player's are its own copies,
+    /// PlayerManager.MakeUniqueSpriteAnimator): the hero shader's hue shift, or none for the game's own red.
+    /// </summary>
+    private static void SetDressHue(tk2dSpriteAnimator spriteAnimator, float? hue) {
+        var materials = new HashSet<Material>();
+        foreach (var clip in spriteAnimator.Library.clips) {
+            if (clip?.frames == null) continue;
+            foreach (var frame in clip.frames) {
+                if (frame?.spriteCollection is not { } collection) continue;
+                // the drawn ones are the instances when the collection makes them (needMaterialInstance)
+                foreach (var material in (collection.materials ?? []).Concat(collection.materialInsts ?? [])) {
+                    if (material != null) materials.Add(material);
+                }
+            }
+        }
+
+        foreach (var material in materials) {
+            if (hue is { } shift) {
+                material.EnableKeyword("CAN_HUESHIFT");
+                material.SetFloat(HueShiftId, shift);
+            } else {
+                material.DisableKeyword("CAN_HUESHIFT");
+            }
+        }
+    }
+
+    private static readonly int HueShiftId = Shader.PropertyToID("_HueShift");
 
     /// <summary>
     /// Updates the local player skin to the skin with the given ID.
     /// </summary>
     /// <param name="skinId">The ID of the skin to apply.</param>
     public void UpdateLocalPlayerSkin(byte skinId) {
+        _localSkinId = skinId;
         var heroController = HeroController.instance;
         if (heroController == null) {
             Logger.Warn("Tried to update local player skin, but HeroController instance is null");

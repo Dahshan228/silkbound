@@ -1953,7 +1953,10 @@ internal abstract class ServerManager : IServerManager {
 
         if (playerSettingUpdate.UpdateTypes.Contains(PlayerSettingUpdateType.Skin)) {
             if (TryUpdatePlayerSkin(id, playerSettingUpdate.SkinId, out var reason)) {
-                SendMessage(id, $"Skin ID changed to '{playerSettingUpdate.SkinId}'");
+                // (Silkbound) a dress colour comes with every join: no chat line for it
+                if (Client.Skin.DressColors.Hue(playerSettingUpdate.SkinId) == null) {
+                    SendMessage(id, $"Skin ID changed to '{playerSettingUpdate.SkinId}'");
+                }
             } else {
                 SendMessage(id, reason);
             }
