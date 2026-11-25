@@ -32,6 +32,8 @@ builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for S
   for two players. An enemy taken over when the host leaves the room keeps every part you saw (a Dock Worker no
   longer goes quiet). A friend sees a boss's real health from the start (the Cogwork Dancers showed a friend 110
   more than the host all fight).
+- **Act 3 together** (0.3.26). Loading into Act 3 no longer drops both players a few seconds after the opening. Each
+  player wakes with their own bind (Cast), as in the game.
 
 ## Play
 
