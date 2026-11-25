@@ -1331,8 +1331,12 @@ internal class ClientManager : IClientManager {
         // Reset the status of whether we determined the scene host or not
         _sceneHostDetermined = false;
 
-        // If the old scene is a gameplay scene, we need to notify the server that we left
-        if (!SceneUtil.IsNonGameplayScene(oldScene.name) && oldScene.name == _lastScene) {
+        // If the old scene is a gameplay scene, we need to notify the server that we left.
+        // (Silkbound 0.3.26) Not a scene with no name: an old scene already unloaded has none, and before the first room
+        // of a load _lastScene has none either, so they matched and a leave with a null scene was sent; it failed to
+        // write in every update after it, and the server timed both players out (Act 3's start from the menu:
+        // Opening_Sequence_Act3, then Song_Tower_Destroyed, "Scene changed from  to Song_Tower_Destroyed").
+        if (!string.IsNullOrEmpty(oldScene.name) && !SceneUtil.IsNonGameplayScene(oldScene.name) && oldScene.name == _lastScene) {
             Logger.Debug("Left scene, sending to server");
             _netClient.UpdateManager.SetLeftScene(oldScene.name);
         }
