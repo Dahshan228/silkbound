@@ -245,5 +245,7 @@ internal enum EntityType {
     LostLace,
     GrassBall,
     MossBoneCocoon,
-    ShellwoodHive
+    ShellwoodHive,
+    /// <summary>(Silkbound 0.3.27) Trobbio's stage flares (Flare Glitter): random patterns each game rolled its own.</summary>
+    TrobbioFlareGlitter
 }

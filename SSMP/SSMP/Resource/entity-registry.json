@@ -1,5 +1,25 @@
 [
   {
+    "base_object_name": "Flare Glitter",
+    "type": "TrobbioFlareGlitter",
+    "parent_name": "Boss Scene Trobbio",
+    "components": [],
+    "internal_name": "Flare Glitter",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Flare Glitter",
+    "type": "TrobbioFlareGlitter",
+    "parent_name": "Boss Scene TormentedTrobbio",
+    "components": [],
+    "internal_name": "Flare Glitter",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
     "base_object_name": "Coral Conch Driller Giant Solo",
     "type": "GreatConchflies",
     "parent_name": null,
