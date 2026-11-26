@@ -232,6 +232,7 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<TollCoins>(BossPacketId.TollCoins, TollFollow.Received);
         receiver.RegisterPacketHandler<CoinTake>(BossPacketId.CoinTake, SharedCoins.Received);
         receiver.RegisterPacketHandler<CoinFling>(BossPacketId.CoinFling, SharedCoins.ReceivedFling);
+        receiver.RegisterPacketHandler<WorldRumble>(BossPacketId.WorldRumble, r => WorldRumbles.Received(r.Scene, r.Manager, r.Seed));
         receiver.RegisterPacketHandler<GreetingState>(BossPacketId.Greeting, GreetingFollow.Received);
         receiver.RegisterPacketHandler<FightFrame>(BossPacketId.Fight, FightFollow.Received);
 
@@ -256,6 +257,9 @@ internal class BossRuleClientAddon : ClientAddon {
             TollFollow.Send = (scene, state) => sender.SendSingleData(BossPacketId.TollCoins, new TollCoins { Scene = scene, State = state });
             SharedCoins.Send = take => sender.SendCollectionData(BossPacketId.CoinTake, take);
             SharedCoins.SendFling = fling => sender.SendCollectionData(BossPacketId.CoinFling, fling);
+            WorldRumbles.Send = (scene, manager, seed) =>
+                sender.SendSingleData(BossPacketId.WorldRumble, new WorldRumble { Scene = scene, Manager = manager, Seed = seed });
+            WorldRumbles.Follows = () => _connected && !clientApi.ClientManager.IsSceneHost;
             GreetingFollow.Send = (scene, fsm, state) =>
                 sender.SendCollectionData(BossPacketId.Greeting, new GreetingState { Scene = scene, Fsm = fsm, State = state });
             FightFollow.Send = frame => sender.SendCollectionData(BossPacketId.Fight, frame);
@@ -268,6 +272,8 @@ internal class BossRuleClientAddon : ClientAddon {
             TollFollow.Send = null;
             SharedCoins.Send = null;
             SharedCoins.SendFling = null;
+            WorldRumbles.Send = null;
+            WorldRumbles.Follows = null;
             GreetingFollow.Send = null;
             FightFollow.Send = null;
             FightFollow.SceneHost = null;
