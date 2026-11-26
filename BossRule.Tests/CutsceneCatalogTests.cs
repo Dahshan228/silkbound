@@ -10,7 +10,7 @@ public class CutsceneCatalogTests {
     [Fact]
     public void The_shipped_catalog_loads_every_cutscene_with_its_room_fsm_and_start() {
         var entries = CutsceneCatalog.Load(Shipped);
-        Assert.Equal(28, entries.Count);
+        Assert.Equal(33, entries.Count);
         Assert.Equal(entries.Count, entries.Select(e => e.Name).Distinct().Count());
         Assert.All(entries, e => Assert.True(e.Scenes.Count > 0 && e.Object != "" && e.Fsm != "" && e.Start.Count > 0, e.Name));
     }
@@ -27,7 +27,9 @@ public class CutsceneCatalogTests {
     // state by which a hero nothing else gives back takes input again: the Widow's talk's End (her roar runs only in the
     // game that runs her), a shrine's Set Finished (a follow past its End); none for Greymoor's crash, whose
     // landing in Greymoor_01 gives each game's hero back; the Churchkeeper's End (a follower pressing on first);
-    // the Seamstress's Talk End 3 and the Pinstress's Down To Idle, after their videos; a crest's End 2
+    // the Seamstress's Talk End 3 and the Pinstress's Down To Idle, after their videos; a crest's End 2; (0.3.27) a
+    // boss room's intro where its boss's start gives the hero back (Lost Lace's Begin Battle, Grand Mother Silk's Silk
+    // Enter), none for her death sequences, which end in their ending's scene change
     // a hit on a crest's setter at its first stab ends its interaction (CONVO_END_FORCED) and the FSM goes to Cancel,
     // giving only the setter back: a follower held since the follow's start is given back there
     [Fact]
@@ -49,11 +51,12 @@ public class CutsceneCatalogTests {
     [Fact]
     public void The_followed_cutscenes_name_the_state_by_which_a_held_hero_is_given_back() {
         var entries = CutsceneCatalog.Load(Shipped);
-        Assert.Equal(new[] { "churchkeeper_intro", "greymoor_crash", "widow_intro", "shrine_silkspear",
+        Assert.Equal(new[] { "lost_lace_intro", "grand_mother_silk_challenge", "grand_mother_silk_intro", "grand_mother_silk_death",
+                "grand_mother_silk_cursed", "churchkeeper_intro", "greymoor_crash", "widow_intro", "shrine_silkspear",
                 "shrine_swift_step", "shrine_silk_charge", "shrine_thread_storm", "shrine_cling_grip", "crest_beast",
                 "crest_wanderer", "crest_reaper", "drifters_cloak", "charge_slash", "bellway_ride", "caravan_ride" },
             entries.Where(e => e.Follow).Select(e => e.Name));
-        Assert.Equal(new[] { "End", null, "End", "Set Finished", "Set Finished", "Set Finished", "Set Finished",
+        Assert.Equal(new[] { "Begin Battle", null, "Silk Enter", null, null, "End", null, "End", "Set Finished", "Set Finished", "Set Finished", "Set Finished",
                 "Set Finished", "End 2", "End 2", "End 2", "Talk End 3", "Down To Idle", null, null },
             entries.Where(e => e.Follow).Select(e => e.Release));
         Assert.Null(CutsceneCatalog.Load("""[{"name": "a", "scenes": ["R"], "object": "O", "fsm": "F", "start": ["S"]}]""")[0].Release);
