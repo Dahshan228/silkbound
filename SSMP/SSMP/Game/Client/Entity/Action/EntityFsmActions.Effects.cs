@@ -635,25 +635,47 @@ internal static partial class EntityFsmActions {
 
     #region SendEventToRegister
 
-    /// <summary>
-    /// The register events a boss sends that set off its arena's stage objects (FSMs on objects that are no SSMP
-    /// entities, so they run in each game and only got the event in the scene host's): the Savage Beastfly's thumps,
-    /// Moss Mother's trap cocoons, Sister Splinter's spikes, the Widow's bells, the Bell Beast's falling bells, the Last
-    /// Judge's gate pilgrims, a camera or music change, a defeated arena's end (Act 1's bosses, 2026-10-27). Events
-    /// about the local hero (HERO DAMAGED, the parry prompts) or that summon enemies (SUMMON) stay the scene host's.
-    /// </summary>
-    private static readonly HashSet<string> StageRegisterEvents = [
-        "THUMP", "CHAPEL MUSIC STOP", "BEAST DEFEATED", "COCOON DESTROY", "SPIKE SPREE", "SPIKE CLEANUP",
-        "SPINNER MID DEATH", "KILL PILGRIMS", "FINAL PHASE", "BOSS DEATH", "TENSION STOP", "LEAVE"
-    ];
+    /// <summary>The game's register of listeners per event (EventRegister._eventRegister), for a stage-only send.</summary>
+    private static readonly System.Reflection.FieldInfo? RegisterListeners =
+        HarmonyLib.AccessTools.Field(typeof(EventRegister), "_eventRegister");
 
-    /// <summary>Builds network data from the FSM action.</summary>
+    /// <summary>Builds network data from the FSM action (<see cref="RegisterEventRules"/>).</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventToRegister action) =>
-        StageRegisterEvents.Contains(action.eventName.Value);
+        RegisterEventRules.Replays(action.eventName.Value);
 
-    /// <summary>Applies network data to the FSM action: the same event to this game's listeners.</summary>
-    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventToRegister action) =>
-        EventRegister.SendEvent(action.eventName.Value);
+    /// <summary>
+    /// Applies network data to the FSM action: a proven event to every listener as before; (Silkbound 0.3.27) any other
+    /// to this game's stage listeners only: room objects that are no enemy (an enemy follows its own scene host, and a
+    /// listener may switch its FSM on) and not this game's hero or anything kept between rooms.
+    /// </summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventToRegister action) {
+        var name = action.eventName.Value;
+        if (RegisterEventRules.ToEveryListener(name)) {
+            EventRegister.SendEvent(name);
+            return;
+        }
+
+        if (RegisterListeners?.GetValue(null) is not Dictionary<int, List<EventRegister>> all ||
+            !all.TryGetValue(EventRegister.GetEventHashCode(name), out var listeners)) return;
+        var hero = HeroController.SilentInstance ? HeroController.SilentInstance.transform : null;
+        foreach (var listener in new List<EventRegister>(listeners)) {  // a listener may unsubscribe as it receives
+            if (listener == null) continue;
+            var go = listener.gameObject;
+            if (!go.scene.IsValid() || go.scene.name == "DontDestroyOnLoad") continue;
+            if (hero != null && go.transform.IsChildOf(hero)) continue;
+            if (InEntity(go.transform)) continue;
+            listener.ReceiveEvent();
+        }
+    }
+
+    /// <summary>Whether an object is an SSMP entity or one of its parts.</summary>
+    private static bool InEntity(Transform t) {
+        for (; t != null; t = t.parent) {
+            if (IsObjectInRegistry(t.gameObject)) return true;
+        }
+
+        return false;
+    }
 
     #endregion
 }

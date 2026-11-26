@@ -24,6 +24,26 @@ namespace SSMP.Game.Client;
 /// camera locks, damage feedback, and transition filtering.
 /// </summary>
 internal partial class GamePatcher {
+    private Hook? _followTransformHook;
+    private Hook? _followRotationHook;
+
+    private static readonly AccessTools.FieldRef<FollowTransform, Transform[]> FollowTransformFallbacks =
+        AccessTools.FieldRefAccess<FollowTransform, Transform[]>("fallbackTargets");
+
+    private static readonly AccessTools.FieldRef<FollowRotation, Transform[]> FollowRotationFallbacks =
+        AccessTools.FieldRefAccess<FollowRotation, Transform[]>("fallbackTargets");
+
+    /// <summary>The first of a follow's targets whose enemy's copy stands in for it here (Entity.StandIn), or null.</summary>
+    private static Transform? StandInFor(Transform? target, Transform[]? fallbacks) {
+        if (Entity.Entity.StandIn(target) is { } standIn) return standIn;
+        if (fallbacks == null) return null;
+        foreach (var fallback in fallbacks) {
+            if (Entity.Entity.StandIn(fallback) is { } found) return found;
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Binding flags used to access private instance members through reflection.
     /// </summary>
@@ -174,6 +194,16 @@ internal partial class GamePatcher {
     /// Registers all gameplay hooks owned by this patcher.
     /// </summary>
     public void RegisterHooks() {
+        // (Silkbound 0.3.27) a room object following an enemy's part follows the copy's while the original is hidden
+        // (its target, then its fallbacks in order, as the game picks: Silk_Hair's Hair Point Follow aims at the death
+        // sequence's Hair Point, off all fight, and falls back to her body's)
+        _followTransformHook ??= TryCreateHook(typeof(FollowTransform), "get_CurrentTarget",
+            (Func<Func<FollowTransform, Transform?>, FollowTransform, Transform?>) ((orig, self) =>
+                orig(self) ?? StandInFor(self.Target, FollowTransformFallbacks(self))));
+        _followRotationHook ??= TryCreateHook(typeof(FollowRotation), "get_CurrentTarget",
+            (Func<Func<FollowRotation, Transform?>, FollowRotation, Transform?>) ((orig, self) =>
+                orig(self) ?? StandInFor(self.Target, FollowRotationFallbacks(self))));
+
         _tinkEffectOnTriggerEnter2DHook = TryCreateILHook(
             typeof(TinkEffect),
             "TryDoTinkReactionNoDamager",
@@ -386,6 +416,10 @@ internal partial class GamePatcher {
 
         _healthManagerInvincibleHook?.Dispose();
         _hardLandShakeHook?.Dispose();
+        _followTransformHook?.Dispose();
+        _followTransformHook = null;
+        _followRotationHook?.Dispose();
+        _followRotationHook = null;
         _hardLandShakeHook = null;
         _healthManagerInvincibleHook = null;
 

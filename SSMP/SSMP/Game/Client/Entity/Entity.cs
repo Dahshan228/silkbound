@@ -40,6 +40,9 @@ internal class Entity {
     /// </summary>
     private static readonly ConditionalWeakTable<GameObject, GameObject> Originals = new();
 
+    /// <summary>(Silkbound 0.3.27) The client object made for each scene object, the reverse of <see cref="Originals"/>.</summary>
+    private static readonly ConditionalWeakTable<GameObject, GameObject> Copies = new();
+
     /// <summary>
     /// The net client for networking.
     /// </summary>
@@ -233,6 +236,7 @@ internal class Entity {
             DestroyManagedChildren(Object.Client);
             DropPreMade(Object.Client);
             Originals.Add(Object.Client, hostObject);
+            Copies.AddOrUpdate(hostObject, Object.Client);
 
             _hasParent = false;
         } else {
@@ -380,6 +384,29 @@ internal class Entity {
     /// The scene object a client object stands in for, or null for any other object.
     /// </summary>
     public static GameObject? OriginalOf(GameObject copy) => Originals.TryGetValue(copy, out var original) ? original : null;
+
+    /// <summary>
+    /// (Silkbound 0.3.27) What a room object that follows an enemy's part (FollowTransform, FollowRotation) follows in a
+    /// game where that enemy is shown by its copy: the same part of the copy, while the scene object's part is hidden.
+    /// The game's follow gives up on a target that is not active, so Grand Mother Silk's long hair (Silk_Hair's Hair
+    /// Point Follow on her body) stayed behind in the other players' games, where her original is hidden. Null when the
+    /// target is shown, is no enemy's part, or its copy has no such part on.
+    /// </summary>
+    public static Transform? StandIn(Transform? target) {
+        if (target == null || target.gameObject.activeInHierarchy) return null;
+        var path = new List<string>();
+        for (var t = target; t != null; t = t.parent) {
+            if (Copies.TryGetValue(t.gameObject, out var copy) && copy != null) {
+                path.Reverse();
+                var found = path.Count == 0 ? copy.transform : copy.transform.Find(string.Join("/", path));
+                return found != null && found.gameObject.activeInHierarchy ? found : null;
+            }
+
+            path.Add(t.name);
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// The parent of the given transform; for a client object made at the scene's root, the parent of the scene object

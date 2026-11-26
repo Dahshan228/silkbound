@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using HutongGames.PlayMaker;
@@ -175,11 +176,14 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventByName action) {
-        return action.eventTarget.gameObject.GameObject.Value != action.Fsm.GameObject.gameObject;
+        if (action.eventTarget.gameObject.GameObject.Value == action.Fsm.GameObject.gameObject) return false;
+        WritePickedTarget(data, action.eventTarget);
+        return true;
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventByName action) {
+        ReadPickedTarget(data, action.eventTarget);
         if (action.delay.Value < 1.0 / 1000.0) {
             SendCopiedEvent(action.Fsm, action.eventTarget, action.sendEvent.Value);
         } else {
@@ -212,6 +216,60 @@ internal static partial class EntityFsmActions {
     }
 
     /// <summary>
+    /// (Silkbound 0.3.27) The room object an event goes to when its FSM picked it into a variable first (Grand Mother
+    /// Silk's FindClosest of a spike floor, her GetRandomChild of a strand pattern, a random hand): a copy never runs
+    /// the pick, so its variable held nothing or the start-up's object, and the other players' spikes never rose. The
+    /// scene host's pick goes with the event by its place in the room (<see cref="ScenePath"/>); "" for none, an enemy
+    /// (which follows its own scene host) or an object outside the room.
+    /// </summary>
+    private static void WritePickedTarget(EntityNetworkData data, FsmEventTarget eventTarget) {
+        var picked = eventTarget.target is FsmEventTarget.EventTarget.GameObject or FsmEventTarget.EventTarget.GameObjectFSM &&
+                     eventTarget.gameObject is { OwnerOption: OwnerDefaultOption.SpecifyGameObject, GameObject.UseVariable: true }
+            ? eventTarget.gameObject.GameObject.Value
+            : null;
+        data.Packet.Write(picked != null && !IsObjectInRegistry(picked) ? PathOf(picked) : "");
+    }
+
+    /// <summary>The scene host's pick, read with the event, put in the copy's variable (see WritePickedTarget).</summary>
+    private static void ReadPickedTarget(EntityNetworkData data, FsmEventTarget eventTarget) {
+        var path = data.Packet.ReadString();
+        if (path != "" && FindByPath(path) is { } found) eventTarget.gameObject.GameObject.Value = found;
+    }
+
+    /// <summary>A room object's place in its scene (<see cref="ScenePath"/>), or "" for one outside a room.</summary>
+    private static string PathOf(GameObject gameObject) {
+        var scene = gameObject.scene;
+        if (!scene.IsValid() || scene.name == "DontDestroyOnLoad") return "";
+        var steps = new List<(string, int)>();
+        for (var t = gameObject.transform; t != null; t = t.parent) {
+            var siblings = t.parent != null
+                ? Enumerable.Range(0, t.parent.childCount).Select(t.parent.GetChild)
+                : scene.GetRootGameObjects().Select(g => g.transform);
+            steps.Add((t.name, ScenePath.NthOf(siblings, t, s => s.name)));
+        }
+
+        steps.Reverse();
+        return ScenePath.Join(scene.name, steps);
+    }
+
+    /// <summary>The object at a path in this game's loaded scene of that name, or null.</summary>
+    private static GameObject? FindByPath(string path) {
+        if (ScenePath.Split(path) is not { } split) return null;
+        var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByName(split.Scene);
+        if (!scene.IsValid() || !scene.isLoaded) return null;
+        Transform? at = null;
+        foreach (var (name, nth) in split.Steps) {
+            var nodes = at != null
+                ? Enumerable.Range(0, at.childCount).Select(at.GetChild)
+                : scene.GetRootGameObjects().Select(g => g.transform);
+            at = ScenePath.Pick(nodes, name, nth, t => t.name);
+            if (at == null) return null;
+        }
+
+        return at != null ? at.gameObject : null;
+    }
+
+    /// <summary>
     /// The object a copy's action aims at. A variable that is empty on the copy is filled from the original's FSM
     /// first (the copy is made before the original's start-up fills such variables with scene objects).
     /// </summary>
@@ -236,11 +294,14 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventByNameV2 action) {
-        return action.eventTarget.gameObject.GameObject.Value != action.Fsm.GameObject.gameObject;
+        if (action.eventTarget.gameObject.GameObject.Value == action.Fsm.GameObject.gameObject) return false;
+        WritePickedTarget(data, action.eventTarget);
+        return true;
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventByNameV2 action) {
+        ReadPickedTarget(data, action.eventTarget);
         if (action.delay.Value < 1.0 / 1000.0) {
             SendCopiedEvent(action.Fsm, action.eventTarget, action.sendEvent.Value);
         } else {
