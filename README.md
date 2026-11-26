@@ -36,6 +36,10 @@ builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for S
   player wakes with their own bind (Cast), as in the game. The First Weaver waits for both of you and is scaled for
   two; Act 3's bosses were fought in co-op on a test save (Lost Lace, Grand Mother Silk, Pinstress, Bell Eater, Abyss
   Mass, the Song Knight's second room).
+- **Coins from the world for everyone** (0.3.27). Rosaries and shell shards from a cache, a deposit or a pot one of
+  you breaks now fly out on every screen in the room, and whoever touches one first gets it (once).
+- **Enemies that come back** (0.3.27). An enemy the game brings back after it falls (the husks in the Conductor's
+  arena) now comes back for every player; before, it returned for the host only, invisible to the others.
 
 ## Play
 
