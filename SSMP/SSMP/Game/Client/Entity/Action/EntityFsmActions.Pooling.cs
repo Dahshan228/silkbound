@@ -420,6 +420,68 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region FlingObjectsFromGlobalPoolVelTime
+
+    /// <summary>
+    /// (Silkbound 0.3.27) Builds network data from the FSM action: its state's start is all a copy needs. The Blue
+    /// Assistant's lifeblood shots (Shake 1 to 4) come this way, and the other players never saw them (user, watching).
+    /// </summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolVelTime action) => true;
+
+    /// <summary>
+    /// Applies network data to the FSM action: after its start delay, the same objects every frequency seconds from the
+    /// copy's spawn point, as the action does each frame in the scene host's game, until the host's FSM leaves the state.
+    /// </summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolVelTime action) {
+        var coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Behaviour());
+
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Coroutine = coroutine
+        }.Register();
+        return;
+
+        IEnumerator Behaviour() {
+            if (action.startDelay is { IsNone: false, Value: > 0f }) {
+                yield return new WaitForSeconds(action.startDelay.Value);
+            }
+
+            while (true) {
+                yield return new WaitForSeconds(Mathf.Max(0.02f, action.frequency.Value));
+
+                if (action.gameObject.Value == null || EndsGoneFlings() && CopyGone(action)) {
+                    break;
+                }
+
+                var position = Vector3.zero;
+                var spawnPoint = action.spawnPoint.Value;
+                if (spawnPoint != null) {
+                    position = spawnPoint.transform.position;
+                    if (!action.position.IsNone) position += action.position.Value;
+                } else if (!action.position.IsNone) {
+                    position = action.position.Value;
+                }
+
+                var numSpawns = Random.Range(action.spawnMin.Value, action.spawnMax.Value + 1);
+                for (var i = 0; i < numSpawns; i++) {
+                    var gameObject = action.gameObject.Value.Spawn(position, Quaternion.identity);
+                    var placed = gameObject.transform.position;
+                    if (action.originVariationX != null) placed.x += Random.Range(-action.originVariationX.Value, action.originVariationX.Value);
+                    if (action.originVariationY != null) placed.y += Random.Range(-action.originVariationY.Value, action.originVariationY.Value);
+                    gameObject.transform.position = placed;
+
+                    if (gameObject.GetComponent<Rigidbody2D>() is not { } rigidBody) continue;
+                    rigidBody.linearVelocity = new Vector2(
+                        Random.Range(action.speedMinX.Value, action.speedMaxX.Value),
+                        Random.Range(action.speedMinY.Value, action.speedMaxY.Value));
+                }
+            }
+        }
+    }
+
+    #endregion
+
     #region SpawnObjectFromGlobalPoolDelay
 
     /// <summary>
