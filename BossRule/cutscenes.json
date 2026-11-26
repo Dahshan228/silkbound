@@ -1,4 +1,5 @@
 [
+{"name":"lost_lace_intro","kind":"boss","scenes":["Abyss_Cocoon"],"object":"Boss Control/Intro Control","fsm":"Control","release":"Begin Battle","start":["Take Control"],"values":["EncounteredLostLace"],"how":"touch","note":"(Silkbound 0.3.27) Lost Lace's arena intro (Boss Control/Intro Control, Take Control, Silk Fade Up, Lace Emerge, Begin Battle) is a room FSM, not an enemy: it ran in the game whose hero set it off only, and the other players had no arena silk, emerge or title all fight (user, watching)."},
   {
     "name": "opening",
     "kind": "story",
