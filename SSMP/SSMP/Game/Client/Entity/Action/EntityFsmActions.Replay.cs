@@ -1,0 +1,107 @@
+using System;
+using System.Collections;
+using System.Linq;
+using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
+using SSMP.Networking.Packet.Data;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.Entity.Action;
+
+/// <summary>
+/// (Silkbound 0.3.27) Actions that only change how the enemy and its own parts look (an Animator's state, a part's tween
+/// or turn, its children switched on, its particles stopped), replayed on the copy as the scene host's FSM runs them: the
+/// copy's own action entered when the host's state is, then updated each frame until it finishes or the host's FSM
+/// leaves the state. A copy's FSMs are off, and an action type with no replay of its own never happened in the other
+/// games, so a boss's moving parts stood still or stayed hidden there (the scan of every room's enemies listed them).
+/// One that would act on this game's own hero, or on another enemy, is left out.
+/// </summary>
+internal static partial class EntityFsmActions {
+    /// <summary>The most frames a replay runs, should the host's leaving of its state never arrive.</summary>
+    private const int ReplayFramesCap = 60 * 60;
+
+    /// <summary>Not inlined: a check's twin switches the replays off with a patch.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    internal static bool ReplaysLooks() => true;
+
+    private static void Replay(FsmStateAction action) {
+        if (!ReplaysLooks() || action.Fsm == null || ActsBeyondOwner(action)) return;
+        try {
+            action.Finished = false;
+            action.OnEnter();
+        } catch (Exception e) {
+            Logger.Debug($"(coop) a copy's {action.GetType().Name} did not replay: {e.GetBaseException().Message}");
+            return;
+        }
+
+        if (action.Finished) return;
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Run())
+        }.Register();
+        return;
+
+        IEnumerator Run() {
+            for (var frame = 0; frame < ReplayFramesCap && !action.Finished; frame++) {
+                yield return null;
+                if (action.Fsm?.GameObject == null) yield break;
+                try {
+                    // each action does its work in the one of these its settings choose (late, fixed or each frame)
+                    action.OnUpdate();
+                    action.OnLateUpdate();
+                    action.OnFixedUpdate();
+                } catch (Exception e) {
+                    Logger.Debug($"(coop) a copy's {action.GetType().Name} replay stopped: {e.GetBaseException().Message}");
+                    yield break;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the action names an object outside the copy's own: this game's hero (its player's, never the host's to
+    /// move) or another enemy (which follows its own scene host).
+    /// </summary>
+    private static bool ActsBeyondOwner(FsmStateAction action) {
+        var owner = action.Fsm.GameObject;
+        var hero = HeroController.SilentInstance ? HeroController.SilentInstance.gameObject : null;
+        foreach (var field in action.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)) {
+            GameObject? target = field.GetValue(action) switch {
+                FsmOwnerDefault ownerDefault => action.Fsm.GetOwnerDefaultTarget(ownerDefault),
+                FsmGameObject fsmGameObject => fsmGameObject.Value,
+                GameObject gameObject => gameObject,
+                _ => null
+            };
+            if (target == null) continue;
+            if (hero != null && (target == hero || target.transform.IsChildOf(hero.transform))) return true;
+            if (owner != null && target != owner && !target.transform.IsChildOf(owner.transform) && IsObjectInRegistry(target)) return true;
+        }
+
+        return false;
+    }
+
+    #region Look-only actions replayed (Replay)
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimatorPlay action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimatorPlay action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimatePositionTo action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimatePositionTo action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimateRotationTo action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimateRotationTo action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimateScaleTo action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimateScaleTo action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, ActivateAllChildrenV2 action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, ActivateAllChildrenV2 action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StopParticleEmittersInChildrenV2 action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopParticleEmittersInChildrenV2 action) => Replay(action);
+
+    #endregion
+}
