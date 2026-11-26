@@ -41,6 +41,11 @@ builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for S
 - **Enemies that come back** (0.3.27). An enemy the game brings back after it falls (the husks in the Conductor's
   arena) now comes back for every player; before, it returned for the host only, invisible to the others. An enemy a
   friend has worn down keeps that damage when the host leaves the room (it healed back to full for the friend).
+- **The same world for everyone** (0.3.27). The desert's dust storms and other world rumbles (their screen shake,
+  the heavy wind) come at the same moment for every player; a friend in the wind looks windblown on your screen;
+  an enemy's "Speak" prompt goes away for everyone when its fight starts (Seth); Trobbio's stage flares burst in the
+  same places for everyone; Lost Lace's arena intro (its silk, her emerge, the title) plays for every player; the
+  Blue Assistant's lifeblood shots and more of the bosses' moving parts show for every player.
 
 ## Play
 
