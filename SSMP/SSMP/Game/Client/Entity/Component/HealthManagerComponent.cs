@@ -511,7 +511,12 @@ internal class HealthManagerComponent : EntityComponent {
     /// <inheritdoc />
     public override void InitializeHost(uint sceneHostEpoch) {
         ResetHealthOrderingForEpoch(sceneHostEpoch);
-        var currentHp = GetCurrentHp();
+        // (Silkbound 0.3.27) a takeover: this game showed the enemy on its copy, whose health has this player's own hits;
+        // the original here never took them (the scene host's game sends no player's own change back), so the takeover
+        // read the original's and undid them (the Conductor, beaten by the friend, stood up at 1500 in the friend's game
+        // when the host went into his Silk Heart's memory)
+        var currentHp = TakeoverHp(_followed, _healthManager.Client != null ? _healthManager.Client.hp : null, GetCurrentHp());
+        _followed = false;
         ApplyHp(currentHp, triggerHostDeath: false);
         SendBaseline(currentHp);
     }
@@ -539,6 +544,7 @@ internal class HealthManagerComponent : EntityComponent {
 
     /// <inheritdoc />
     public override void InitializeClient(uint sceneHostEpoch) {
+        _followed = true;
         ResetHealthOrderingForEpoch(sceneHostEpoch);
         var currentHp = GetCurrentHp();
         ApplyHp(currentHp, triggerHostDeath: false);
@@ -1010,6 +1016,20 @@ internal class HealthManagerComponent : EntityComponent {
 
     /// <summary>(Silkbound 0.3.27) The copy died and was kept, switched off (KeepsDeadCopies).</summary>
     private bool _copyKeptDead;
+
+    /// <summary>(Silkbound 0.3.27) This game followed the scene host on the copy (InitializeClient) until a takeover.</summary>
+    private bool _followed;
+
+    /// <summary>
+    /// (Silkbound 0.3.27) The health a game takes the enemy at: after following it, its copy's (what this player saw,
+    /// with their own hits); otherwise (or with no copy left) its own.
+    /// </summary>
+    internal static int TakeoverHp(bool followed, int? copyHp, int ownHp) =>
+        followed && copyHp is { } copy && TakesCopyHp() ? copy : ownHp;
+
+    /// <summary>(Silkbound 0.3.27) Not inlined: a check's twin switches it off with a patch.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool TakesCopyHp() => true;
 
     /// <summary>(Silkbound 0.3.27) The scene host's enemy's last active state sent (Entity.UpdateIsActive).</summary>
     internal bool HostActive { get; set; } = true;
