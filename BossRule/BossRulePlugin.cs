@@ -98,6 +98,7 @@ public class BossRulePlugin : BaseUnityPlugin {
             postfix: new HarmonyMethod(typeof(HiddenAreas), nameof(HiddenAreas.AlphaChangedPostfix)));
         DialogueHooks.Apply(harmony);
         SharedCoins.Apply(harmony);
+        WorldRumbles.Apply(harmony);
         SharedCocoon.Apply(harmony);
         DialogueOverlay.Make();
         // SSMP's two copy dispatchers: a mark's record has the last 10 s of copied actions

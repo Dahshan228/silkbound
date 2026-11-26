@@ -23,7 +23,8 @@ internal enum BossPacketId {
     Fight,
     CutsceneSkip,
     CoinTake,
-    CoinFling
+    CoinFling,
+    WorldRumble
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -58,6 +59,7 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.CoinTake => new PacketDataCollection<CoinTake>(),
         // (Silkbound 0.3.27) a collection: one break flings several kinds of coin at once
         BossPacketId.CoinFling => new PacketDataCollection<CoinFling>(),
+        BossPacketId.WorldRumble => new WorldRumble(),
         _ => new Outcome()
     };
 
@@ -410,6 +412,25 @@ internal class CoinTake : BossPacket {
         Amount = packet.ReadInt();
         Type = packet.ReadByte();
         Refused = packet.ReadBool();
+    }
+}
+
+/// <summary>(Silkbound 0.3.27) The scene host's world rumble (<see cref="WorldRumbles"/>): its scene, manager and seed.</summary>
+internal class WorldRumble : BossPacket {
+    public string Scene = "";
+    public string Manager = "";
+    public int Seed;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Scene);
+        packet.Write(Manager);
+        packet.Write(Seed);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Scene = packet.ReadString();
+        Manager = packet.ReadString();
+        Seed = packet.ReadInt();
     }
 }
 
