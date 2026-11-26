@@ -39,7 +39,8 @@ builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for S
 - **Coins from the world for everyone** (0.3.27). Rosaries and shell shards from a cache, a deposit or a pot one of
   you breaks now fly out on every screen in the room, and whoever touches one first gets it (once).
 - **Enemies that come back** (0.3.27). An enemy the game brings back after it falls (the husks in the Conductor's
-  arena) now comes back for every player; before, it returned for the host only, invisible to the others.
+  arena) now comes back for every player; before, it returned for the host only, invisible to the others. An enemy a
+  friend has worn down keeps that damage when the host leaves the room (it healed back to full for the friend).
 
 ## Play
 
