@@ -247,5 +247,12 @@ internal enum EntityType {
     MossBoneCocoon,
     ShellwoodHive,
     /// <summary>(Silkbound 0.3.27) Trobbio's stage flares (Flare Glitter): random patterns each game rolled its own.</summary>
-    TrobbioFlareGlitter
+    TrobbioFlareGlitter,
+    /// <summary>
+    /// (Silkbound 0.3.27) Grand Mother Silk's hands (Hand L, Hand R: Hand Control) and their finger blades (Control): her
+    /// start-up takes them off her body, and each game ran them on its own (the needles out of step, aimed at that
+    /// game's own hero).
+    /// </summary>
+    GrandMotherSilkHand,
+    GrandMotherSilkFinger
 }

@@ -1,5 +1,41 @@
 [
   {
+    "base_object_name": "Hand L",
+    "type": "GrandMotherSilkHand",
+    "parent_name": "Silk Boss",
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Hand L",
+    "fsm_names": [
+      "Hand Control"
+    ]
+  },
+  {
+    "base_object_name": "Hand R",
+    "type": "GrandMotherSilkHand",
+    "parent_name": "Silk Boss",
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Hand R",
+    "fsm_names": [
+      "Hand Control"
+    ]
+  },
+  {
+    "base_object_name": "Finger Blade",
+    "type": "GrandMotherSilkFinger",
+    "parent_name": "Hand",
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Finger Blade",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
     "base_object_name": "Flare Glitter",
     "type": "TrobbioFlareGlitter",
     "parent_name": "Boss Scene Trobbio",
