@@ -65,6 +65,10 @@ internal sealed class CutsceneFollower {
             Debug.Log($"[BossRule] The cutscene {w.Entry.Name} is watched ({fsm.ActiveStateName}, its run " +
                       $"{(w.Run.Started ? w.Run.Leads ? "leading" : "following" : "not started")})");
             w.Handler = state => {
+                // (0.3.27) a bind, parry or Needolin this game's player pressed: the others take the same step
+                if (!_following && w.Run.Started && PressLeft(w.Fsm!) is { } from) {
+                    _send(_scene!, w.Entry.Name, CutscenePress.Encode(from, state.Name), 0);
+                }
                 if (w.Run.Entered(state.Name, _following)) _send(_scene!, w.Entry.Name, state.Name, w.Run.Sent);
                 // a following game, or one that does not run the room's boss (whose own start would give it back)
                 // (a crest cancelled by a hit on its setter at the stab ends at Cancel, giving only the setter back)
@@ -89,9 +93,43 @@ internal sealed class CutsceneFollower {
     /// <summary>Another game in this room sent that its cutscene (by name) entered a state, its run's seq-th told.</summary>
     public void Received(string scene, string name, string state, ushort seq) {
         if (scene != _scene) return;
-        if (_watched.FirstOrDefault(w => w.Entry.Name == name && w.Fsm != null) is { } watched) {
-            Follow(watched.Fsm!, watched.Run, seq, state, watched.Entry);
+        if (_watched.FirstOrDefault(w => w.Entry.Name == name && w.Fsm != null) is not { } watched) return;
+        // sequence 0: another player's press (CutscenePress), not a state its run told
+        if (seq == 0) {
+            if (CutscenePress.Decode(state) is { } step) Press(watched.Fsm!, step, watched.Entry);
+            return;
         }
+
+        Follow(watched.Fsm!, watched.Run, seq, state, watched.Entry);
+    }
+
+    /// <summary>
+    /// The state this game's FSM just left on its player's press (a bind, a parry, the Needolin: a press event of one of
+    /// its listeners took the transition), or null.
+    /// </summary>
+    private static string? PressLeft(PlayMakerFSM fsm) {
+        var left = fsm.Fsm.PreviousActiveState;
+        if (left == null) return null;
+        var presses = left.Actions
+            .Where(a => a.Enabled && CutscenePress.ListenerTypes.Contains(a.GetType().Name))
+            .SelectMany(a => CutscenePress.PressFields.Select(f => a.GetType().GetField(f)?.GetValue(a) as FsmEvent))
+            .Where(e => e != null)
+            .Select(e => e!.Name);
+        return CutscenePress.IsPress(fsm.Fsm.LastTransition?.EventName, presses) ? left.Name : null;
+    }
+
+    /// <summary>Another game's player pressed on from a state this game's FSM is in: it takes the same step.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)] // a check's twin switches it off with a patch
+    public static void Press(PlayMakerFSM fsm, (string From, string To) step, CutsceneEntry entry) {
+        if (!fsm.isActiveAndEnabled || MidRoomChange() || !CutscenePress.Moves(step, fsm.ActiveStateName)) return;
+        _following = true;
+        try {
+            fsm.SetState(step.To);
+        } finally {
+            _following = false;
+        }
+
+        Debug.Log($"[BossRule] The cutscene {entry.Name} takes another player's press: {step.From} -> {step.To}");
     }
 
     /// <summary>

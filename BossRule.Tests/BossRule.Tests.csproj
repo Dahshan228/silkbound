@@ -9,6 +9,7 @@
     <!-- BossRule's Unity-free files, compiled here without the game. -->
     <ItemGroup>
         <Compile Include="..\BossRule\WaitRule.cs" Link="WaitRule.cs"/>
+        <Compile Include="..\BossRule\CutscenePress.cs" Link="CutscenePress.cs"/>
         <Compile Include="..\BossRule\SharedSkip.cs" Link="SharedSkip.cs"/>
         <Compile Include="..\BossRule\CoinLedger.cs" Link="CoinLedger.cs"/>
         <Compile Include="..\BossRule\CocoonWatch.cs" Link="CocoonWatch.cs"/>
