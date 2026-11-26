@@ -46,6 +46,11 @@ builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for S
   an enemy's "Speak" prompt goes away for everyone when its fight starts (Seth); Trobbio's stage flares burst in the
   same places for everyone; Lost Lace's arena intro (its silk, her emerge, the title) plays for every player; the
   Blue Assistant's lifeblood shots and more of the bosses' moving parts show for every player.
+- **Grand Mother Silk together** (0.3.27). Whoever takes her challenge, her intro plays on both screens and the fight
+  starts for both (a friend's challenge used to start nothing for the host). Her needles, spike floors, rubble,
+  silk strands, long hair and background break are the same on every screen, and her spikes hurt every player. Her
+  death plays for both of you, and either player's bind carries it on in both games (the same for the Widow's final
+  bind and the Phantom's parry).
 
 ## Play
 
