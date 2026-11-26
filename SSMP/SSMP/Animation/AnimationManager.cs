@@ -1064,6 +1064,11 @@ internal class AnimationManager {
             }
         }
 
+        // (Silkbound 0.3.27) the hero's other libraries: in a wind region the game plays "Idle Windy", "LookUp Windy"
+        // and the rest from HeroAnimationController's windy library, which a player object's animator lacks, so the
+        // other players saw no wind on that player (the desert's windy idle stayed the plain idle)
+        clip ??= ExtraHeroClip(clipName);
+
         if (clip == null) {
             Logger.Warn("Could not find clip in normal library, config group's override library, or override group's override library");
             return;
@@ -1071,6 +1076,32 @@ internal class AnimationManager {
 
         if (_debugLogAnimations) Logger.Info($"  playing clip: {clipName}");
         spriteAnimator.PlayFromFrame(clip, frame);
+    }
+
+    /// <summary>(Silkbound 0.3.27) HeroAnimationController's extra animation libraries (its windy one), read once.</summary>
+    private static tk2dSpriteAnimation[]? _extraHeroLibraries;
+
+    /// <summary>
+    /// (Silkbound 0.3.27) A clip of that name in the local hero's extra animation libraries (the windy idle, look and hurt
+    /// clips), or null.
+    /// </summary>
+    private static tk2dSpriteAnimationClip? ExtraHeroClip(string clipName) {
+        if (_extraHeroLibraries == null) {
+            var controller = HeroController.SilentInstance ? HeroController.SilentInstance.GetComponent<HeroAnimationController>() : null;
+            if (controller == null) return null;
+            _extraHeroLibraries = typeof(HeroAnimationController)
+                .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+                .Where(f => f.FieldType == typeof(tk2dSpriteAnimation))
+                .Select(f => f.GetValue(controller) as tk2dSpriteAnimation)
+                .Where(library => library != null)
+                .ToArray()!;
+        }
+
+        foreach (var library in _extraHeroLibraries) {
+            if (library.GetClipByName(clipName) is { } clip) return clip;
+        }
+
+        return null;
     }
 
     /// <summary>
