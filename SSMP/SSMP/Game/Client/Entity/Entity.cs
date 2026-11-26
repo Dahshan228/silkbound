@@ -1959,6 +1959,12 @@ internal class Entity {
     /// </summary>
     /// <param name="active">The new value for active.</param>
     public void UpdateIsActive(bool active) {
+        // (Silkbound 0.3.27) a copy kept after its death comes back on with a revival only while the scene host's enemy
+        // is on (HealthManagerComponent.KeepsDeadCopies)
+        if (_components.TryGetValue(EntityComponentType.Health, out var health) && health is HealthManagerComponent hm) {
+            hm.HostActive = active;
+        }
+
         if (Object.Client != null) {
             //Logger.Info($"Entity '{Object.Client.name}' received active: {active}");
             Object.Client.SetActive(active);

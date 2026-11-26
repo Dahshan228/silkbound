@@ -602,11 +602,25 @@ internal class HealthManagerComponent : EntityComponent {
                 client.hasSpecialDeath = !regularDeath;
                 // (coop) its death leaves out the hit sounds this game's own killing hit just played (KillSounds)
                 if (SkipsKillRepeats()) KillSounds.Seen.BeginDeath(client.GetInstanceID(), Time.unscaledTimeAsDouble);
+                // (Silkbound 0.3.27) a death that would destroy the copy (EnemyDeathEffects without a reset) takes the
+                // game's reset path instead, corpse and effects as before, and the copy is switched off: an enemy the
+                // scene host's game brings back where it fell (the Conductor's husks, Ward_02) came back there only,
+                // fighting with no copy here for this player to see or hit
+                var effects = client.GetComponent<EnemyDeathEffects>();
+                var keep = KeepsDeadCopies() && effects != null && !client.deathReset && attackType != AttackTypes.Splatter;
+                if (keep) client.deathReset = true;
                 try {
                     for (var i = 0; i < counts.Length; i++) DropCounts[i](client) = counts[i];
                     KillDrops.Run(client, dropId, perks, () => client.Die(attackDirection, attackType, ignoreEvasion));
                 } finally {
                     KillSounds.Seen.EndDeath();
+                    if (keep) client.deathReset = false;
+                }
+                if (keep && client.isDead) {
+                    // what the destroy path does besides destroying: the kill is kept with the room
+                    if (client.TryGetComponent<PersistentBoolItem>(out var persistent)) persistent.SaveState();
+                    client.gameObject.SetActive(false);
+                    _copyKeptDead = true;
                 }
                 if (!client.isDead) client.hasSpecialDeath = special;
 
@@ -988,6 +1002,19 @@ internal class HealthManagerComponent : EntityComponent {
     private static bool MergesChanges() => true;
 
     /// <summary>
+    /// (Silkbound 0.3.27) Whether a copy's death keeps the copy (switched off) instead of destroying it, so it can come
+    /// back with an enemy the scene host's game revives. Not inlined: a check's twin switches it off with a patch.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool KeepsDeadCopies() => true;
+
+    /// <summary>(Silkbound 0.3.27) The copy died and was kept, switched off (KeepsDeadCopies).</summary>
+    private bool _copyKeptDead;
+
+    /// <summary>(Silkbound 0.3.27) The scene host's enemy's last active state sent (Entity.UpdateIsActive).</summary>
+    internal bool HostActive { get; set; } = true;
+
+    /// <summary>
     /// Gets the health value from the locally active side of the entity.
     /// </summary>
     /// <returns>The current HP value.</returns>
@@ -1012,6 +1039,14 @@ internal class HealthManagerComponent : EntityComponent {
 
         if (_healthManager.Client != null) {
             _healthManager.Client.hp = newHp;
+            // (Silkbound 0.3.27) the scene host's enemy lives again (its script refilled it where it fell): the copy
+            // its death kept comes back with it
+            if (_copyKeptDead && newHp > 0) {
+                _copyKeptDead = false;
+                _healthManager.Client.SetIsDead(false);
+                if (HostActive) _healthManager.Client.gameObject.SetActive(true);
+                Logger.Info($"(coop) {_healthManager.Client.name} lives again in the scene host's game: its copy is back");
+            }
         }
 
         if (triggerHostDeath && !IsControlled && wasAlive && newHp <= 0 && _healthManager.Host != null) {
