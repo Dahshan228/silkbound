@@ -138,5 +138,7 @@ internal enum EntityComponentType : ushort {
     /// <summary>(coop) A bone segment an enemy began or stopped touching in the scene host's game (CopyPresses).</summary>
     BonePress,
     /// <summary>(coop) The scene host's enemy showed its block of a world object's hit (<see cref="BlockedHits"/>).</summary>
-    BlockedHit
+    BlockedHit,
+    /// <summary>(Silkbound 0.3.27) An enemy's interaction prompts on or off (<see cref="InteractablesComponent"/>).</summary>
+    Interactables
 }

@@ -695,6 +695,11 @@ internal class Entity {
                 ComponentFactory.InstantiateByType(EntityComponentType.Thrown, _netClient, Id, Object);
         }
 
+        // (Silkbound 0.3.27) An enemy's interaction prompts follow the scene host's (Seth's "Speak", see InteractablesComponent)
+        if (InteractablesComponent.Wanted(Object.Host)) {
+            _components[EntityComponentType.Interactables] = new InteractablesComponent(_netClient, Id, Object);
+        }
+
         // (coop) An enemy whose FSMs change its layer keeps the scene host's for a take-over (see LayerComponent)
         if (_fsms.Host.Any(fsm => fsm.FsmStates.Any(state => state.Actions.Any(action => action is SetLayer)))) {
             _components[EntityComponentType.Layer] = new LayerComponent(_netClient, Id, Object);
