@@ -55,9 +55,11 @@ builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for S
   the Bell Eater now wait until both of you are in, get the health (and phase points) for two players, and a player
   who goes down watches until the boss is beaten, as every other boss does. None of them saves a "beaten" flag, so
   each fight ends at the boss's own end (Lost Lace's last death, Grand Mother Silk's final hit).
-- **Black-thread attacks for everyone** (0.3.27). The void attacks of Act 3's black-threaded enemies (Garmond's
-  machine gun among them) now show and hit on every screen at the same moment; before, a friend never saw the host's
-  enemies use them, and saw attacks of their own that the host never did.
+- **Black-threaded enemies the same for everyone** (0.3.27). Which of Act 3's enemies are black-threaded is now
+  the same on every screen (each game picked its own at random, so a friend could face an ordinary enemy that was
+  threaded, with double health, for the host), and one turns when any of you comes near. Their void attacks (Garmond's
+  machine gun among them) show and hit on every screen at the same moment and aim at whoever is nearest; before, a
+  friend never saw the host's enemies use them, and saw attacks of their own that the host never did.
 
 ## Play
 
