@@ -426,12 +426,13 @@ internal class Entity {
     /// The corpses a copy keeps although they match the entity registry by the enemy's own name: their FSM ends the fight
     /// (the Last Judge's JUDGE DEFEATED, Sister Splinter's BOSS DEFEAT), so without them the friend's arena stayed shut;
     /// (coop) or the corpse itself explodes and hurts players near it, with no drops (a Tar Slug's: the friend saw no
-    /// explosion and was never hurt by one; 0.3.21, a Rock Roller's, the same). Other kept corpses would run their own
-    /// drops and quest pickups in the friend's game too.
+    /// explosion and was never hurt by one; 0.3.21, a Rock Roller's, the same); (Silkbound 0.3.27) or the corpse is the
+    /// boss's whole death (Tormented Trobbio's: his stagger, explosions and sinking away are its FSM, and the friend saw
+    /// him vanish). Other kept corpses would run their own drops and quest pickups in the friend's game too.
     /// </summary>
     private static readonly HashSet<string> KeptCorpses = [
         "Corpse Last Judge", "Corpse Splinter Queen", "Corpse Tar Slug Expl", "Corpse Tar Slug Huge Expl",
-        "Corpse Rock Roller"
+        "Corpse Rock Roller", "Corpse Tormented Trobbio"
     ];
 
     /// <summary>

@@ -42,11 +42,12 @@ in `docs/SilksongTogether-README.md`.
 - **Enemies that come back** (0.3.27). An enemy the game brings back after it falls (the husks in the Conductor's
   arena) now comes back for every player; before, it returned for the host only, invisible to the others. An enemy a
   friend has worn down keeps that damage when the host leaves the room (it healed back to full for the friend).
-- **The same world for everyone** (0.3.27). The desert's dust storms and other world rumbles (their screen shake,
-  the heavy wind) come at the same moment for every player; a friend in the wind looks windblown on your screen;
-  an enemy's "Speak" prompt goes away for everyone when its fight starts (Seth); Trobbio's stage flares burst in the
-  same places for everyone; Lost Lace's arena intro (its silk, her emerge, the title) plays for every player; the
-  Blue Assistant's lifeblood shots and more of the bosses' moving parts show for every player.
+- **The same world for everyone** (0.3.27). The desert's dust storms and other world rumbles (their screen shake, the
+  heavy wind) come at the same moment for every player; a friend in the wind looks windblown on your screen; an
+  enemy's "Speak" prompt goes away for everyone when its fight starts (Seth); Tormented Trobbio's death (his
+  explosions, his fall and sinking away) plays for every player; Trobbio's stage flares burst in the same places for
+  everyone; Lost Lace's arena intro (its silk, her emerge, the title) plays for every player; the Blue Assistant's
+  lifeblood shots and more of the bosses' moving parts show for every player.
 - **Grand Mother Silk together** (0.3.27). Whoever takes her challenge, her intro plays on both screens and the fight
   starts for both (a friend's challenge used to start nothing for the host). Her needles, spike floors, rubble,
   silk strands, long hair and background break are the same on every screen, and her spikes hurt every player. Her

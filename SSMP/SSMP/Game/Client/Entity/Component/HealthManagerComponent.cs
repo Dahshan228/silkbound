@@ -251,6 +251,7 @@ internal class HealthManagerComponent : EntityComponent {
 
         _clientCorpse = corpse;
         RestoreCorpsePhysics(corpse);
+        CorpseStory.Cut(corpse);
     }
 
     /// <summary>
@@ -622,6 +623,8 @@ internal class HealthManagerComponent : EntityComponent {
                     KillSounds.Seen.EndDeath();
                     if (keep) client.deathReset = false;
                 }
+                Logger.Info($"(coop) {client.name} dies as the scene host's: regular {regularDeath}, dead {client.isDead}, " +
+                            $"corpse {(_clientCorpse != null ? _clientCorpse.name : "none")}");
                 if (keep && client.isDead) {
                     // what the destroy path does besides destroying: the kill is kept with the room
                     if (client.TryGetComponent<PersistentBoolItem>(out var persistent)) persistent.SaveState();
