@@ -140,5 +140,7 @@ internal enum EntityComponentType : ushort {
     /// <summary>(coop) The scene host's enemy showed its block of a world object's hit (<see cref="BlockedHits"/>).</summary>
     BlockedHit,
     /// <summary>(Silkbound 0.3.27) An enemy's interaction prompts on or off (<see cref="InteractablesComponent"/>).</summary>
-    Interactables
+    Interactables,
+    /// <summary>(Silkbound 0.3.27) A black-threaded enemy's attack or its cancel (<see cref="BlackThreadAttackComponent"/>).</summary>
+    BlackThreadAttack
 }

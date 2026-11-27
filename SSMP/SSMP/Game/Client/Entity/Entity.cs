@@ -727,6 +727,11 @@ internal class Entity {
             _components[EntityComponentType.Interactables] = new InteractablesComponent(_netClient, Id, Object);
         }
 
+        // (Silkbound 0.3.27) A black-threaded enemy's attacks are the scene host's (see BlackThreadAttackComponent)
+        if (BlackThreadAttackComponent.Wanted(Object.Host)) {
+            _components[EntityComponentType.BlackThreadAttack] = new BlackThreadAttackComponent(_netClient, Id, Object);
+        }
+
         // (coop) An enemy whose FSMs change its layer keeps the scene host's for a take-over (see LayerComponent)
         if (_fsms.Host.Any(fsm => fsm.FsmStates.Any(state => state.Actions.Any(action => action is SetLayer)))) {
             _components[EntityComponentType.Layer] = new LayerComponent(_netClient, Id, Object);
