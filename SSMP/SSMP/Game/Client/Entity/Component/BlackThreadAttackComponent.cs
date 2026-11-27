@@ -48,6 +48,26 @@ internal class BlackThreadAttackComponent : EntityComponent {
         if (_host != null) ByHost[_host] = this;
     }
 
+    private static readonly Action<BlackThreadState> StartAttackTest =
+        AccessTools.MethodDelegate<Action<BlackThreadState>>(AccessTools.Method(typeof(BlackThreadState), "StartAttackTest"));
+
+    /// <summary>This game followed the enemy on its copy (InitializeClient) until a takeover.</summary>
+    private bool _followed;
+
+    public override void InitializeClient(uint sceneHostEpoch) {
+        _followed = true;
+    }
+
+    /// <summary>
+    /// A takeover (this game followed the enemy and now runs it): SSMP has shown the original again, but the game
+    /// restarts its attack loop on <c>OnEnable</c> only for an enemy threaded from the start, so every other enemy here
+    /// would never attack again. The game's own StartAttackTest restarts it (it does nothing without a chosen attack).
+    /// </summary>
+    public override void InitializeHost(uint sceneHostEpoch) {
+        if (_followed && _host != null && _host.isActiveAndEnabled) StartAttackTest(_host);
+        _followed = false;
+    }
+
     /// <summary>Whether an enemy has black-thread attacks to follow.</summary>
     public static bool Wanted(GameObject host) => host.GetComponent<BlackThreadState>() != null;
 
