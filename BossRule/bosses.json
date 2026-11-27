@@ -1259,5 +1259,177 @@
     "value": 130
    }
   ]
+ },
+ {
+  "flag": "silkbound:lostLace",
+  "scene": "Abyss_Cocoon",
+  "gate": "left1",
+  "boss": "Lost Lace Boss",
+  "start": {
+   "kind": "fsm",
+   "object": "Lost Lace Boss",
+   "fsm": "Control",
+   "state": "Dormant",
+   "event": "START"
+  },
+  "area": {
+   "kind": "room"
+  },
+  "needs": {},
+  "hp": 1800,
+  "phases": [
+   {
+    "object": "Lost Lace Boss",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 1350
+   },
+   {
+    "object": "Lost Lace Boss",
+    "fsm": "Control",
+    "var": "P3 HP",
+    "value": 990
+   },
+   {
+    "object": "Lost Lace Boss",
+    "fsm": "Control",
+    "var": "P4 HP",
+    "value": 540
+   },
+   {
+    "object": "Lost Lace Boss",
+    "fsm": "Death Control",
+    "var": "P2 HP",
+    "value": 1350
+   },
+   {
+    "object": "Lost Lace Boss",
+    "fsm": "Death Control",
+    "var": "P3 HP",
+    "value": 900
+   }
+  ],
+  "won": {
+   "object": "Lost Lace Boss",
+   "fsm": "Death Control",
+   "state": "Allow Death"
+  }
+ },
+{
+  "flag": "silkbound:abyssMass",
+  "scene": "Bone_Steel_Servant",
+  "gate": "left1",
+  "boss": "Abyss Mass",
+  "start": {
+   "kind": "fsm",
+   "object": "Abyss Mass",
+   "fsm": "Control",
+   "state": "Dormant",
+   "event": "WAKE"
+  },
+  "area": {
+   "kind": "room"
+  },
+  "needs": {},
+  "hp": 500,
+  "phases": [
+   {
+    "object": "Abyss Mass",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 400
+   },
+   {
+    "object": "Abyss Mass",
+    "fsm": "Control",
+    "var": "P3 HP",
+    "value": 200
+   }
+  ],
+  "won": {
+   "object": "Abyss Mass",
+   "fsm": "Control",
+   "state": "Death"
+  }
+ },
+{
+  "flag": "silkbound:bellEater",
+  "scene": "Bellway_Centipede_Arena",
+  "gate": "left1",
+  "boss": "Giant Centipede Head|Giant Centipede Butt",
+  "start": {
+   "kind": "fsm",
+   "object": "Centipede Control",
+   "fsm": "Control",
+   "state": "Dormant",
+   "event": "ENTER"
+  },
+  "area": {
+   "kind": "trigger",
+   "object": "Centipede Control"
+  },
+  "needs": {},
+  "hp": 400,
+  "phases": [],
+  "won": {
+   "object": "Centipede Control",
+   "fsm": "Control",
+   "state": "Wait For Both Left|Death Pause"
+  }
+ },
+{
+  "flag": "silkbound:grandMotherSilk",
+  "scene": "Cradle_03",
+  "gate": "left1",
+  "boss": "Silk Boss",
+  "start": {
+   "kind": "fsm",
+   "object": "Silk Boss",
+   "fsm": "Control",
+   "state": "Ready",
+   "event": "BEGIN"
+  },
+  "area": {
+   "kind": "room"
+  },
+  "needs": {},
+  "hp": 100,
+  "phases": [
+   {
+    "object": "Silk Boss",
+    "fsm": "Phase Control",
+    "var": "P2 HP",
+    "value": 192
+   },
+   {
+    "object": "Silk Boss",
+    "fsm": "Phase Control",
+    "var": "P3 HP",
+    "value": 240
+   },
+   {
+    "object": "Silk Boss",
+    "fsm": "Phase Control",
+    "var": "P4 HP",
+    "value": 110
+   },
+   {
+    "object": "Silk Boss",
+    "fsm": "Phase Control",
+    "var": "P5 HP",
+    "value": 242
+   },
+   {
+    "object": "Silk Boss",
+    "fsm": "Phase Control",
+    "var": "P6 HP",
+    "value": 340
+   }
+  ],
+  "won": {
+   "object": "Silk Boss",
+   "fsm": "Phase Control",
+   "state": "Death Hit|Death Type|Start Death Sequence|Start Death Sequence Curse"
+  }
  }
 ]

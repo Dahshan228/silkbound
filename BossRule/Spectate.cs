@@ -42,6 +42,8 @@ internal sealed class Spectate {
     private string? _scene;
     private List<string> _flags = new();
     private HashSet<string> _beaten = new();
+    /// <summary>(coop) A fight whose win sets no save flag: its end (BossWon), until reached.</summary>
+    private BossWon? _won;
     private ushort _self;
     private HashSet<ushort> _fighters = new();
     private readonly HashSet<ushort> _watchers = new();
@@ -62,6 +64,7 @@ internal sealed class Spectate {
         // Any of the room's boss flags turning true is the win, should the scene host have held another entry's start
         _flags = _bosses.Where(e => e.Scene == packet.Scene).Select(e => e.Flag).Append(packet.Flag).Distinct().ToList();
         _beaten = new HashSet<string>(_flags.Where(Beaten));
+        _won = _bosses.FirstOrDefault(e => e.Scene == packet.Scene && e.Flag == packet.Flag)?.Won;
         _self = packet.Self;
         _fighters = new HashSet<ushort>(packet.Fighters);
         _watchers.Clear();
@@ -126,10 +129,29 @@ internal sealed class Spectate {
         if (_watching) SpectateCamera.Follow(FriendInFight());
     }
 
+    /// <summary>
+    /// Prefix on <c>FsmState.OnEnter</c>: (coop) a fight whose win sets no save flag is won as its end FSM enters one of
+    /// its end states in this game, on the original or on SSMP's copy of it (which follows the scene host's). A hook, not
+    /// a look each frame: a boss can leave its end state, or be destroyed, in the frame it got there.
+    /// </summary>
+    public static void EnterPrefix(HutongGames.PlayMaker.FsmState __instance) {
+        if (Instance is not { _won: { } won, _scene: { } scene } spectate || !won.States.Contains(__instance.Name) ||
+            __instance.Fsm?.Name != won.Fsm || __instance.Fsm.GameObject is not { } owner || !owner) {
+            return;
+        }
+
+        var original = SSMP.Game.Client.Entity.Entity.OriginalOf(owner) ?? owner;
+        if (!original || !SceneObjects.Is(original, won.Object)) return;
+        spectate._won = null;
+        Debug.Log($"[BossRule] {won.Object} reached {__instance.Name}: the fight in {scene} is won");
+        spectate._sendDefeated(scene);
+    }
+
     private static bool Beaten(string flag) => PlayerData.instance != null && PlayerData.instance.GetBool(flag);
 
     private void End() {
         _scene = null;
+        _won = null;
         _fighters.Clear();
         _watchers.Clear();
     }

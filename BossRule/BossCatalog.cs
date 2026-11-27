@@ -72,7 +72,9 @@ internal record BossFollow(string State, string From, IReadOnlyList<string> Echo
 /// <c>BodyHp</c> for a body with its own) and its phase thresholds; <c>Onward</c>: what of its room its own start shuts and
 /// a held fight shuts too, each with the doors it is onward from (StartGate.ShutsOnward); <c>Release</c>: its start leaves
 /// the hero held until the boss's own FSM gives it back, so a game that does not run it gives its hero back once the fight
-/// is on (StartGate.Release).
+/// is on (StartGate.Release). <c>Won</c>: (coop) for a boss whose win sets no save flag (Lost Lace, Abyss Mass, the Bell
+/// Eater, Grand Mother Silk: endings and quests), its <c>Flag</c> is only the entry's name and the fight is won once this FSM
+/// reaches one of its end states (Spectate).
 /// </summary>
 internal record BossEntry(
     string Flag,
@@ -88,7 +90,8 @@ internal record BossEntry(
     BossFollow? Follow = null,
     IReadOnlyList<BossOnward>? Onward = null,
     BossEnd? End = null,
-    bool Release = false
+    bool Release = false,
+    BossWon? Won = null
 ) {
     /// <summary>
     /// A body's base health, which the boss's health settings multiply.
@@ -108,6 +111,12 @@ internal record BossOnward(string Object, IReadOnlyList<string> From);
 /// (RoomEnd).
 /// </summary>
 internal record BossEnd(string Object, string Fsm, string State, IReadOnlyList<string> From);
+
+/// <summary>
+/// (coop) The end of a fight whose win sets no save flag: an FSM (on the object of that name or path) and the states, any
+/// of which means the boss is beaten.
+/// </summary>
+internal record BossWon(string Object, string Fsm, IReadOnlyList<string> States);
 
 /// <summary>
 /// Reads the boss catalog. Unity-free.
@@ -157,7 +166,10 @@ internal static class BossCatalog {
                 ? new BossEnd((string) end["object"]!, (string) end["fsm"]!, (string) end["state"]!,
                     ((string) end["from"]!).Split('|'))
                 : null,
-            (bool?) e["release"] ?? false
+            (bool?) e["release"] ?? false,
+            e["won"] is JObject won
+                ? new BossWon((string) won["object"]!, (string) won["fsm"]!, ((string) won["state"]!).Split('|'))
+                : null
         );
     }
 }
