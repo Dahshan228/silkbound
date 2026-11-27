@@ -263,6 +263,8 @@ internal static partial class EntityFsmActions {
             );
         }
 
+        var outer = _applying;
+        _applying = (action, ++_applies);
         try {
             methodInfo.Invoke(
                 null,
@@ -280,8 +282,18 @@ internal static partial class EntityFsmActions {
 
                 e = e.InnerException;
             }
+        } finally {
+            _applying = outer;
         }
     }
+
+    /// <summary>
+    /// (coop) The action whose scene host's network data is being applied, and that apply's number: what an in-state
+    /// effect it registers belongs to (<see cref="ActionInState.Register"/>).
+    /// </summary>
+    private static (FsmStateAction Action, int Apply)? _applying;
+
+    private static int _applies;
 
     /// <summary>
     /// Checks whether the given game object is in the entity registry and can thus be registered as an entity in
@@ -685,8 +697,26 @@ internal static partial class EntityFsmActions {
             // (coop) an entry whose FSM's object is gone (its room unloaded in the state) never sees a state change: drop
             // it, or every late copy's in-state effect (LateEffects) stays behind (static_growth: 10 to 20 over 10 hops)
             ActionsInState.RemoveAll(a => a.Fsm.GameObject == null);
+            // (coop, 0.3.27) the same action applied again: the scene host left its state and came back between two of its
+            // state updates (Tormented Trobbio's Tornado -> Tornado Turn -> Tornado in one frame at a wall), so this copy
+            // never saw the state change, and the earlier effect ran on beside the new one (two tornado pop trails: the
+            // friend got 46-54 Small Shakes for the host's 44). The earlier one ends as the host's did; an emitter the
+            // new one plays is left playing, as for a next state that plays it too.
+            _owner = _applying;
+            if (_owner is { } owner) {
+                for (var i = ActionsInState.Count - 1; i >= 0; i--) {
+                    var earlier = ActionsInState[i];
+                    if (earlier._owner is not { } was || was.Action != owner.Action || was.Apply == owner.Apply) continue;
+                    earlier.ExitState(earlier.Emitter == null);
+                    ActionsInState.RemoveAt(i);
+                }
+            }
+
             ActionsInState.Add(this);
         }
+
+        /// <summary>(coop) The action and apply that registered this, if a scene host's apply did.</summary>
+        private (FsmStateAction Action, int Apply)? _owner;
 
         /// <summary>
         /// Call when the state is exited, will stop the coroutine and execute the exit action.
