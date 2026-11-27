@@ -20,7 +20,8 @@ namespace SSMP.Game.Client.Entity.Component;
 /// own clock and its own random pick, at its own game's hero. A copy now runs none (<see cref="RunsOwnAttacks"/>): the
 /// scene host's attack is sent (which of the enemy's attacks, by its place in the list, and where it sits and faces)
 /// and the copy switches on its own object for it the same way; a cancel (a stun, a death) is sent too. The attack
-/// object's own FSM then plays in each game.
+/// object's own FSM then plays in each game. Whether the enemy is threaded at all is the scene host's too (see
+/// <see cref="SetsUpOwnThread"/>).
 /// </summary>
 internal class BlackThreadAttackComponent : EntityComponent {
     private static readonly AccessTools.FieldRef<BlackThreadState, BlackThreadAttack[]> AttacksOf =
@@ -48,8 +49,51 @@ internal class BlackThreadAttackComponent : EntityComponent {
         if (_host != null) ByHost[_host] = this;
     }
 
-    private static readonly Action<BlackThreadState> StartAttackTest =
-        AccessTools.MethodDelegate<Action<BlackThreadState>>(AccessTools.Method(typeof(BlackThreadState), "StartAttackTest"));
+    private static readonly Func<BlackThreadState, System.Collections.IEnumerator> ThreadAttackTest =
+        AccessTools.MethodDelegate<Func<BlackThreadState, System.Collections.IEnumerator>>(
+            AccessTools.Method(typeof(BlackThreadState), "ThreadAttackTest"));
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, Coroutine?> AttackTestOf =
+        AccessTools.FieldRefAccess<BlackThreadState, Coroutine?>("attackTestRoutine");
+
+    /// <summary>
+    /// In place of the game's <c>StartAttackTest</c> (as it does: no chosen attack, no test; a running one restarted):
+    /// the attack loop, aimed (<see cref="Aimed"/>). None on a copy, which takes the scene host's attacks.
+    /// </summary>
+    public static void StartAttackTest(BlackThreadState state) {
+        if (!RunsOwnAttacks(state) || !ChosenOf(state)) return;
+        if (AttackTestOf(state) is { } running) state.StopCoroutine(running);
+        AttackTestOf(state) = state.StartCoroutine(Aimed(ThreadAttackTest(state), state));
+    }
+
+    /// <summary>After the game's <c>SetupThreaded</c>: its range wait, if it started one, restarted aimed.</summary>
+    private static void AimRangeWait(BlackThreadState state) {
+        if (WaitRangeOf(state) is not { } waiting || !state.isActiveAndEnabled) return;
+        state.StopCoroutine(waiting);
+        WaitRangeOf(state) = state.StartCoroutine(Aimed(WaitForInRange(state), state));
+    }
+
+    /// <summary>Each coroutine type's hero field (the Transform its first step takes from the hero).</summary>
+    private static readonly Dictionary<Type, System.Reflection.FieldInfo?> HeroFields = new();
+
+    /// <summary>
+    /// The game's coroutine (the attack loop, the range wait), its hero swapped for <see cref="Target"/> after its first
+    /// step takes it (both use it only after a yield, the range wait at most once before). Patching the coroutines' own
+    /// code did not take: their MoveNext ran unpatched (live, 2026-11-27: a step by hand kept this game's hero).
+    /// </summary>
+    private static System.Collections.IEnumerator Aimed(System.Collections.IEnumerator inner, BlackThreadState state) {
+        if (!inner.MoveNext()) yield break;
+        var type = inner.GetType();
+        if (!HeroFields.TryGetValue(type, out var field)) {
+            HeroFields[type] = field = type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .FirstOrDefault(f => f.Name.StartsWith("<hero>") && f.FieldType == typeof(Transform));
+            if (field == null) Logger.Error($"(coop) {type.Name}: no hero to aim at the nearest player");
+        }
+
+        field?.SetValue(inner, Target(state));
+        yield return inner.Current;
+        while (inner.MoveNext()) yield return inner.Current;
+    }
 
     /// <summary>This game followed the enemy on its copy (InitializeClient) until a takeover.</summary>
     private bool _followed;
@@ -59,13 +103,164 @@ internal class BlackThreadAttackComponent : EntityComponent {
     }
 
     /// <summary>
-    /// A takeover (this game followed the enemy and now runs it): SSMP has shown the original again, but the game
-    /// restarts its attack loop on <c>OnEnable</c> only for an enemy threaded from the start, so every other enemy here
-    /// would never attack again. The game's own StartAttackTest restarts it (it does nothing without a chosen attack).
+    /// A takeover (this game followed the enemy and now runs it): the original SSMP shows again takes the threading the
+    /// copy showed (<see cref="Follow"/>), not a roll of this game's own (and no second doubling of the health the copy
+    /// already had). Before its first Start (the usual case: an original stays off while this game follows) its own set-up
+    /// takes it; after one, it is redone now.
     /// </summary>
     public override void InitializeHost(uint sceneHostEpoch) {
-        if (_followed && _host != null && _host.isActiveAndEnabled) StartAttackTest(_host);
+        if (!_followed || _host == null) return;
         _followed = false;
+        if (_seen is not { } seen) return;
+        _mirror = seen;
+        // its Start's set-up has not run yet (the game's own hasStarted was already set at takeovers seen live)
+        if (!SetUpOnce.TryGetValue(_host, out _)) return;
+        // its own threading (a roll, a wait, an attack loop) ends; the set-up the reset runs follows the copy's
+        if (IsThreadedOf(_host) || _host.IsVisiblyThreaded) _host.ResetThreaded();
+        else SetupThreaded(_host, false);
+    }
+
+    // ---- (Silkbound 0.3.27) whether the enemy is black-threaded at all ----
+    // Each game rolls it per enemy (15%, BlackThreadState.SetupThreaded, kept in its own SceneData), then a threaded one
+    // waits for its hero within 8 units for 2 s (or a hit), sings and turns black. So the scene host's threaded enemy was
+    // an ordinary one on a friend's screen (live: Under_07's Pilgrim Staff, 70 health and threaded for the host, not for
+    // the friend), with void attacks out of it, while each copy rolled its own. The scene host's set-up is sent now and
+    // the copies do none of their own; a takeover keeps it.
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, bool> IsThreadedOf =
+        AccessTools.FieldRefAccess<BlackThreadState, bool>("isThreaded");
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, bool> ThreadedOnEnableOf =
+        AccessTools.FieldRefAccess<BlackThreadState, bool>("startAlreadyBlackThreadedOnEnable");
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, BlackThreadAttack?> ChosenOf =
+        AccessTools.FieldRefAccess<BlackThreadState, BlackThreadAttack?>("chosenAttack");
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, bool> HasChosenOf =
+        AccessTools.FieldRefAccess<BlackThreadState, bool>("hasChosenAttack");
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, Coroutine?> WaitRangeOf =
+        AccessTools.FieldRefAccess<BlackThreadState, Coroutine?>("waitRangeRoutine");
+
+    private static readonly Action<BlackThreadState, bool> SetupThreaded =
+        AccessTools.MethodDelegate<Action<BlackThreadState, bool>>(AccessTools.Method(typeof(BlackThreadState), "SetupThreaded"));
+
+    private static readonly Action<BlackThreadState, float> SetAmount =
+        AccessTools.MethodDelegate<Action<BlackThreadState, float>>(AccessTools.Method(typeof(BlackThreadState), "SetBlackThreadAmount"));
+
+    private static readonly Func<BlackThreadState, System.Collections.IEnumerator> WaitForActive =
+        AccessTools.MethodDelegate<Func<BlackThreadState, System.Collections.IEnumerator>>(
+            AccessTools.Method(typeof(BlackThreadState), "WaitForActive"));
+
+    private static readonly Func<BlackThreadState, System.Collections.IEnumerator> WaitForInRange =
+        AccessTools.MethodDelegate<Func<BlackThreadState, System.Collections.IEnumerator>>(
+            AccessTools.Method(typeof(BlackThreadState), "WaitForInRange"));
+
+    /// <summary>The sent "which" of a threading (see <see cref="SendState"/>), after the attack indices.</summary>
+    private const byte State = byte.MaxValue;
+
+    /// <summary>
+    /// The scene host's threading as last heard: rolled threaded, turned (black), turned at once (threaded from the
+    /// start: no sing, no start effect), its chosen attack (place in the list + 1, 0 none).
+    /// </summary>
+    private readonly record struct Threading(bool Threaded, bool Visible, bool Instant, byte Chosen);
+
+    /// <summary>The scene host's threading, kept by a copy for a takeover.</summary>
+    private Threading? _seen;
+
+    /// <summary>The threading a taken-over original's next set-up follows.</summary>
+    private Threading? _mirror;
+
+    /// <summary>The BlackThreadStates whose Start has run its set-up (<c>SetupThreaded(isFirst: true)</c>).</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BlackThreadState, object> SetUpOnce = new();
+
+    /// <summary>
+    /// Instead of the game's <c>SetupThreaded</c> (its roll): whether this BlackThreadState runs its own. A copy does not
+    /// (it shows the scene host's); an original this game took over follows the copy's (<see cref="Follow"/>).
+    /// </summary>
+    public static bool SetsUpOwnThread(BlackThreadState state, bool isFirst) {
+        if (state == null) return true;
+        if (isFirst) SetUpOnce.AddOrUpdate(state, ByHost);
+        if (Entity.OriginalOf(state.gameObject) != null) return false;
+        if (!ByHost.TryGetValue(state, out var component) || component._mirror is not { } mirror) return true;
+        component._mirror = null;
+        Follow(state, mirror);
+        component.SendState(state);
+        return false;
+    }
+
+    /// <summary>
+    /// A taken-over original as the scene host's was: threaded or not, turned at once if it was turned (the game's path
+    /// for an enemy threaded from the start), else waiting for a player to come near as the game's does.
+    /// </summary>
+    private static void Follow(BlackThreadState state, Threading seen) {
+        if (!seen.Threaded) return;
+        IsThreadedOf(state) = true;
+        Choose(state, seen.Chosen);
+        if (seen.Visible) {
+            TurnAtOnce(state);
+            if (state.isActiveAndEnabled) StartAttackTest(state);
+        } else if (state.isActiveAndEnabled) {
+            WaitRangeOf(state) = state.StartCoroutine(Aimed(WaitForInRange(state), state));
+        }
+
+        Logger.Info($"(coop) {state.name}: threaded as the scene host's was (turned {seen.Visible})");
+    }
+
+    /// <summary>The scene host's chosen attack for this one (the list is the same prefab's in each game).</summary>
+    private static void Choose(BlackThreadState state, byte chosen) {
+        var list = Attacks(state);
+        if (chosen == 0 || chosen > list.Length || list[chosen - 1] is not { } attack) return;
+        ChosenOf(state) = attack;
+        HasChosenOf(state) = true;
+    }
+
+    /// <summary>Turned with no sing and no start effect, as the game turns an enemy threaded from the start.</summary>
+    private static void TurnAtOnce(BlackThreadState state) {
+        ThreadedOnEnableOf(state) = true;
+        if (!state.isActiveAndEnabled) return;   // its OnEnable turns it
+        state.StartCoroutine(WaitForActive(state));
+        SetAmount(state, 1f);
+    }
+
+    /// <summary>After the game's <c>SetupThreaded</c>: its range wait aimed, and in the scene host's game, sent.</summary>
+    public static void ThreadSetUp(BlackThreadState state) {
+        if (state == null) return;
+        AimRangeWait(state);
+        SetUp(state);
+    }
+
+    /// <summary>After the game's <c>SetupThreaded</c> and <c>SetVisiblyThreaded</c> in the scene host's game: sent.</summary>
+    public static void SetUp(BlackThreadState state) {
+        if (state != null && ByHost.TryGetValue(state, out var component)) component.SendState(state);
+    }
+
+    private void SendState(BlackThreadState state) {
+        if (IsControlled) return;
+        var chosen = ChosenOf(state) is { } attack ? Array.IndexOf(Attacks(state), attack) + 1 : 0;
+        var data = new EntityNetworkData { Type = EntityComponentType.BlackThreadAttack };
+        data.Packet.Write(State);
+        data.Packet.Write((byte) ((IsThreadedOf(state) ? 1 : 0) | (state.IsVisiblyThreaded ? 2 : 0) |
+                                  (ThreadedOnEnableOf(state) ? 4 : 0)));
+        data.Packet.Write((byte) System.Math.Clamp(chosen, 0, byte.MaxValue));
+        SendData(data);
+        if (IsThreadedOf(state)) Logger.Info($"(coop) {state.name}: threaded, sent (turned {state.IsVisiblyThreaded})");
+    }
+
+    /// <summary>
+    /// A copy shown as the scene host's enemy is: it turns as that one did (its sing comes with the animation), or at
+    /// once if that one was threaded from the start or this player arrived after; turned back by the game's own reset.
+    /// </summary>
+    private static void Show(BlackThreadState copy, Threading seen, bool live) {
+        Choose(copy, seen.Chosen);
+        if (seen.Visible && !copy.IsVisiblyThreaded) {
+            IsThreadedOf(copy) = true;
+            if (live && !seen.Instant && copy.isActiveAndEnabled) copy.BecomeThreadedNoSing();
+            else TurnAtOnce(copy);
+            Logger.Info($"(coop) {copy.name}: black-threaded as in the scene host's game");
+        } else if (!seen.Visible && copy.IsVisiblyThreaded) {
+            copy.ResetThreaded();
+        }
     }
 
     /// <summary>Whether an enemy has black-thread attacks to follow.</summary>
@@ -121,7 +316,7 @@ internal class BlackThreadAttackComponent : EntityComponent {
         if (!ByHost.TryGetValue(state, out var component) || component.IsControlled) return;
         if (ActiveOf(state) is not { } active || !active || !active.activeSelf) return;
         var index = Array.IndexOf(Attacks(state), attack);
-        if (index < 0 || index >= byte.MaxValue) return;
+        if (index < 0 || index + 1 >= State) return;
 
         var t = active.transform;
         var data = new EntityNetworkData { Type = EntityComponentType.BlackThreadAttack };
@@ -150,8 +345,18 @@ internal class BlackThreadAttackComponent : EntityComponent {
 
     public override void Update(EntityNetworkData data, bool alreadyInSceneUpdate) {
         var which = data.Packet.ReadByte();
+        if (which == State) {
+            var flags = data.Packet.ReadByte();
+            _seen = new Threading((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, data.Packet.ReadByte());
+            if (IsControlled && _client != null) Show(_client, _seen.Value, !alreadyInSceneUpdate);
+            return;
+        }
+
         var f = new float[which == Cancel ? 0 : 7];
         for (var i = 0; i < f.Length; i++) f[i] = data.Packet.ReadFloat();
+        // an attack or its cancel comes from a turned enemy only, and is what a late entrant gets when it was the last
+        _seen = new Threading(true, true, true, which == Cancel ? _seen?.Chosen ?? 0 : which);
+        if (IsControlled && _client != null && !_client.IsVisiblyThreaded) Show(_client, _seen.Value, false);
         // a late entrant does not replay an attack long over
         if (!IsControlled || alreadyInSceneUpdate || _client == null) return;
 
@@ -187,8 +392,9 @@ internal class BlackThreadAttackComponent : EntityComponent {
     private static readonly Dictionary<BlackThreadState, Transform> Aims = new();
 
     /// <summary>
-    /// What a BlackThreadState's attack test (<c>ThreadAttackTest</c>: in range, in sight) and its attack's facing
-    /// (<c>DoAttack</c>) aim at, in place of the game's <c>HeroController.instance.transform</c>: a stand-in that keeps
+    /// What a BlackThreadState's attack test (<c>ThreadAttackTest</c>: in range, in sight), its attack's facing
+    /// (<c>DoAttack</c>) and its wait to turn (<c>WaitForInRange</c>: within 8 for 2 s) aim at, in place of the game's
+    /// <c>HeroController.instance.transform</c>: a stand-in that keeps
     /// itself at the nearest player while this game runs the enemy, at this game's hero otherwise (<see cref="Aim"/>).
     /// The game aims at its own hero only, so in the scene host's game an enemy next to a friend never attacked. The
     /// test takes its target once, as it starts at the enemy's threaded set-up (before SSMP has made its entity),
@@ -232,8 +438,8 @@ internal class BlackThreadAttackComponent : EntityComponent {
     }
 
     /// <summary>
-    /// IL for <c>DoAttack</c> and <c>ThreadAttackTest</c>'s MoveNext: each <c>HeroController.instance.transform</c>
-    /// becomes <see cref="Target"/> of the BlackThreadState (the coroutine's through its <c>&lt;&gt;4__this</c>).
+    /// IL for <c>DoAttack</c>: its <c>HeroController.instance.transform</c> (the attack's facing) becomes
+    /// <see cref="Target"/> of the BlackThreadState.
     /// </summary>
     public static void AimAtTarget(ILContext il) {
         var self = il.Method.DeclaringType.Fields.FirstOrDefault(f => f.Name == "<>4__this");

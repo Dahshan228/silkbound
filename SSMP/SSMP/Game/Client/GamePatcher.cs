@@ -27,8 +27,8 @@ internal partial class GamePatcher {
     private Hook? _followTransformHook;
     private Hook? _followRotationHook;
     private Hook? _blackThreadStartHook, _blackThreadAttackHook, _blackThreadCancelHook;
-    private ILHook? _blackThreadTestAimHook, _blackThreadAttackAimHook;
-    private Hook? _blackThreadRangeHook;
+    private ILHook? _blackThreadAttackAimHook;
+    private Hook? _blackThreadRangeHook, _blackThreadSetupHook, _blackThreadTurnHook;
 
     private static readonly AccessTools.FieldRef<FollowTransform, Transform[]> FollowTransformFallbacks =
         AccessTools.FieldRefAccess<FollowTransform, Transform[]>("fallbackTargets");
@@ -207,11 +207,9 @@ internal partial class GamePatcher {
             (Func<Func<FollowRotation, Transform?>, FollowRotation, Transform?>) ((orig, self) =>
                 orig(self) ?? StandInFor(self.Target, FollowRotationFallbacks(self))));
         // (Silkbound 0.3.27) black-thread attacks: a copy runs no loop of its own; the scene host's attacks and cancels
-        // go to the copies (BlackThreadAttackComponent)
+        // go to the copies (BlackThreadAttackComponent), and its loop aims at the nearest player
         _blackThreadStartHook ??= TryCreateHook(typeof(BlackThreadState), "StartAttackTest",
-            (Action<Action<BlackThreadState>, BlackThreadState>) ((orig, self) => {
-                if (BlackThreadAttackComponent.RunsOwnAttacks(self)) orig(self);
-            }));
+            (Action<Action<BlackThreadState>, BlackThreadState>) ((_, self) => BlackThreadAttackComponent.StartAttackTest(self)));
         _blackThreadAttackHook ??= TryCreateHook(typeof(BlackThreadState), "DoAttack",
             (Action<Action<BlackThreadState, BlackThreadAttack>, BlackThreadState, BlackThreadAttack>) ((orig, self, attack) => {
                 orig(self, attack);
@@ -223,18 +221,23 @@ internal partial class GamePatcher {
                 orig(self);
                 if (attacking) BlackThreadAttackComponent.Cancelled(self);
             }));
-        // (Silkbound 0.3.27) and the scene host's enemy aims its attack test and attack at the nearest player
+        // (Silkbound 0.3.27) and whether it is threaded at all is the scene host's roll: sent, a copy rolls none
+        _blackThreadSetupHook ??= TryCreateHook(typeof(BlackThreadState), "SetupThreaded",
+            (Action<Action<BlackThreadState, bool>, BlackThreadState, bool>) ((orig, self, isFirst) => {
+                if (!BlackThreadAttackComponent.SetsUpOwnThread(self, isFirst)) return;
+                orig(self, isFirst);
+                BlackThreadAttackComponent.ThreadSetUp(self);
+            }));
+        _blackThreadTurnHook ??= TryCreateHook(typeof(BlackThreadState), "SetVisiblyThreaded",
+            (Action<Action<BlackThreadState>, BlackThreadState>) ((orig, self) => {
+                orig(self);
+                BlackThreadAttackComponent.SetUp(self);
+            }));
+        // (Silkbound 0.3.27) and the scene host's enemy's attack faces the nearest player
         _blackThreadRangeHook ??= TryCreateHook(typeof(BlackThreadState), "get_IsInActiveRange",
             (Func<Func<BlackThreadState, bool>, BlackThreadState, bool>) ((orig, self) =>
                 BlackThreadAttackComponent.InActiveRange(self, orig(self))));
         _blackThreadAttackAimHook ??= TryCreateILHook(typeof(BlackThreadState), "DoAttack", BlackThreadAttackComponent.AimAtTarget);
-        try {
-            _blackThreadTestAimHook ??= new ILHook(
-                AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(BlackThreadState), "ThreadAttackTest")),
-                BlackThreadAttackComponent.AimAtTarget);
-        } catch (Exception e) {
-            Logger.Error($"Could not hook BlackThreadState.ThreadAttackTest: {e}");
-        }
 
         _tinkEffectOnTriggerEnter2DHook = TryCreateILHook(
             typeof(TinkEffect),
@@ -456,11 +459,12 @@ internal partial class GamePatcher {
         _blackThreadAttackHook?.Dispose();
         _blackThreadCancelHook?.Dispose();
         _blackThreadStartHook = _blackThreadAttackHook = _blackThreadCancelHook = null;
-        _blackThreadTestAimHook?.Dispose();
         _blackThreadAttackAimHook?.Dispose();
-        _blackThreadTestAimHook = _blackThreadAttackAimHook = null;
+        _blackThreadAttackAimHook = null;
         _blackThreadRangeHook?.Dispose();
-        _blackThreadRangeHook = null;
+        _blackThreadSetupHook?.Dispose();
+        _blackThreadTurnHook?.Dispose();
+        _blackThreadRangeHook = _blackThreadSetupHook = _blackThreadTurnHook = null;
         _hardLandShakeHook = null;
         _healthManagerInvincibleHook = null;
 
