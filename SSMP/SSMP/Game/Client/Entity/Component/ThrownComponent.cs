@@ -1104,8 +1104,16 @@ internal class ThrownComponent : EntityComponent {
     private void StageFollow() {
         var lead = _netClient.UpdateManager.AverageRtt / 2000f;
         foreach (var (number, (room, shown, _)) in _stage) {
-            // (coop) what SSMP's copy of the enemy holds shows it: a boss's own object, let go of as the original's is
-            var gameObject = _copySide.TryGetValue(number, out var own) ? own.GameObject : room;
+            // (coop) what SSMP's copy of the enemy holds shows it: a boss's own object, let go of as the original's is;
+            // (Silkbound 0.3.27) and a stage object inside another entity is its copy's, as that original is hidden here
+            // (Tormented Trobbio's flares: their Flare Glitter is an entity since d250783, and the friend's copy showed
+            // one of the host's five bursts)
+            Transform? copyPart = null;
+            var inEntityCopy = !_copySide.ContainsKey(number) && room != null &&
+                               (copyPart = Entity.CopyPartOf(room.transform, out var entity)) != null && entity != null &&
+                               !entity.activeInHierarchy;
+            var gameObject = _copySide.TryGetValue(number, out var own) ? own.GameObject
+                : inEntityCopy ? copyPart!.gameObject : room;
             if (gameObject == null || !_stageOut.TryGetValue(number, out var hostOut)) {
                 continue;
             }
@@ -1181,7 +1189,10 @@ internal class ThrownComponent : EntityComponent {
                 _carried[body] = Time.time;
             }
 
-            FollowsParts(copy, target.Parts);
+            // (Silkbound 0.3.27) one inside an entity's copy keeps its own FSM's parts: that FSM runs on the scene host's
+            // state, and also setting each part as the host's last word had it lit a flare's burst again after its own
+            // had ended (the host's off came a round trip later) and switched its damager every frame
+            if (!inEntityCopy) FollowsParts(copy, target.Parts);
             FollowsDamage(copy, target.Damages, target.EnemyDamages);
         }
     }

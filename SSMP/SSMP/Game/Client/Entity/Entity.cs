@@ -394,12 +394,22 @@ internal class Entity {
     /// </summary>
     public static Transform? StandIn(Transform? target) {
         if (target == null || target.gameObject.activeInHierarchy) return null;
+        return CopyPartOf(target, out _) is { } found && found.gameObject.activeInHierarchy ? found : null;
+    }
+
+    /// <summary>
+    /// The same part in its entity's copy of a scene object's part (the object itself, or a child at the same path), on
+    /// or off, with that entity's scene object; null when the object is in no entity that has a copy, or the copy has no
+    /// such part.
+    /// </summary>
+    public static Transform? CopyPartOf(Transform? target, out GameObject? original) {
+        original = null;
         var path = new List<string>();
         for (var t = target; t != null; t = t.parent) {
             if (Copies.TryGetValue(t.gameObject, out var copy) && copy != null) {
+                original = t.gameObject;
                 path.Reverse();
-                var found = path.Count == 0 ? copy.transform : copy.transform.Find(string.Join("/", path));
-                return found != null && found.gameObject.activeInHierarchy ? found : null;
+                return path.Count == 0 ? copy.transform : copy.transform.Find(string.Join("/", path));
             }
 
             path.Add(t.name);
