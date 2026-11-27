@@ -178,6 +178,8 @@ internal class BlackThreadAttackComponent : EntityComponent {
         if (!AimsAtNearest() || state == null) return HeroController.instance.transform;
         if (Aims.TryGetValue(state, out var aim) && aim) return aim;
         var go = new GameObject("Black Thread Target (coop)");
+        // in the enemy's own scene, so it lasts as long as the coroutine that holds it (a boss room loads additively)
+        if (state.gameObject.scene.IsValid()) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, state.gameObject.scene);
         go.AddComponent<Aim>().State = state;
         go.transform.position = HeroController.instance.transform.position;
         Aims[state] = go.transform;
