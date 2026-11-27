@@ -140,6 +140,9 @@ internal static class SharedCoins {
         ref List<GameObject>? addToList, object[] __args, System.Reflection.MethodBase __originalMethod, out Fling? __state) {
         __state = null;
         if (!Shares() || !IsMoney(config.Prefab)) return true;
+        // first: a new room clears the counts Next numbers from (read after it, a room's first kill numbered its necklace
+        // fling /0 again, two coins under one id)
+        var room = Room();
         var source = _mirror;
         if (source == null) {
             var fling = CoinRule.Of(_kill, _foreign > 0, _local > 0);
@@ -163,7 +166,6 @@ internal static class SharedCoins {
             }
         }
         try {
-            var room = Room();
             addToList ??= [];
             __state = new Fling { Coins = addToList, Start = addToList.Count, Room = room, Source = source, Saved = Random.state };
             Random.InitState(CoinPlan.Seed(source));
