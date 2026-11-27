@@ -262,6 +262,9 @@ internal class CrossStitch : BaseSilkSkill {
         slash.transform.localPosition = new Vector3(1, 1, 0);
 
         slash.DestroyComponentsInChildren<HeroShamanRuneEffect>();
+        // (Silkbound 0.3.27) its animation's camera shakes are the parrying player's own: on the others' screens they
+        // came on top of the shakes every game already shows (the Phantom's parries: 16 for the friend, 8 for the host)
+        slash.DestroyComponentsInChildren<CameraControlAnimationEvents>();
         slash.DestroyGameObjectInChildren("haze2");
 
         slash.FindGameObjectInChildren("Runes")?
