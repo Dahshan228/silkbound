@@ -213,6 +213,25 @@ public class BossCatalogTests {
         Assert.Equal(["spinnerDefeated"], shipped.Where(b => b.Release).Select(b => b.Flag));
     }
 
+    // (coop) Lost Lace, Abyss Mass, the Bell Eater and Grand Mother Silk set no save flag when beaten: each is won at an
+    // end state of its FSM, and its flag is only a name no save has (so it is never read as beaten)
+    [Fact]
+    public void A_boss_with_no_save_flag_is_won_at_an_end_state() {
+        var e = BossCatalog.Load("""
+            [{"flag": "silkbound:abyssMass", "scene": "Bone_Steel_Servant", "gate": "left1", "boss": "Abyss Mass",
+              "start": {"kind": "fsm", "object": "Abyss Mass", "fsm": "Control", "state": "Dormant", "event": "WAKE"},
+              "area": {"kind": "room"}, "needs": {}, "hp": 500, "phases": [],
+              "won": {"object": "Abyss Mass", "fsm": "Control", "state": "Death|Gone"}}]
+            """)[0];
+        Assert.Equal(("Abyss Mass", "Control"), (e.Won!.Object, e.Won.Fsm));
+        Assert.Equal(["Death", "Gone"], e.Won.States);
+        Assert.Null(BossCatalog.Load(SampleJson)[0].Won);
+        var shipped = BossCatalog.Load(File.ReadAllText(Path.Combine("..", "..", "..", "..", "BossRule", "bosses.json")));
+        Assert.Equal(["silkbound:lostLace", "silkbound:abyssMass", "silkbound:bellEater", "silkbound:grandMotherSilk"],
+            shipped.Where(b => b.Won != null).Select(b => b.Flag));
+        Assert.DoesNotContain(shipped, b => b.Won == null && b.Flag.StartsWith("silkbound:"));
+    }
+
     [Fact]
     public void The_Ant_Trappers_arena_follows_the_scene_hosts_into_Enter_Pause() {
         // (coop) on a first meeting the other games' arenas waited in Idle for their own hero under the lid it removes,

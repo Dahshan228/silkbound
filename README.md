@@ -51,6 +51,10 @@ builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod for S
   silk strands, long hair and background break are the same on every screen, and her spikes hurt every player. Her
   death plays for both of you, and either player's bind carries it on in both games (the same for the Widow's final
   bind and the Phantom's parry).
+- **Act 3's last bosses wait for you and are scaled for two** (0.3.27). Lost Lace, Grand Mother Silk, Abyss Mass and
+  the Bell Eater now wait until both of you are in, get the health (and phase points) for two players, and a player
+  who goes down watches until the boss is beaten, as every other boss does. None of them saves a "beaten" flag, so
+  each fight ends at the boss's own end (Lost Lace's last death, Grand Mother Silk's final hit).
 
 ## Play
 
