@@ -46,6 +46,7 @@
         <Compile Include="..\SSMP\Game\Client\PersonalCocoon.cs" Link="Linked\PersonalCocoon.cs"/>
         <Compile Include="..\SSMP\Game\Client\GrubCocoonHits.cs" Link="Linked\GrubCocoonHits.cs"/>
         <Compile Include="..\SSMP\Ui\Component\LobbyVisibility.cs" Link="Linked\LobbyVisibility.cs"/>
+        <Compile Include="..\SSMP\Ui\GameMenu\MenuChoices.cs" Link="Linked\MenuChoices.cs"/>
         <Compile Include="..\SSMP\Networking\Matchmaking\Protocol\MmsModels.cs" Link="Linked\MmsModels.cs"/>
         <Compile Include="..\SSMP\Game\Server\BugMark.cs" Link="Linked\BugMark.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\HeldSaveUpdates.cs" Link="Linked\HeldSaveUpdates.cs"/>
