@@ -26,6 +26,9 @@ namespace SSMP.Game.Client;
 internal partial class GamePatcher {
     private Hook? _followTransformHook;
     private Hook? _followRotationHook;
+    private Hook? _blackThreadStartHook, _blackThreadAttackHook, _blackThreadCancelHook;
+    private ILHook? _blackThreadTestAimHook, _blackThreadAttackAimHook;
+    private Hook? _blackThreadRangeHook;
 
     private static readonly AccessTools.FieldRef<FollowTransform, Transform[]> FollowTransformFallbacks =
         AccessTools.FieldRefAccess<FollowTransform, Transform[]>("fallbackTargets");
@@ -203,6 +206,35 @@ internal partial class GamePatcher {
         _followRotationHook ??= TryCreateHook(typeof(FollowRotation), "get_CurrentTarget",
             (Func<Func<FollowRotation, Transform?>, FollowRotation, Transform?>) ((orig, self) =>
                 orig(self) ?? StandInFor(self.Target, FollowRotationFallbacks(self))));
+        // (Silkbound 0.3.27) black-thread attacks: a copy runs no loop of its own; the scene host's attacks and cancels
+        // go to the copies (BlackThreadAttackComponent)
+        _blackThreadStartHook ??= TryCreateHook(typeof(BlackThreadState), "StartAttackTest",
+            (Action<Action<BlackThreadState>, BlackThreadState>) ((orig, self) => {
+                if (BlackThreadAttackComponent.RunsOwnAttacks(self)) orig(self);
+            }));
+        _blackThreadAttackHook ??= TryCreateHook(typeof(BlackThreadState), "DoAttack",
+            (Action<Action<BlackThreadState, BlackThreadAttack>, BlackThreadState, BlackThreadAttack>) ((orig, self, attack) => {
+                orig(self, attack);
+                BlackThreadAttackComponent.Attacked(self, attack);
+            }));
+        _blackThreadCancelHook ??= TryCreateHook(typeof(BlackThreadState), nameof(BlackThreadState.CancelAttack),
+            (Action<Action<BlackThreadState>, BlackThreadState>) ((orig, self) => {
+                var attacking = BlackThreadAttackComponent.InAttack(self);
+                orig(self);
+                if (attacking) BlackThreadAttackComponent.Cancelled(self);
+            }));
+        // (Silkbound 0.3.27) and the scene host's enemy aims its attack test and attack at the nearest player
+        _blackThreadRangeHook ??= TryCreateHook(typeof(BlackThreadState), "get_IsInActiveRange",
+            (Func<Func<BlackThreadState, bool>, BlackThreadState, bool>) ((orig, self) =>
+                BlackThreadAttackComponent.InActiveRange(self, orig(self))));
+        _blackThreadAttackAimHook ??= TryCreateILHook(typeof(BlackThreadState), "DoAttack", BlackThreadAttackComponent.AimAtTarget);
+        try {
+            _blackThreadTestAimHook ??= new ILHook(
+                AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(BlackThreadState), "ThreadAttackTest")),
+                BlackThreadAttackComponent.AimAtTarget);
+        } catch (Exception e) {
+            Logger.Error($"Could not hook BlackThreadState.ThreadAttackTest: {e}");
+        }
 
         _tinkEffectOnTriggerEnter2DHook = TryCreateILHook(
             typeof(TinkEffect),
@@ -420,6 +452,15 @@ internal partial class GamePatcher {
         _followTransformHook = null;
         _followRotationHook?.Dispose();
         _followRotationHook = null;
+        _blackThreadStartHook?.Dispose();
+        _blackThreadAttackHook?.Dispose();
+        _blackThreadCancelHook?.Dispose();
+        _blackThreadStartHook = _blackThreadAttackHook = _blackThreadCancelHook = null;
+        _blackThreadTestAimHook?.Dispose();
+        _blackThreadAttackAimHook?.Dispose();
+        _blackThreadTestAimHook = _blackThreadAttackAimHook = null;
+        _blackThreadRangeHook?.Dispose();
+        _blackThreadRangeHook = null;
         _hardLandShakeHook = null;
         _healthManagerInvincibleHook = null;
 
