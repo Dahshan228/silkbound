@@ -2,6 +2,3 @@ bin/
 obj/
 .vs/
 *.user
-
-# the original Silksong Together README, kept locally only
-docs/SilksongTogether-README.md
