@@ -169,6 +169,11 @@ internal sealed class MultiplayerMenu {
     /// <summary>Back from the waiting room: Host a Game for a host, Join a Game for a friend.</summary>
     public IEnumerator LeaveWaitingRoom() => GoRoutine(_roomWasHost ? _host : _join);
 
+    /// <summary>The screen shown faded out (going to the game's save slots).</summary>
+    public IEnumerator Hide() {
+        if (Current is { Shown: true }) yield return Current.Hide();
+    }
+
     /// <summary>Hidden at once (entering the game).</summary>
     public void HideAll() {
         Current?.HideInstant();

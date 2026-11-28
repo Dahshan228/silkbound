@@ -62,6 +62,11 @@ in `docs/SilksongTogether-README.md`.
   threaded, with double health, for the host), and one turns when any of you comes near. Their void attacks (Garmond's
   machine gun among them) show and hit on every screen at the same moment and aim at whoever is nearest; before, a
   friend never saw the host's enemies use them, and saw attacks of their own that the host never did.
+- **A multiplayer menu in the game's own style** (0.3.28). Everything after Start Multiplayer is built from the
+  game's own menu screens (its title, ornaments, rows, cursors, sounds and fades, and a controller works as in the
+  game's Options): Multiplayer (your name and dress), Host a Game, Join a Game, Public Games, Join by IP and the
+  Waiting Room, which shows the invite code to read out or copy. The old panel is kept, laid out right at every
+  screen size, in case a game update moves the pieces the menu is made of.
 
 ## Play
 
