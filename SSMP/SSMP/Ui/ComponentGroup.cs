@@ -118,9 +118,20 @@ internal class ComponentGroup {
     /// </summary>
     /// <param name="newParent">The new parent GameObject.</param>
     public void ReparentComponents(UnityEngine.GameObject newParent) {
+        // (Silkbound) placed from the 1920x1080 layout's own numbers, not kept at their world position: the world
+        // position was read while the window still had its starting size, so the panel's contents landed in the wrong
+        // places (bunched up at 960x540)
+        var parent = (UnityEngine.RectTransform) newParent.transform;
+        var reference = new UnityEngine.Vector2(1920f, 1080f);
+        var parentCenter = UnityEngine.Vector2.Scale(parent.anchorMin, reference) + parent.anchoredPosition +
+                           UnityEngine.Vector2.Scale(new UnityEngine.Vector2(0.5f, 0.5f) - parent.pivot, parent.sizeDelta);
         foreach (var component in _components) {
             if (component is SSMP.Ui.Component.Component baseComponent && baseComponent.GameObject != null) {
-                baseComponent.GameObject.transform.SetParent(newParent.transform, true);
+                var position = baseComponent.GetPosition();
+                var rect = (UnityEngine.RectTransform) baseComponent.GameObject.transform;
+                rect.SetParent(parent, false);
+                rect.anchorMin = rect.anchorMax = new UnityEngine.Vector2(0.5f, 0.5f);
+                rect.anchoredPosition = position - parentCenter;
             }
         }
 

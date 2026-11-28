@@ -64,11 +64,6 @@ internal class UiManager : IUiManager {
     /// </summary>
     private const string BackButtonName = "BackButton";
 
-    /// <summary>
-    /// Ratio for scaling UI elements based on screen height.
-    /// Calculated as (actual screen height) / 1080, where 1080 is the reference resolution.
-    /// </summary>
-    public static readonly float ScreenHeightRatio = Screen.height / 1080f;
 
     #endregion
 

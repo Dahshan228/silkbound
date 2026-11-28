@@ -121,11 +121,23 @@ internal class WaitingRoomPanel : IComponent {
     /// <summary>The names shown, in order.</summary>
     public IReadOnlyList<string> Players => _players;
 
+    /// <summary>(Silkbound) Whether it was shown for the host (Start and the host's line).</summary>
+    public bool IsHost { get; private set; }
+
+    /// <summary>(Silkbound) Raised when it is shown or hidden and when its names change: the game-style menu redraws.</summary>
+    public event Action? Changed;
+
     /// <summary>Sets the callback invoked when Start is pressed.</summary>
     public void SetOnStart(Action callback) => _onStart = callback;
 
     /// <summary>Sets the callback invoked when Leave is pressed.</summary>
     public void SetOnLeave(Action callback) => _onLeave = callback;
+
+    /// <summary>(Silkbound) Start as its button presses it (the game-style menu's Start row).</summary>
+    public void PressStart() => _onStart?.Invoke();
+
+    /// <summary>(Silkbound) Leave as its button presses it (the game-style menu's Leave row).</summary>
+    public void PressLeave() => _onLeave?.Invoke();
 
     /// <summary>Shows the panel: Start and the host's line for the host, the waiting line for the others.</summary>
     public void Show(bool isHost) {
@@ -133,12 +145,15 @@ internal class WaitingRoomPanel : IComponent {
         _lineText.text = isHost ? HostLine : JoinerLine;
         GameObject.SetActive(true);
         _activeSelf = true;
+        IsHost = isHost;
+        Changed?.Invoke();
     }
 
     /// <summary>Hides the panel.</summary>
     public void Hide() {
         GameObject.SetActive(false);
         _activeSelf = false;
+        Changed?.Invoke();
     }
 
     /// <summary>Shows these names, one per line.</summary>
@@ -146,6 +161,7 @@ internal class WaitingRoomPanel : IComponent {
         _players.Clear();
         _players.AddRange(names);
         _playersText.text = string.Join("\n", _players);
+        Changed?.Invoke();
     }
 
     #endregion

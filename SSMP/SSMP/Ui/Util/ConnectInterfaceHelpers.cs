@@ -230,43 +230,6 @@ internal static class ConnectInterfaceHelpers {
     }
 
     /// <summary>
-    /// Validates a username input.
-    /// </summary>
-    /// <param name="usernameInput">The username input component.</param>
-    /// <param name="feedbackText">The feedback text component for displaying errors.</param>
-    /// <param name="username">The validated username.</param>
-    /// <param name="currentCoroutine">The current feedback hide coroutine.</param>
-    /// <param name="newCoroutine">The new feedback hide coroutine (if validation fails).</param>
-    /// <returns>True if the username is valid, false otherwise.</returns>
-    public static bool ValidateUsername(IInputComponent usernameInput, ITextComponent feedbackText,
-        out string username, Coroutine? currentCoroutine, out Coroutine? newCoroutine) {
-        newCoroutine = currentCoroutine;
-        username = usernameInput.GetInput();
-
-        if (username.Length == 0) {
-            newCoroutine = SetFeedbackText(
-                feedbackText,
-                Color.red,
-                "Failed to connect:\nYou must enter a username",
-                currentCoroutine
-            );
-            return false;
-        }
-
-        if (username.Length > ServerManager.MaxUsernameLength) {
-            newCoroutine = SetFeedbackText(
-                feedbackText,
-                Color.red,
-                "Failed to connect:\nUsername is too long",
-                currentCoroutine
-            );
-            return false;
-        }
-
-        return true;
-    }
-
-    /// <summary>
     /// Resets connect buttons to their default state.
     /// </summary>
     /// <param name="directConnectButton">The direct connect button.</param>
