@@ -205,7 +205,12 @@ internal sealed class GameScreen {
         field.onEndEdit.AddListener(_ => {
             _editEndFrame = Time.frameCount;
             Display(row, field.text);
-            MonoBehaviourUtilSelectNextFrame(button.gameObject);
+            // the row is selected again at once: the Enter that ended the typing then reaches the row (ignored this
+            // frame and the next), never the field, which a submit would start editing again; when the selection is
+            // already changing (a click elsewhere), the next frame
+            var events = EventSystem.current;
+            if (events && !events.alreadySelecting) events.SetSelectedGameObject(button.gameObject);
+            else MonoBehaviourUtilSelectNextFrame(button.gameObject);
         });
 
         MakeButton(button, () => {
@@ -427,6 +432,16 @@ internal sealed class GameScreen {
 
     public void Back() => _onBack?.Invoke();
 
+    /// <summary>
+    /// Esc or B on a row: Back with the game's cancel sound, except for the Esc that just ended typing in a text row
+    /// (it reaches the row the typing gave the selection back to).
+    /// </summary>
+    internal void CancelKey() {
+        if (Time.frameCount - _editEndFrame <= 1) return;
+        if (UIManager.instance && UIManager.instance.uiAudioPlayer) UIManager.instance.uiAudioPlayer.PlayCancel();
+        Back();
+    }
+
     private GameObject NewRow(GameObject template, string label) {
         var root = Object.Instantiate(template, _content);
         root.name = label;
@@ -503,10 +518,7 @@ internal sealed class GameScreen {
     private sealed class BackOnCancel : MonoBehaviour, ICancelHandler {
         public GameScreen? Screen;
 
-        public void OnCancel(BaseEventData eventData) {
-            if (UIManager.instance && UIManager.instance.uiAudioPlayer) UIManager.instance.uiAudioPlayer.PlayCancel();
-            Screen?.Back();
-        }
+        public void OnCancel(BaseEventData eventData) => Screen?.CancelKey();
     }
 
     /// <summary>A left/right row's choice, reported when it changes (the game's row only tells a menu setting).</summary>
