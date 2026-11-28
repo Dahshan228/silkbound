@@ -60,6 +60,9 @@ internal sealed class MultiplayerMenu {
     /// <summary>This player pressed Leave (the waiting room closing then says nothing).</summary>
     private bool _leaving;
 
+    /// <summary>The message line shows the matchmaking status (cleared when the status goes).</summary>
+    private bool _statusShown;
+
     /// <summary>The screen shown, or being shown.</summary>
     public GameScreen? Current { get; private set; }
 
@@ -199,7 +202,9 @@ internal sealed class MultiplayerMenu {
         Refresh(target);
         if (!target.Shown) yield return target.Show();
         if (select) target.Select(select!);
-        target.SetMessage(message ?? StatusFor(target) ?? "");
+        target.SetMessage(message ?? "");
+        _statusShown = false;
+        if (message == null) ShowStatus(target);
     }
 
     private IEnumerator ToTitle() {
@@ -247,7 +252,7 @@ internal sealed class MultiplayerMenu {
 
         _host.SetVisible(_hostPort, _via == HostVia.Ip);
         _host.SetInteractable(_hostButton, _via != HostVia.InviteCode || _connect.MatchmakingUsable);
-        if (Current == _host && _via == HostVia.InviteCode) _host.SetMessage(_connect.MatchmakingStatus ?? "");
+        if (Current == _host) ShowStatus(_host);
     }
 
     private void RefreshJoin() {
@@ -300,11 +305,33 @@ internal sealed class MultiplayerMenu {
         }
     }
 
-    private void OnFeedback(string text) => Current?.SetMessage(text);
+    private void OnFeedback(string text) {
+        if (Current == null) return;
+        // the matchmaking status only where invite codes are used, and gone when it is
+        if (text == _connect.MatchmakingStatus) {
+            ShowStatus(Current);
+            return;
+        }
+
+        Current.SetMessage(text);
+        _statusShown = false;
+    }
 
     private void OnStateChanged() {
         RefreshHost(resetLobby: false);
         RefreshJoin();
+        if (Current != null) ShowStatus(Current);
+    }
+
+    /// <summary>The matchmaking status on a screen that uses invite codes, or cleared when it was shown and is gone.</summary>
+    private void ShowStatus(GameScreen screen) {
+        if (StatusFor(screen) is { } status) {
+            screen.SetMessage(status);
+            _statusShown = true;
+        } else if (_statusShown) {
+            screen.SetMessage("");
+            _statusShown = false;
+        }
     }
 
     private void CopyCode() {
