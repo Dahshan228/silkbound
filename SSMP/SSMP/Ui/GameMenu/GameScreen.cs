@@ -43,7 +43,7 @@ internal sealed class GameScreen {
 
     private sealed class Row(GameObject root, string label, Selectable? selectable) {
         public readonly GameObject Root = root;
-        public readonly string Label = label;
+        public string Label = label;
         public readonly Selectable? Selectable = selectable;
         public Text? Value;
         public InputField? Field;
@@ -303,6 +303,7 @@ internal sealed class GameScreen {
     /// <summary>A row's label (a line's text).</summary>
     public void SetLabel(GameObject row, string label) {
         var r = RowOf(row);
+        r.Label = label;
         SetLabel(row, label, r.Selectable || (r.Value && r.Value!.text.Trim().Length > 0));
     }
 
@@ -328,7 +329,12 @@ internal sealed class GameScreen {
         Relink();
     }
 
-    public void SetMessage(string text) => _message.text = text.Replace("\n", " ");
+    public void SetMessage(string text) {
+        if (_message) _message.text = text.Replace("\n", " ");
+    }
+
+    /// <summary>The message line's text (the probe reads it).</summary>
+    public string Message => _message.text;
 
     /// <summary>What Back, Esc and B do on this screen.</summary>
     public void SetBack(Action onBack) => _onBack = onBack;
