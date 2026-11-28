@@ -143,8 +143,9 @@ internal class WaitingRoomPanel : IComponent {
     public void Show(bool isHost) {
         _startButton.SetActive(isHost);
         _lineText.text = isHost ? HostLine : JoinerLine;
-        GameObject.SetActive(true);
         _activeSelf = true;
+        // (Silkbound) drawn only while the panel it sits on is (the game-style menu shows its own waiting room)
+        GameObject.SetActive(_componentGroup.IsActive());
         IsHost = isHost;
         Changed?.Invoke();
     }

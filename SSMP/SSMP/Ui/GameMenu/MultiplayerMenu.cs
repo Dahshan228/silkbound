@@ -1,0 +1,297 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using SSMP.Game;
+using SSMP.Game.Client.Skin;
+using SSMP.Game.Server;
+using SSMP.Game.Settings;
+using SSMP.Networking.Matchmaking.Protocol;
+using SSMP.Ui.Component;
+using SSMP.Util;
+using UnityEngine;
+
+namespace SSMP.Ui.GameMenu;
+
+/// <summary>
+/// (Silkbound) The multiplayer menu in the game's own style: Multiplayer, Host a Game, Join a Game, Public Games, Join
+/// by IP and the Waiting Room, made of <see cref="GameScreen"/>s. It drives the same connection paths as SSMP's own
+/// panel (<see cref="ConnectInterface"/>), which stays built as its store of values and as the fallback.
+/// </summary>
+internal sealed class MultiplayerMenu {
+    private readonly ConnectInterface _connect;
+    private readonly ModSettings _settings;
+    private readonly Action _toTitle;
+
+    private readonly GameScreen _main;
+    private readonly GameScreen _host;
+    private readonly GameScreen _join;
+    private readonly GameScreen _public;
+    private readonly GameScreen _byIp;
+    private readonly GameScreen _room;
+
+    private readonly GameObject _name;
+    private readonly GameObject _hostConnection;
+    private readonly GameObject _hostLobby;
+    private readonly GameObject _hostPort;
+    private readonly GameObject _hostButton;
+    private readonly GameObject _joinCode;
+    private readonly GameObject _joinButton;
+    private readonly GameObject _joinBrowse;
+    private readonly GameObject _byIpAddress;
+    private readonly GameObject _byIpPort;
+    private readonly GameObject _roomCode;
+    private readonly GameObject _roomPlayers;
+    private readonly GameObject _roomStatus;
+    private readonly GameObject _roomStart;
+    private readonly GameObject _roomLeave;
+    private readonly List<GameObject> _lobbyRows = [];
+
+    private readonly HostVia[] _connections;
+    private HostVia _via;
+    private int _lobby;
+
+    /// <summary>The screen to come back to (not the waiting room, which shows whenever it is up).</summary>
+    private GameScreen? _last;
+
+    /// <summary>Whether the waiting room was the host's (where Leave goes back to).</summary>
+    private bool _roomWasHost;
+
+    /// <summary>The screen shown, or being shown.</summary>
+    public GameScreen? Current { get; private set; }
+
+    public bool Shown => Current is { Shown: true };
+
+    /// <summary>False once the game destroyed the screens' objects: the menu is made again.</summary>
+    public bool Alive => new[] { _main, _host, _join, _public, _byIp, _room }.All(s => s.Alive);
+
+    /// <summary>The menu, or null (with a log line) when a game piece it is made of is missing.</summary>
+    public static MultiplayerMenu? Create(ConnectInterface connect, ModSettings settings, Action toTitle) {
+        var screens = new[] { "Multiplayer", "Host a Game", "Join a Game", "Public Games", "Join by IP", "Waiting Room" }
+            .Select(GameScreen.Create).ToList();
+        if (screens.Any(s => s == null)) {
+            foreach (var screen in screens) screen?.Destroy();
+            return null;
+        }
+
+        return new MultiplayerMenu(connect, settings, toTitle, screens!);
+    }
+
+    private MultiplayerMenu(ConnectInterface connect, ModSettings settings, Action toTitle, List<GameScreen> screens) {
+        _connect = connect;
+        _settings = settings;
+        _toTitle = toTitle;
+        (_main, _host, _join, _public, _byIp, _room) = (screens[0], screens[1], screens[2], screens[3], screens[4], screens[5]);
+        var steam = SteamManager.IsInitialized;
+        // the panel showed 26960 as its port box's placeholder; here it is the value, ready to use
+        if (connect.Port.Length == 0) connect.Port = "26960";
+
+        // Multiplayer
+        _name = _main.AddText("Name", connect.Name, ServerManager.MaxUsernameLength, MenuChoices.NameChar, v => connect.Name = v);
+        _main.AddChoice(
+            "Dress",
+            DressColors.All.Select(c => c.Name).ToArray(),
+            Mathf.Clamp(settings.DressColor, 0, DressColors.All.Length - 1),
+            i => {
+                settings.DressColor = i;
+                settings.Save();
+            }
+        );
+        _main.AddButton("Host a Game", () => Go(_host));
+        _main.AddButton("Join a Game", () => Go(_join));
+        _main.SetBack(() => MonoBehaviourUtil.Instance.StartCoroutine(ToTitle()));
+
+        // Host a Game
+        _connections = MenuChoices.Connections(steam);
+        _via = _connections[0];
+        _hostConnection = _host.AddChoice("Connection", _connections.Select(MenuChoices.Name).ToArray(), 0, i => {
+            _via = _connections[i];
+            RefreshHost(resetLobby: true);
+        });
+        _hostLobby = _host.AddChoice("Lobby", LobbyNames(_via), MenuChoices.DefaultLobby(_via), i => _lobby = i);
+        _lobby = MenuChoices.DefaultLobby(_via);
+        _hostPort = _host.AddText("Port", connect.Port, 5, MenuChoices.PortChar, v => connect.Port = v);
+        _hostButton = _host.AddButton("Host", () => WithName(() => {
+            var lobbies = MenuChoices.Lobbies(_via);
+            connect.Host(_via, lobbies.Length > 0 ? lobbies[Mathf.Clamp(_lobby, 0, lobbies.Length - 1)] : LobbyVisibility.Private);
+        }));
+        _host.SetBack(() => Go(_main));
+
+        // Join a Game
+        _joinCode = _join.AddText("Invite code", "", 32, c => !char.IsWhiteSpace(c), v => connect.Code = v);
+        _joinButton = _join.AddButton("Join", () => WithName(connect.JoinWithCode));
+        _joinBrowse = _join.AddButton("Browse public games", () => Go(_public));
+        var joinSteam = _join.AddButton("Join a Steam friend", connect.JoinSteamFriend);
+        _join.SetVisible(joinSteam, steam);
+        _join.AddButton("Join by IP", () => Go(_byIp));
+        _join.SetBack(() => Go(_main));
+
+        // Public Games
+        _public.AddButton("Refresh", RefreshPublic);
+        _public.SetBack(() => Go(_join));
+
+        // Join by IP
+        _byIpAddress = _byIp.AddText(
+            "Address", connect.Address, 255, c => !char.IsWhiteSpace(c), v => connect.Address = v, hidden: true
+        );
+        _byIpPort = _byIp.AddText("Port", connect.Port, 5, MenuChoices.PortChar, v => connect.Port = v);
+        _byIp.AddButton("Join", () => WithName(connect.JoinByIp));
+        _byIp.SetBack(() => Go(_join));
+
+        // Waiting Room
+        _roomCode = _room.AddValue("Invite code", "", CopyCode);
+        _roomPlayers = _room.AddLine("Players", "");
+        _roomStatus = _room.AddNote(MenuChoices.StatusLine(true));
+        _roomStart = _room.AddButton("Start", () => connect.WaitingRoom.PressStart());
+        _roomLeave = _room.AddButton("Leave", () => connect.WaitingRoom.PressLeave());
+        // a stray Back must not end the lobby: it only selects Leave
+        _room.SetBack(() => _room.Select(_roomLeave));
+        _room.HideBackButton();
+
+        RefreshHost(resetLobby: false);
+        connect.FeedbackShown += text => Current?.SetMessage(text);
+        connect.StateChanged += () => {
+            RefreshHost(resetLobby: false);
+            RefreshJoin();
+        };
+        connect.WaitingRoom.Changed += OnWaitingRoomChanged;
+    }
+
+    /// <summary>Shows the screen to return to: the waiting room while it is up, else the last one, else Multiplayer.</summary>
+    public IEnumerator Open() {
+        _connect.CheckMatchmaking();
+        yield return GoRoutine(_connect.WaitingRoom.IsShown ? _room : _last ?? _main);
+    }
+
+    /// <summary>The waiting room (the connection logic shows it; this follows on the screens).</summary>
+    public IEnumerator ShowWaitingRoom() => GoRoutine(_room);
+
+    /// <summary>Back from the waiting room: Host a Game for a host, Join a Game for a friend.</summary>
+    public IEnumerator LeaveWaitingRoom() => GoRoutine(_roomWasHost ? _host : _join);
+
+    /// <summary>Hidden at once (entering the game).</summary>
+    public void HideAll() {
+        Current?.HideInstant();
+    }
+
+    public void Destroy() {
+        _connect.WaitingRoom.Changed -= OnWaitingRoomChanged;
+        foreach (var screen in new[] { _main, _host, _join, _public, _byIp, _room }) screen.Destroy();
+    }
+
+    private void Go(GameScreen target) => MonoBehaviourUtil.Instance.StartCoroutine(GoRoutine(target));
+
+    private IEnumerator GoRoutine(GameScreen target, GameObject? select = null, string? message = null) {
+        if (Current != null && Current != target && Current.Shown) yield return Current.Hide();
+        Current = target;
+        if (target != _room) _last = target;
+        Refresh(target);
+        if (!target.Shown) yield return target.Show();
+        if (select) target.Select(select!);
+        target.SetMessage(message ?? StatusFor(target) ?? "");
+    }
+
+    private IEnumerator ToTitle() {
+        if (Current != null && Current.Shown) yield return Current.Hide();
+        Current = null;
+        _last = null;
+        _toTitle();
+    }
+
+    /// <summary>
+    /// Runs a host or join; with no name (and none from Steam) the message stays and the selection goes to the Name
+    /// row on Multiplayer.
+    /// </summary>
+    private void WithName(Action action) {
+        action();
+        if (_connect.Name.Length > 0) return;
+        MonoBehaviourUtil.Instance.StartCoroutine(GoRoutine(_main, _name, "Enter a name first"));
+    }
+
+    /// <summary>A screen's values as the store holds them now (two screens share the port).</summary>
+    private void Refresh(GameScreen target) {
+        if (target == _main) _main.SetValue(_name, _connect.Name);
+        if (target == _host) {
+            _host.SetValue(_hostPort, _connect.Port);
+            RefreshHost(resetLobby: false);
+        }
+
+        if (target == _join) RefreshJoin();
+        if (target == _byIp) {
+            _byIp.SetValue(_byIpAddress, _connect.Address);
+            _byIp.SetValue(_byIpPort, _connect.Port);
+        }
+
+        if (target == _public) RefreshPublic();
+        if (target == _room) RefreshRoom();
+    }
+
+    private void RefreshHost(bool resetLobby) {
+        var lobbies = MenuChoices.Lobbies(_via);
+        _host.SetVisible(_hostLobby, lobbies.Length > 0);
+        if (resetLobby && lobbies.Length > 0) {
+            _lobby = MenuChoices.DefaultLobby(_via);
+            _host.SetChoices(_hostLobby, LobbyNames(_via), _lobby);
+        }
+
+        _host.SetVisible(_hostPort, _via == HostVia.Ip);
+        _host.SetInteractable(_hostButton, _via != HostVia.InviteCode || _connect.MatchmakingUsable);
+        if (Current == _host && _via == HostVia.InviteCode) _host.SetMessage(_connect.MatchmakingStatus ?? "");
+    }
+
+    private void RefreshJoin() {
+        _join.SetInteractable(_joinButton, _connect.MatchmakingUsable);
+        _join.SetInteractable(_joinBrowse, _connect.MatchmakingUsable);
+    }
+
+    /// <summary>What a screen says about invite codes while they can't be used (checking, update required, offline).</summary>
+    private string? StatusFor(GameScreen screen) =>
+        screen == _join || screen == _host && _via == HostVia.InviteCode ? _connect.MatchmakingStatus : null;
+
+    private void RefreshPublic() {
+        foreach (var row in _lobbyRows) _public.Remove(row);
+        _lobbyRows.Clear();
+        _connect.FetchPublicLobbies(lobbies => {
+            if (lobbies == null) return; // the fetch's own message says why
+            foreach (var lobby in lobbies) {
+                _lobbyRows.Add(_public.AddButton(MenuChoices.LobbyRow(lobby), () => WithName(() => _connect.JoinPublicLobby(lobby))));
+            }
+
+            if (lobbies.Count == 0 && Current == _public) _public.SetMessage("No public games right now");
+        });
+    }
+
+    private void RefreshRoom() {
+        var room = _connect.WaitingRoom;
+        var code = MenuChoices.WaitingRoomCode(_connect.InviteCode, _connect.HostedVia, _connect.HostedPort);
+        _room.SetVisible(_roomCode, code != null);
+        if (code is { } c) {
+            _room.SetLabel(_roomCode, c.Label);
+            _room.SetValue(_roomCode, c.Value);
+        }
+
+        _room.SetValue(_roomPlayers, string.Join(", ", room.Players));
+        _room.SetLabel(_roomStatus, MenuChoices.StatusLine(room.IsHost));
+        _room.SetVisible(_roomStart, room.IsHost);
+    }
+
+    private void OnWaitingRoomChanged() {
+        var room = _connect.WaitingRoom;
+        if (room.IsShown) {
+            _roomWasHost = room.IsHost;
+            if (Current == _room) RefreshRoom();
+            else if (Shown) Go(_room);
+        } else if (Current == _room && Shown) {
+            Go(_roomWasHost ? _host : _join);
+        }
+    }
+
+    private void CopyCode() {
+        var code = MenuChoices.WaitingRoomCode(_connect.InviteCode, _connect.HostedVia, _connect.HostedPort);
+        if (code == null) return;
+        GUIUtility.systemCopyBuffer = code.Value.Value;
+        _room.SetMessage("Copied");
+    }
+
+    private static string[] LobbyNames(HostVia via) => MenuChoices.Lobbies(via).Select(MenuChoices.Name).ToArray();
+}
