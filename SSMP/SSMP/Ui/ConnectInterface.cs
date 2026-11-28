@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
 using SSMP.Game;
@@ -9,6 +10,7 @@ using SSMP.Networking.Client;
 using SSMP.Networking.Matchmaking;
 using SSMP.Networking.Matchmaking.Protocol;
 using SSMP.Ui.Component;
+using SSMP.Ui.GameMenu;
 using Steamworks;
 using SSMP.Networking.Transport.Common;
 using SSMP.Networking.Transport.HolePunch;
@@ -733,7 +735,7 @@ internal class ConnectInterface {
         _directConnectButton = directIpComponents.connectButton;
         _serverButton = directIpComponents.hostButton;
 
-        currentY -= FeedbackTextOffset / UiManager.ScreenHeightRatio;
+        currentY -= FeedbackTextOffset;
 
         _feedbackText = CreateFeedbackText(currentY);
 
@@ -764,7 +766,7 @@ internal class ConnectInterface {
             alignment: TextAnchor.MiddleCenter
         );
 
-        currentY -= HeaderToNotchSpacing / UiManager.ScreenHeightRatio;
+        currentY -= HeaderToNotchSpacing;
     }
 
     /// <summary>
@@ -781,7 +783,7 @@ internal class ConnectInterface {
     private GameObject CreateBackgroundPanel(ref float currentY) {
         return ConnectInterfaceHelpers.CreateBackgroundPanel(
             InitialX,
-            currentY - NotchToPanelSpacing / UiManager.ScreenHeightRatio
+            currentY - NotchToPanelSpacing
         );
     }
 
@@ -789,7 +791,7 @@ internal class ConnectInterface {
     /// Creates the username input section at the top of the panel.
     /// </summary>
     private IInputComponent CreateUsernameSection(ref float currentY) {
-        currentY -= (NotchToPanelSpacing + PanelPaddingTop) / UiManager.ScreenHeightRatio;
+        currentY -= (NotchToPanelSpacing + PanelPaddingTop);
 
         new TextComponent(
             _backgroundGroup,
@@ -819,7 +821,7 @@ internal class ConnectInterface {
             dressButton.SetText(DressText());
         });
 
-        currentY -= LabelToInputSpacing / UiManager.ScreenHeightRatio;
+        currentY -= LabelToInputSpacing;
 
         var usernameInput = new InputComponent(
             _backgroundGroup,
@@ -831,7 +833,7 @@ internal class ConnectInterface {
             onValidateInput: (_, _, addedChar) => char.IsLetterOrDigit(addedChar) ? addedChar : '\0'
         );
 
-        currentY -= (UniformHeight + InputSpacing) / UiManager.ScreenHeightRatio;
+        currentY -= (UniformHeight + InputSpacing);
 
         return usernameInput;
     }
@@ -876,7 +878,7 @@ internal class ConnectInterface {
             () => SwitchTab(Tab.DirectIp)
         );
 
-        currentY -= TabSpacing / UiManager.ScreenHeightRatio;
+        currentY -= TabSpacing;
 
         return (matchmaking, steam, directIp);
     }
@@ -903,7 +905,7 @@ internal class ConnectInterface {
             fontSize: 18,
             alignment: TextAnchor.MiddleCenter
         );
-        y -= JoinHeaderSpacing / UiManager.ScreenHeightRatio;
+        y -= JoinHeaderSpacing;
 
         // Description
         new TextComponent(
@@ -914,7 +916,7 @@ internal class ConnectInterface {
             UiManager.SubTextFontSize,
             alignment: TextAnchor.MiddleCenter
         );
-        y -= JoinDescSpacing / UiManager.ScreenHeightRatio;
+        y -= JoinDescSpacing;
 
         // Lobby ID label
         new TextComponent(
@@ -925,7 +927,7 @@ internal class ConnectInterface {
             UiManager.NormalFontSize,
             alignment: TextAnchor.MiddleLeft
         );
-        y -= LobbyIdLabelSpacing / UiManager.ScreenHeightRatio;
+        y -= LobbyIdLabelSpacing;
 
         // Lobby ID input
         var lobbyIdInput = new InputComponent(
@@ -936,13 +938,12 @@ internal class ConnectInterface {
             LobbyIdPlaceholder,
             characterLimit: 12
         );
-        y -= (UniformHeight + 20f) / UiManager.ScreenHeightRatio;
+        y -= (UniformHeight + 20f);
 
         // Two buttons side-by-side (same layout as Direct IP tab)
         var buttonGap = 10f;
         var buttonWidth = (ContentWidth - buttonGap) / 2f;
-        var buttonOffset = ((buttonWidth + buttonGap) / 2f) /
-                           (float) System.Math.Pow(UiManager.ScreenHeightRatio, 2);
+        var buttonOffset = ((buttonWidth + buttonGap) / 2f);
 
         // Connect button (left)
         var connectButton = new ButtonComponent(
@@ -968,7 +969,7 @@ internal class ConnectInterface {
         );
         hostButton.SetOnPress(OnHostLobbyButtonPressed);
 
-        y -= (UniformHeight + 15f) / UiManager.ScreenHeightRatio;
+        y -= (UniformHeight + 15f);
 
         // Browse Lobbies button (full width)
         var browseButton = new ButtonComponent(
@@ -1006,7 +1007,7 @@ internal class ConnectInterface {
             UiManager.SubTextFontSize,
             alignment: TextAnchor.MiddleCenter
         );
-        y -= SteamTextSpacing / UiManager.ScreenHeightRatio;
+        y -= SteamTextSpacing;
 
         // Create lobby button
         var createButton = new ButtonComponent(
@@ -1019,7 +1020,7 @@ internal class ConnectInterface {
             UiManager.NormalFontSize
         );
         createButton.SetOnPress(OnCreateLobbyButtonPressed);
-        y -= (UniformHeight + SteamButtonSpacing) / UiManager.ScreenHeightRatio;
+        y -= (UniformHeight + SteamButtonSpacing);
 
         // Browse lobbies button
         var browseButton = new ButtonComponent(
@@ -1032,7 +1033,7 @@ internal class ConnectInterface {
             UiManager.NormalFontSize
         );
         browseButton.SetOnPress(OnBrowseLobbyButtonPressed);
-        y -= (UniformHeight + SteamButtonSpacing) / UiManager.ScreenHeightRatio;
+        y -= (UniformHeight + SteamButtonSpacing);
 
         // Join friend button
         var joinButton = new ButtonComponent(
@@ -1067,7 +1068,7 @@ internal class ConnectInterface {
             UiManager.NormalFontSize,
             alignment: TextAnchor.MiddleLeft
         );
-        y -= ServerAddressLabelSpacing / UiManager.ScreenHeightRatio;
+        y -= ServerAddressLabelSpacing;
 
         var addressInput = new IpInputComponent(
             group,
@@ -1076,7 +1077,7 @@ internal class ConnectInterface {
             _modSettings.ConnectAddress,
             ServerAddressPlaceholder
         );
-        y -= (UniformHeight + ServerAddressInputSpacing) / UiManager.ScreenHeightRatio;
+        y -= (UniformHeight + ServerAddressInputSpacing);
 
         // Port section
         new TextComponent(
@@ -1087,7 +1088,7 @@ internal class ConnectInterface {
             UiManager.NormalFontSize,
             alignment: TextAnchor.MiddleLeft
         );
-        y -= PortLabelSpacing / UiManager.ScreenHeightRatio;
+        y -= PortLabelSpacing;
 
         var joinPort = _modSettings.ConnectPort;
         var portInput = new PortInputComponent(
@@ -1097,13 +1098,12 @@ internal class ConnectInterface {
             joinPort == -1 ? "" : joinPort.ToString(),
             PortPlaceholder
         );
-        y -= (UniformHeight + 20f) / UiManager.ScreenHeightRatio;
+        y -= (UniformHeight + 20f);
 
         // Direct IP button values
         var buttonGap = 10f;
         var buttonWidth = (ContentWidth - buttonGap) / 2f;
-        var buttonOffset = ((buttonWidth + buttonGap) / 2f) /
-                           (float) System.Math.Pow(UiManager.ScreenHeightRatio, 2);
+        var buttonOffset = ((buttonWidth + buttonGap) / 2f);
 
         // Connect button (left)
         var connectButton = new ButtonComponent(
@@ -1264,6 +1264,153 @@ internal class ConnectInterface {
 
     #endregion
 
+    #region Game-style menu (Silkbound)
+
+    // The game-style multiplayer menu (Ui/GameMenu) drives the same paths as this panel's buttons. ponytail: this
+    // panel's inputs stay the one store of the name, code, address and port for both menus (it is always built: it
+    // is also the fallback); split them out if the panel is ever removed.
+
+    /// <summary>Every message this panel's feedback line shows (the game-style menu shows it on its own line).</summary>
+    internal event Action<string>? FeedbackShown;
+
+    /// <summary>Raised when <see cref="MatchmakingUsable"/> or <see cref="Connecting"/> changes.</summary>
+    internal event Action? StateChanged;
+
+    internal string Name {
+        get => _usernameInput.GetInput();
+        set => _usernameInput.SetInput(value);
+    }
+
+    internal string Address {
+        get => _addressInput.GetInput();
+        set => _addressInput.SetInput(value);
+    }
+
+    internal string Port {
+        get => _portInput.GetInput();
+        set => _portInput.SetInput(value);
+    }
+
+    /// <summary>The invite code to join with (without the spaces a paste brings).</summary>
+    internal string Code {
+        set => _lobbyIdInput.SetInput(MenuChoices.CleanCode(value));
+    }
+
+    /// <summary>The invite code of the lobby hosted or joined; null once disconnected.</summary>
+    internal string? InviteCode { get; private set; }
+
+    /// <summary>How this player hosts (set by <see cref="Host"/>); null once disconnected.</summary>
+    internal HostVia? HostedVia { get; private set; }
+
+    /// <summary>The port an IP host listens on.</summary>
+    internal int HostedPort { get; private set; }
+
+    /// <summary>Invite codes can be used: the matchmaking server answered and needs no update.</summary>
+    internal bool MatchmakingUsable =>
+        _isMatchmakingReady && !_isMatchmakingVersionBlocked && !_isCheckingMatchmakingVersion;
+
+    /// <summary>A join is under way (a second press is refused).</summary>
+    internal bool Connecting => _isLobbyJoinInProgress || _isDirectConnecting;
+
+    private bool _isDirectConnecting;
+
+    /// <summary>Hosts as the panel's paths do: an invite-code lobby, a Steam lobby, or on a port.</summary>
+    internal void Host(HostVia via, LobbyVisibility visibility) {
+        if (!ValidateUsername(out var username)) return;
+        RememberName(username);
+        HostedVia = via;
+        switch (via) {
+            case HostVia.InviteCode:
+                if (_isMatchmakingVersionBlocked) return;
+                CreateMatchmakingLobbyWithConfig(visibility);
+                break;
+            case HostVia.Steam:
+                if (!SteamManager.IsInitialized) {
+                    ShowFeedback(Color.red, "Steam is not available. Please ensure Steam is running.");
+                    return;
+                }
+
+                CreateSteamLobbyWithConfig(visibility);
+                break;
+            default:
+                if (TryParsePort(_portInput.GetInput(), out var port)) HostedPort = port;
+                OnStartButtonPressed();
+                break;
+        }
+    }
+
+    internal void JoinWithCode() {
+        if (ValidateUsername(out var username)) RememberName(username);
+        OnLobbyConnectButtonPressed();
+    }
+
+    internal void JoinByIp() {
+        if (Connecting) {
+            ShowFeedback(Color.yellow, "Already connecting...");
+            return;
+        }
+
+        OnDirectConnectButtonPressed();
+    }
+
+    internal void JoinSteamFriend() => OnJoinFriendButtonPressed();
+
+    internal void CheckMatchmaking() => BeginMatchmakingVersionCheck();
+
+    /// <summary>The public lobbies: the matchmaking ones, and the Steam ones when Steam is up (empty on failure).</summary>
+    internal void FetchPublicLobbies(Action<List<PublicLobbyInfo>> done) =>
+        MonoBehaviourUtil.Instance.StartCoroutine(FetchPublicLobbiesCoroutine(done));
+
+    private IEnumerator FetchPublicLobbiesCoroutine(Action<List<PublicLobbyInfo>> done) {
+        ShowFeedback(Color.yellow, "Fetching lobbies...");
+        var all = new List<PublicLobbyInfo>();
+        var failed = 0;
+        var kinds = SteamManager.IsInitialized
+            ? new[] { PublicLobbyType.Matchmaking, PublicLobbyType.Steam }
+            : new[] { PublicLobbyType.Matchmaking };
+        foreach (var kind in kinds) {
+            var task = MmsClient.GetPublicLobbiesAsync(kind);
+            yield return new WaitUntil(() => task.IsCompleted);
+            if (task.IsCompletedSuccessfully && task.Result != null) {
+                all.AddRange(task.Result);
+                continue;
+            }
+
+            failed++;
+            if (MmsClient.LastMatchmakingError == MatchmakingError.UpdateRequired) {
+                ActivateMatchmakingVersionBlock();
+                done(all);
+                yield break;
+            }
+        }
+
+        if (failed == kinds.Length) {
+            ShowFeedback(Color.red, "Failed to fetch lobbies. Is MMS running?");
+        } else if (all.Count > 0) {
+            ShowFeedback(Color.green, $"Found {all.Count} {(all.Count == 1 ? "Lobby" : "Lobbies")}");
+        }
+
+        done(all);
+    }
+
+    internal void JoinPublicLobby(PublicLobbyInfo lobby) {
+        if (lobby.LobbyType == PublicLobbyType.Steam) {
+            JoinSteamLobbyFromBrowser(lobby.ConnectionData);
+            return;
+        }
+
+        Code = lobby.LobbyCode;
+        JoinWithCode();
+    }
+
+    private void RememberName(string username) {
+        if (_modSettings.Username == username) return;
+        _modSettings.Username = username;
+        _modSettings.Save();
+    }
+
+    #endregion
+
     #region Button Callbacks - Matchmaking Tab
 
     /// <summary>
@@ -1292,6 +1439,7 @@ internal class ConnectInterface {
 
         // Arm the one-time retry for a hole-punch failure
         _pendingHolePunchRetryLobbyId = lobbyId;
+        InviteCode = lobbyId;
 
         SetLobbyJoinInProgress();
         ShowFeedback(Color.yellow, "Connecting...");
@@ -1538,6 +1686,7 @@ internal class ConnectInterface {
         }
 
         var (lobbyId, lobbyName, _) = task.Result;
+        InviteCode = lobbyId;
         if (lobbyId == null || lobbyName == null) {
             if (MmsClient.LastMatchmakingError == MatchmakingError.UpdateRequired) {
                 CleanupHolePunchSocket(holePunchSocket);
@@ -1755,6 +1904,8 @@ internal class ConnectInterface {
 
         _directConnectButton.SetText(ConnectingText);
         _directConnectButton.SetInteractable(false);
+        _isDirectConnecting = true;
+        StateChanged?.Invoke();
 
         Logger.Debug($"Connecting to {address}:{port} as {username}");
         ConnectButtonPressed?.Invoke(address, port, username, TransportType.Udp, null);
@@ -1866,6 +2017,9 @@ internal class ConnectInterface {
     /// Resets the connection UI to allow reconnection.
     /// </summary>
     public void OnClientDisconnect() {
+        InviteCode = null;
+        HostedVia = null;
+        HostedPort = 0;
         HideWaitingRoom();
         ResetConnectionButtons();
     }
@@ -1907,6 +2061,7 @@ internal class ConnectInterface {
 
         ResetConnectionButtons();
         _pendingHolePunchRetryLobbyId = null;
+        InviteCode = null;
 
         var message = GetFailureMessage(result);
         ShowFeedback(Color.red, message);
@@ -1928,18 +2083,18 @@ internal class ConnectInterface {
             _usernameInput.SetInput(UsernameRules.Choose("", SteamFriends.GetPersonaName()));
         }
 
-        if (ConnectInterfaceHelpers.ValidateUsername(
-                _usernameInput,
-                _feedbackText,
-                out username,
-                _feedbackHideCoroutine,
-                out var newCoroutine
-            )) {
-            return true;
+        username = _usernameInput.GetInput();
+        if (username.Length == 0) {
+            ShowFeedback(Color.red, "Failed to connect:\nYou must enter a username");
+            return false;
         }
 
-        _feedbackHideCoroutine = newCoroutine;
-        return false;
+        if (username.Length > ServerManager.MaxUsernameLength) {
+            ShowFeedback(Color.red, "Failed to connect:\nUsername is too long");
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -1972,6 +2127,7 @@ internal class ConnectInterface {
     /// <param name="color">The color of the feedback text.</param>
     /// <param name="message">The message to display.</param>
     private void ShowFeedback(Color color, string message) {
+        FeedbackShown?.Invoke(message);
         _isMatchmakingFeedbackActive = false;
         _feedbackHideCoroutine = ConnectInterfaceHelpers.SetFeedbackText(
             _feedbackText,
@@ -1991,6 +2147,7 @@ internal class ConnectInterface {
         _lobbyBrowserPanel.Hide();
         _lobbyConfigPanel.Hide();
         SwitchTab(Tab.Matchmaking);
+        StateChanged?.Invoke();
     }
 
     /// <summary>
@@ -2004,6 +2161,7 @@ internal class ConnectInterface {
         _isMatchmakingReady = false;
         _isCheckingMatchmakingVersion = true;
         SwitchTab(_activeTab);
+        StateChanged?.Invoke();
         MonoBehaviourUtil.Instance.StartCoroutine(CheckMatchmakingVersionCoroutine());
     }
 
@@ -2022,6 +2180,7 @@ internal class ConnectInterface {
         _isCheckingMatchmakingVersion = false;
         _isMatchmakingReady = task.Result == true;
         SwitchTab(_activeTab);
+        StateChanged?.Invoke();
     }
 
     /// <summary>
@@ -2068,6 +2227,7 @@ internal class ConnectInterface {
         }
 
         _isMatchmakingFeedbackActive = true;
+        FeedbackShown?.Invoke(message);
         _feedbackText.SetText(message);
         _feedbackText.SetColor(color);
         _feedbackText.SetActive(true);
@@ -2078,6 +2238,8 @@ internal class ConnectInterface {
     /// </summary>
     private void ResetConnectionButtons() {
         _isLobbyJoinInProgress = false;
+        _isDirectConnecting = false;
+        StateChanged?.Invoke();
         ConnectInterfaceHelpers.ResetConnectButtons(_directConnectButton, _lobbyConnectButton);
     }
 
@@ -2086,6 +2248,7 @@ internal class ConnectInterface {
     /// </summary>
     private void SetLobbyJoinInProgress() {
         _isLobbyJoinInProgress = true;
+        StateChanged?.Invoke();
         _lobbyConnectButton.SetText(ConnectingText);
         _lobbyConnectButton.SetInteractable(false);
     }
