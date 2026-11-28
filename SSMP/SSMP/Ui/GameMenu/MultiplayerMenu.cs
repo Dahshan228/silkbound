@@ -57,6 +57,9 @@ internal sealed class MultiplayerMenu {
     /// <summary>Whether the waiting room was the host's (where Leave goes back to).</summary>
     private bool _roomWasHost;
 
+    /// <summary>This player pressed Leave (the waiting room closing then says nothing).</summary>
+    private bool _leaving;
+
     /// <summary>The screen shown, or being shown.</summary>
     public GameScreen? Current { get; private set; }
 
@@ -143,17 +146,17 @@ internal sealed class MultiplayerMenu {
         _roomPlayers = _room.AddLine("Players", "");
         _roomStatus = _room.AddNote(MenuChoices.StatusLine(true));
         _roomStart = _room.AddButton("Start", () => connect.WaitingRoom.PressStart());
-        _roomLeave = _room.AddButton("Leave", () => connect.WaitingRoom.PressLeave());
+        _roomLeave = _room.AddButton("Leave", () => {
+            _leaving = true;
+            connect.WaitingRoom.PressLeave();
+        });
         // a stray Back must not end the lobby: it only selects Leave
         _room.SetBack(() => _room.Select(_roomLeave));
         _room.HideBackButton();
 
         RefreshHost(resetLobby: false);
-        connect.FeedbackShown += text => Current?.SetMessage(text);
-        connect.StateChanged += () => {
-            RefreshHost(resetLobby: false);
-            RefreshJoin();
-        };
+        connect.FeedbackShown += OnFeedback;
+        connect.StateChanged += OnStateChanged;
         connect.WaitingRoom.Changed += OnWaitingRoomChanged;
     }
 
@@ -179,7 +182,10 @@ internal sealed class MultiplayerMenu {
         Current?.HideInstant();
     }
 
+    /// <summary>Its screens removed and its handlers off the connection logic (a menu the game's scene change destroyed).</summary>
     public void Destroy() {
+        _connect.FeedbackShown -= OnFeedback;
+        _connect.StateChanged -= OnStateChanged;
         _connect.WaitingRoom.Changed -= OnWaitingRoomChanged;
         foreach (var screen in new[] { _main, _host, _join, _public, _byIp, _room }) screen.Destroy();
     }
@@ -287,8 +293,18 @@ internal sealed class MultiplayerMenu {
             if (Current == _room) RefreshRoom();
             else if (Shown) Go(_room);
         } else if (Current == _room && Shown) {
-            Go(_roomWasHost ? _host : _join);
+            // left by its Leave row, or the connection ended (the host left, a drop): then it says so
+            var message = _leaving ? "" : "Disconnected from the host";
+            _leaving = false;
+            MonoBehaviourUtil.Instance.StartCoroutine(GoRoutine(_roomWasHost ? _host : _join, message: message));
         }
+    }
+
+    private void OnFeedback(string text) => Current?.SetMessage(text);
+
+    private void OnStateChanged() {
+        RefreshHost(resetLobby: false);
+        RefreshJoin();
     }
 
     private void CopyCode() {
