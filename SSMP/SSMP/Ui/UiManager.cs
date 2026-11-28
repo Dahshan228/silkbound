@@ -8,6 +8,7 @@ using SSMP.Hooks;
 using SSMP.Networking.Client;
 using SSMP.Networking.Transport.Common;
 using SSMP.Ui.Chat;
+using SSMP.Ui.GameMenu;
 using SSMP.Util;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -180,6 +181,18 @@ internal class UiManager : IUiManager {
     /// Provides host/join controls and connection status display.
     /// </summary>
     private ConnectInterface _connectInterface = null!;
+
+    /// <summary>
+    /// (Silkbound) The multiplayer menu in the game's own style, made on the first Start Multiplayer (and again if the
+    /// game destroyed it); null while SSMP's own panel is used instead (a game piece it is made of is missing).
+    /// </summary>
+    private MultiplayerMenu? _menu;
+
+    /// <summary>(Silkbound) The game-style menu could not be made: SSMP's own panel is used from then on.</summary>
+    private bool _menuUnavailable;
+
+    /// <summary>(Silkbound) Whether a multiplayer menu is up: the game-style one or SSMP's own panel.</summary>
+    internal bool MultiplayerMenuShown => _connectGroup.IsActive() || _menu is { Shown: true };
 
     /// <summary>
     /// Unity EventSystem for handling UI input and navigation.
@@ -553,8 +566,9 @@ internal class UiManager : IUiManager {
 
     /// <summary>(coop) From the save menu to the multiplayer menu, in the waiting room as its host.</summary>
     private IEnumerator GoToWaitingRoom() {
+        // (Silkbound) the waiting room first, so the menu opens on it (not on the screen before, then the room)
+        if (HasHeldGame) _connectInterface.ShowWaitingRoom(isHost: true);
         yield return GoToMultiplayerMenu();
-        if (HasHeldGame) ShowWaitingRoom(isHost: true);
     }
 
     /// <summary>
@@ -575,7 +589,8 @@ internal class UiManager : IUiManager {
     /// </summary>
     public void ShowWaitingRoom(bool isHost) {
         _connectInterface.ShowWaitingRoom(isHost);
-        if (!_connectGroup.IsActive()) UM.StartCoroutine(GoToMultiplayerMenu());
+        // the game-style menu follows the waiting room itself once it is up
+        if (!MultiplayerMenuShown) UM.StartCoroutine(GoToMultiplayerMenu());
     }
 
     /// <summary>(coop) Hides the waiting room.</summary>
@@ -892,7 +907,27 @@ internal class UiManager : IUiManager {
         IH.StopUIInput();
         yield return FadeOutCurrentMenu();
         IH.StartUIInput();
-        ShowMultiplayerMenu();
+        if (GameStyleMenu() is { } menu) {
+            yield return menu.Open();
+        } else {
+            ShowMultiplayerMenu();
+        }
+    }
+
+    /// <summary>
+    /// (Silkbound) The game-style multiplayer menu, made when first needed and again when the game destroyed its
+    /// objects; null when it can't be made (SSMP's own panel is used, said once in the log).
+    /// </summary>
+    private MultiplayerMenu? GameStyleMenu() {
+        if (_menu is { Alive: false }) {
+            _menu.Destroy();
+            _menu = null;
+        }
+
+        if (_menu != null || _menuUnavailable) return _menu;
+        _menu = MultiplayerMenu.Create(_connectInterface, _modSettings, () => UM.UIGoToMainMenu());
+        _menuUnavailable = _menu == null;
+        return _menu;
     }
 
     /// <summary>
@@ -926,12 +961,15 @@ internal class UiManager : IUiManager {
     private void HideMultiplayerMenu() {
         _connectGroup.SetActive(false);
         _connectInterface.SetMenuActive(false);
+        _menu?.HideAll();
     }
 
     /// <summary>
     /// Coroutine to transition from multiplayer menu to save selection screen.
     /// </summary>
     private IEnumerator GoToSaveMenu() {
+        // (Silkbound) the game-style screen fades out as the game's own screens do
+        if (_menu is { Shown: true }) yield return _menu.Hide();
         HideMultiplayerMenu();
         yield return UM.HideCurrentMenu();
         
