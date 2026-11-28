@@ -925,7 +925,14 @@ internal class UiManager : IUiManager {
         }
 
         if (_menu != null || _menuUnavailable) return _menu;
-        _menu = MultiplayerMenu.Create(_connectInterface, _modSettings, () => UM.UIGoToMainMenu());
+        try {
+            _menu = MultiplayerMenu.Create(_connectInterface, _modSettings, () => UM.UIGoToMainMenu());
+        } catch (Exception e) {
+            // a game piece that changed in a way Create's checks don't see: the panel, never no menu at all
+            Logger.Error($"The game-style multiplayer menu could not be made, SSMP's own panel is used:\n{e}");
+            _menu = null;
+        }
+
         _menuUnavailable = _menu == null;
         return _menu;
     }

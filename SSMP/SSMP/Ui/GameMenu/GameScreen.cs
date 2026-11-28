@@ -100,8 +100,8 @@ internal sealed class GameScreen {
         go.name = "Silkbound " + title;
         go.SetActive(false);
         _screen = go.GetComponent<MenuScreen>();
-        Object.DestroyImmediate(go.GetComponent("GameMenuOptions"));
-        Object.DestroyImmediate(go.GetComponent<MenuButtonList>());
+        if (go.GetComponent("GameMenuOptions") is { } options) Object.DestroyImmediate(options);
+        if (go.GetComponent<MenuButtonList>() is { } list) Object.DestroyImmediate(list);
 
         var titleText = go.transform.Find("Title").GetComponent<Text>();
         StripLocalisation(titleText.gameObject);
