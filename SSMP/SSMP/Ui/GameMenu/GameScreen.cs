@@ -48,7 +48,13 @@ internal sealed class GameScreen {
         public Text? Value;
         public InputField? Field;
         public MenuOptionHorizontal? Choice;
+
+        /// <summary>A hidden text row's value (the field shows "Hidden" while it is not edited).</summary>
+        public string? Kept;
     }
+
+    /// <summary>What a hidden text row shows instead of its value (an address a stream should not show).</summary>
+    private const string HiddenText = "Hidden";
 
     /// <summary>
     /// A new screen with this title, beside the game's own, or null (with one log line) when a piece it is copied from
@@ -161,7 +167,67 @@ internal sealed class GameScreen {
         return Add(new Row(root, label, choice) { Choice = choice, Value = choice.optionText });
     }
 
-    public GameObject AddText(string label, string value, int limit, Func<char, bool> allowed, Action<string> onChange) {
+    /// <summary>A row with a label and a value that is pressed like a button (the waiting room's code: copied).</summary>
+    public GameObject AddValue(string label, string value, Action onSubmit) {
+        var (root, button, valueText) = ValueButtonRow(label);
+        valueText.text = value;
+        MakeButton(button, onSubmit);
+        return Add(new Row(root, label, button) { Value = valueText });
+    }
+
+    /// <param name="hidden">
+    /// The value is shown as "Hidden" except while it is edited, as SSMP's own address box does (a stream should not
+    /// show the host's address).
+    /// </param>
+    public GameObject AddText(
+        string label, string value, int limit, Func<char, bool> allowed, Action<string> onChange, bool hidden = false
+    ) {
+        var (root, button, valueText) = ValueButtonRow(label);
+
+        // the value is a text field drawn in the value's font; the game lowers a value with an extra line
+        // (FixVerticalAlign), which a single-line field can't have, so it is moved down the same (measured: about a
+        // sixth of the font size)
+        Object.DestroyImmediate(valueText.GetComponent<FixVerticalAlign>());
+        valueText.rectTransform.anchoredPosition += new Vector2(0f, -0.165f * valueText.fontSize);
+        var field = valueText.gameObject.AddComponent<InputField>();
+        field.textComponent = valueText;
+        field.transition = Selectable.Transition.None;
+        field.navigation = new Navigation { mode = Navigation.Mode.None };
+        field.lineType = InputField.LineType.SingleLine;
+        field.characterLimit = limit;
+        field.onValidateInput = (_, _, c) => allowed(c) ? c : '\0';
+        var row = new Row(root, label, button) { Field = field, Value = valueText, Kept = hidden ? value : null };
+        Display(row, value);
+        field.onValueChanged.AddListener(text => {
+            if (row.Kept != null) row.Kept = text;
+            onChange(text);
+        });
+        field.onEndEdit.AddListener(_ => {
+            _editEndFrame = Time.frameCount;
+            Display(row, field.text);
+            MonoBehaviourUtilSelectNextFrame(button.gameObject);
+        });
+
+        MakeButton(button, () => {
+            if (Time.frameCount - _editEndFrame <= 1) return;
+            if (row.Kept != null) field.SetTextWithoutNotify(row.Kept);
+            EventSystem.current.SetSelectedGameObject(field.gameObject);
+            field.ActivateInputField();
+        });
+        return Add(row);
+    }
+
+    /// <summary>A text row's value as shown: a hidden row's value as "Hidden" (nothing when empty).</summary>
+    private static void Display(Row row, string value) {
+        if (row.Kept != null) row.Kept = value;
+        row.Field!.SetTextWithoutNotify(row.Kept != null && value.Length > 0 ? HiddenText : value);
+    }
+
+    /// <summary>
+    /// An option row made a button: the game's left/right row with its choice replaced by a button that keeps the row's
+    /// cursors, description and a flash borrowed from the game's buttons.
+    /// </summary>
+    private (GameObject Root, MenuButton Button, Text Value) ValueButtonRow(string label) {
         var root = NewRow(_choiceTemplate, label);
         var choice = root.GetComponentInChildren<MenuOptionHorizontal>(true);
         var option = choice.gameObject;
@@ -173,38 +239,13 @@ internal sealed class GameScreen {
         StripLocalisation(root);
         SetLabel(root, label, true);
 
-        // the row is a button (its cursors, sounds, navigation); its value is a text field drawn in the value's font
         var button = option.AddComponent<MenuButton>();
         button.leftCursor = left;
         button.rightCursor = right;
         button.descriptionText = description;
         button.selectHighlight = highlight;
         button.flashEffect = Object.Instantiate(_flashTemplate, valueText.transform).GetComponent<Animator>();
-
-        // the game lowers a value with an extra line (FixVerticalAlign); a single-line field can't have one, so it is
-        // moved down the same (measured: about a sixth of the font size)
-        Object.DestroyImmediate(valueText.GetComponent<FixVerticalAlign>());
-        valueText.rectTransform.anchoredPosition += new Vector2(0f, -0.165f * valueText.fontSize);
-        var field = valueText.gameObject.AddComponent<InputField>();
-        field.textComponent = valueText;
-        field.transition = Selectable.Transition.None;
-        field.navigation = new Navigation { mode = Navigation.Mode.None };
-        field.lineType = InputField.LineType.SingleLine;
-        field.characterLimit = limit;
-        field.onValidateInput = (_, _, c) => allowed(c) ? c : '\0';
-        field.text = value;
-        field.onValueChanged.AddListener(text => onChange(text));
-        field.onEndEdit.AddListener(_ => {
-            _editEndFrame = Time.frameCount;
-            MonoBehaviourUtilSelectNextFrame(button.gameObject);
-        });
-
-        MakeButton(button, () => {
-            if (Time.frameCount - _editEndFrame <= 1) return;
-            EventSystem.current.SetSelectedGameObject(field.gameObject);
-            field.ActivateInputField();
-        });
-        return Add(new Row(root, label, button) { Field = field, Value = valueText });
+        return (root, button, valueText);
     }
 
     /// <summary>A row that shows a label and a value and cannot be selected (the waiting room's names, its status).</summary>
@@ -222,16 +263,53 @@ internal sealed class GameScreen {
         return Add(new Row(root, label, null) { Value = valueText });
     }
 
+    /// <summary>A line of text in the game's description font, centred, not selectable (the waiting room's status).</summary>
+    public GameObject AddNote(string text) {
+        var root = AddLine(text, "");
+        var label = root.GetComponentsInChildren<Text>(true).First(t => t.name is "Menu Option Label" or "Label");
+        label.font = _message.font;
+        label.fontSize = _message.fontSize;
+        label.alignment = TextAnchor.MiddleCenter;
+        // the game's labels are 1 high and spill over their box
+        label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
+        var rect = label.rectTransform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(0f, rect.anchoredPosition.y);
+        rect.sizeDelta = new Vector2(1600f, rect.sizeDelta.y);
+        return root;
+    }
+
     public void SetValue(GameObject row, string value) {
         var r = RowOf(row);
         if (r.Field) {
-            r.Field!.SetTextWithoutNotify(value);
+            Display(r, value);
         } else if (r.Choice) {
             var index = Array.IndexOf(r.Choice!.optionList, value);
             if (index >= 0) r.Choice.SetOptionTo(index);
         } else if (r.Value) {
             r.Value!.text = value;
         }
+    }
+
+    /// <summary>New choices for a left/right row (the Lobby choices follow the Connection), this one picked.</summary>
+    public void SetChoices(GameObject row, string[] options, int index) {
+        var r = RowOf(row);
+        if (!r.Choice) return;
+        r.Choice!.SetOptionList(options);
+        r.Choice.SetOptionTo(Mathf.Clamp(index, 0, options.Length - 1));
+    }
+
+    /// <summary>A row's label (a line's text).</summary>
+    public void SetLabel(GameObject row, string label) {
+        var r = RowOf(row);
+        SetLabel(row, label, r.Selectable || (r.Value && r.Value!.text.Trim().Length > 0));
+    }
+
+    /// <summary>Moves the selection to this row (Back on the waiting room selects Leave).</summary>
+    public void Select(GameObject row) {
+        var r = RowOf(row);
+        if (r.Selectable && EventSystem.current) EventSystem.current.SetSelectedGameObject(r.Selectable!.gameObject);
     }
 
     /// <summary>Shows or hides a row (navigation skips hidden rows).</summary>
@@ -254,6 +332,12 @@ internal sealed class GameScreen {
 
     /// <summary>What Back, Esc and B do on this screen.</summary>
     public void SetBack(Action onBack) => _onBack = onBack;
+
+    /// <summary>Hides the Back button (the waiting room is left by its Leave row; Esc and B still do the back action).</summary>
+    public void HideBackButton() {
+        _back.gameObject.SetActive(false);
+        Relink();
+    }
 
     /// <summary>Removes every row (a list that is rebuilt, like the public games).</summary>
     public void Clear() {
@@ -322,7 +406,8 @@ internal sealed class GameScreen {
     public bool Set(string label, string value) {
         var row = _rows.FirstOrDefault(r => r.Root.activeSelf && r.Label == label);
         if (row?.Field) {
-            row.Field!.text = value;
+            row.Field!.text = value; // as typed: the row's onChange runs
+            Display(row, value);
             return true;
         }
 
@@ -355,7 +440,8 @@ internal sealed class GameScreen {
     /// <summary>Up and down through the rows that can be used, then Back, round again; the first is the default.</summary>
     private void Relink() {
         var order = _rows.Where(r => r.Root.activeSelf && r.Selectable && r.Selectable!.interactable)
-            .Select(r => r.Selectable!).Append(_back).ToList();
+            .Select(r => r.Selectable!).ToList();
+        if (_back.gameObject.activeSelf) order.Add(_back);
         for (var i = 0; i < order.Count; i++) {
             order[i].navigation = new Navigation {
                 mode = Navigation.Mode.Explicit,

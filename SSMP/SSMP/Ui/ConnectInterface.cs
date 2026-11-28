@@ -1309,6 +1309,12 @@ internal class ConnectInterface {
     internal bool MatchmakingUsable =>
         _isMatchmakingReady && !_isMatchmakingVersionBlocked && !_isCheckingMatchmakingVersion;
 
+    /// <summary>Why invite codes can't be used now (the panel's matchmaking status line), or null when they can.</summary>
+    internal string? MatchmakingStatus =>
+        _isCheckingMatchmakingVersion ? MatchmakingCheckingText :
+        _isMatchmakingVersionBlocked ? MatchmakingUpdateRequiredText :
+        !_isMatchmakingReady ? MatchmakingUnavailableText : null;
+
     /// <summary>A join is under way (a second press is refused).</summary>
     internal bool Connecting => _isLobbyJoinInProgress || _isDirectConnecting;
 
@@ -1357,11 +1363,11 @@ internal class ConnectInterface {
 
     internal void CheckMatchmaking() => BeginMatchmakingVersionCheck();
 
-    /// <summary>The public lobbies: the matchmaking ones, and the Steam ones when Steam is up (empty on failure).</summary>
-    internal void FetchPublicLobbies(Action<List<PublicLobbyInfo>> done) =>
+    /// <summary>The public lobbies: the matchmaking ones, and the Steam ones when Steam is up (null when none could be fetched).</summary>
+    internal void FetchPublicLobbies(Action<List<PublicLobbyInfo>?> done) =>
         MonoBehaviourUtil.Instance.StartCoroutine(FetchPublicLobbiesCoroutine(done));
 
-    private IEnumerator FetchPublicLobbiesCoroutine(Action<List<PublicLobbyInfo>> done) {
+    private IEnumerator FetchPublicLobbiesCoroutine(Action<List<PublicLobbyInfo>?> done) {
         ShowFeedback(Color.yellow, "Fetching lobbies...");
         var all = new List<PublicLobbyInfo>();
         var failed = 0;
@@ -1386,10 +1392,11 @@ internal class ConnectInterface {
 
         if (failed == kinds.Length) {
             ShowFeedback(Color.red, "Failed to fetch lobbies. Is MMS running?");
-        } else if (all.Count > 0) {
-            ShowFeedback(Color.green, $"Found {all.Count} {(all.Count == 1 ? "Lobby" : "Lobbies")}");
+            done(null);
+            yield break;
         }
 
+        if (all.Count > 0) ShowFeedback(Color.green, $"Found {all.Count} {(all.Count == 1 ? "Lobby" : "Lobbies")}");
         done(all);
     }
 
