@@ -1320,6 +1320,25 @@ internal class ConnectInterface {
 
     private bool _isDirectConnecting;
 
+    /// <summary>
+    /// (Silkbound) The host backed out of the save slots: what Host made before them goes (the invite code's lobby on
+    /// the matchmaking server and its bound socket, a Steam lobby). No server started, so nothing else closed them:
+    /// the next Host was refused while the lobby lived ("Failed to create lobby") and the socket kept port 26960.
+    /// </summary>
+    internal void CancelHost() {
+        MmsClient.CloseLobby();
+        CleanupHolePunchSocket(HolePunchEncryptedTransportServer.PreBoundSocket);
+        HolePunchEncryptedTransportServer.PreBoundSocket = null;
+        if (_pendingHostedSteamLobbyId != null) {
+            SteamManager.LeaveLobby();
+            _pendingHostedSteamLobbyId = null;
+            _pendingHostedSteamLobbyIsPublic = false;
+        }
+
+        InviteCode = null;
+        HostedVia = null;
+    }
+
     /// <summary>Hosts as the panel's paths do: an invite-code lobby, a Steam lobby, or on a port.</summary>
     internal void Host(HostVia via, LobbyVisibility visibility) {
         if (!ValidateUsername(out var username)) return;
