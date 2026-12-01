@@ -62,13 +62,28 @@ public class MenuChoicesTests {
 
     [Fact]
     public void Waiting_room_code_row() {
-        Assert.Equal(("Invite code", "K7QX-82MD"), MenuChoices.WaitingRoomCode("K7QX-82MD", HostVia.InviteCode, 0));
+        Assert.Equal(("Invite code", "K7QX-82MD"), MenuChoices.WaitingRoomCode("K7QX-82MD", HostVia.InviteCode, 0, shown: true));
         // a friend who joined with the code
-        Assert.Equal(("Invite code", "K7QX-82MD"), MenuChoices.WaitingRoomCode("K7QX-82MD", null, 0));
-        Assert.Equal(("Steam", "Friends join through Steam"), MenuChoices.WaitingRoomCode(null, HostVia.Steam, 0));
-        Assert.Equal(("Port", "26960"), MenuChoices.WaitingRoomCode(null, HostVia.Ip, 26960));
+        Assert.Equal(("Invite code", "K7QX-82MD"), MenuChoices.WaitingRoomCode("K7QX-82MD", null, 0, shown: true));
+        Assert.Equal(("Steam", "Friends join through Steam"), MenuChoices.WaitingRoomCode(null, HostVia.Steam, 0, shown: false));
+        Assert.Equal(("Port", "26960"), MenuChoices.WaitingRoomCode(null, HostVia.Ip, 26960, shown: false));
         // a friend who joined by IP or through Steam
-        Assert.Null(MenuChoices.WaitingRoomCode(null, null, 0));
+        Assert.Null(MenuChoices.WaitingRoomCode(null, null, 0, shown: true));
+    }
+
+    [Fact]
+    public void Waiting_room_code_hidden_until_shown() =>
+        Assert.Equal(("Invite code", "Hidden"), MenuChoices.WaitingRoomCode("K7QX-82MD", HostVia.InviteCode, 0, shown: false));
+
+    [Fact]
+    public void Pause_code_row_for_an_invite_code_host_only() {
+        Assert.Equal("Invite code: Hidden", MenuChoices.PauseCode(HostVia.InviteCode, "K7QX-82MD", shown: false));
+        Assert.Equal("Invite code: K7QX-82MD", MenuChoices.PauseCode(HostVia.InviteCode, "K7QX-82MD", shown: true));
+        // a friend who joined with the code, a Steam or IP host, a lobby not made yet
+        Assert.Null(MenuChoices.PauseCode(null, "K7QX-82MD", shown: true));
+        Assert.Null(MenuChoices.PauseCode(HostVia.Steam, null, shown: true));
+        Assert.Null(MenuChoices.PauseCode(HostVia.Ip, null, shown: true));
+        Assert.Null(MenuChoices.PauseCode(HostVia.InviteCode, null, shown: true));
     }
 
     [Fact]

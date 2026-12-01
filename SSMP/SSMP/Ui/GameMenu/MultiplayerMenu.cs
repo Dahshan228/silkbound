@@ -41,6 +41,7 @@ internal sealed class MultiplayerMenu {
     private readonly GameObject _byIpAddress;
     private readonly GameObject _byIpPort;
     private readonly GameObject _roomCode;
+    private readonly GameObject _roomShow;
     private readonly GameObject _roomPlayers;
     private readonly GameObject _roomStatus;
     private readonly GameObject _roomStart;
@@ -146,6 +147,12 @@ internal sealed class MultiplayerMenu {
 
         // Waiting Room
         _roomCode = _room.AddValue("Invite code", "", CopyCode);
+        // (Silkbound) the code reads "Hidden" until shown (streams); the choice is remembered
+        _roomShow = _room.AddChoice("Show code", ["Off", "On"], settings.ShowInviteCode ? 1 : 0, i => {
+            settings.ShowInviteCode = i == 1;
+            settings.Save();
+            RefreshRoom();
+        });
         _roomPlayers = _room.AddLine("Players", "");
         _roomStatus = _room.AddNote(MenuChoices.StatusLine(true));
         _roomStart = _room.AddButton("Start", () => connect.WaitingRoom.PressStart());
@@ -279,8 +286,9 @@ internal sealed class MultiplayerMenu {
 
     private void RefreshRoom() {
         var room = _connect.WaitingRoom;
-        var code = MenuChoices.WaitingRoomCode(_connect.InviteCode, _connect.HostedVia, _connect.HostedPort);
+        var code = MenuChoices.WaitingRoomCode(_connect.InviteCode, _connect.HostedVia, _connect.HostedPort, _settings.ShowInviteCode);
         _room.SetVisible(_roomCode, code != null);
+        _room.SetVisible(_roomShow, !string.IsNullOrEmpty(_connect.InviteCode));
         if (code is { } c) {
             _room.SetLabel(_roomCode, c.Label);
             _room.SetValue(_roomCode, c.Value);
@@ -335,7 +343,8 @@ internal sealed class MultiplayerMenu {
     }
 
     private void CopyCode() {
-        var code = MenuChoices.WaitingRoomCode(_connect.InviteCode, _connect.HostedVia, _connect.HostedPort);
+        // the real code, shown or not (an IP host's port, a Steam host's line as before)
+        var code = MenuChoices.WaitingRoomCode(_connect.InviteCode, _connect.HostedVia, _connect.HostedPort, shown: true);
         if (code == null) return;
         GUIUtility.systemCopyBuffer = code.Value.Value;
         _room.SetMessage("Copied");

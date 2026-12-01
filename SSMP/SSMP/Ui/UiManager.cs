@@ -416,6 +416,8 @@ internal class UiManager : IUiManager {
         }
 
         _inGameGroup?.SetActive(!isNonGameplayScene);
+        // (Silkbound) the game makes its pause menu again with the title: the code row on it again
+        PauseInviteCode.Ensure();
     }
 
     /// <summary>
@@ -459,7 +461,10 @@ internal class UiManager : IUiManager {
         CreateEventSystem();
         CreateUiComponents();
         RegisterInterfaceCallbacks();
-        
+        PauseInviteCode.Label = () =>
+            MenuChoices.PauseCode(_connectInterface.HostedVia, _connectInterface.InviteCode, _modSettings.ShowInviteCode);
+        PauseInviteCode.Code = () => _connectInterface.InviteCode;
+
         TryAddMultiplayerScreen();
     }
 
