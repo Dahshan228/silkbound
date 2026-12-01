@@ -156,4 +156,16 @@ public interface IServerSettings {
     /// Whether a boss fight waits until every player is in the arena.
     /// </summary>
     bool BossWaitRule { get; }
+
+    /// <summary>
+    /// (Silkbound) Whether a player who runs out of masks with a friend in the room is bound in their cocoon for a
+    /// while, for the friend to free by Binding at it, instead of dying.
+    /// </summary>
+    bool RebindEnabled { get; }
+
+    /// <summary>(Silkbound) How many seconds a downed player waits to be freed.</summary>
+    byte RebindWindowSeconds { get; }
+
+    /// <summary>(Silkbound) How often one player can be freed in one boss fight, or outside one per room visit.</summary>
+    byte RebindsPerFight { get; }
 }

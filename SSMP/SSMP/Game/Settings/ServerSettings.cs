@@ -366,6 +366,42 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
         }
     } = true;
 
+    /// <inheritdoc />
+    [SettingAlias("rebind")]
+    [ModMenuSetting("Rebind", "A friend can free a downed player by Binding at their cocoon")]
+    public bool RebindEnabled {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(RebindEnabled));
+        }
+    } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("rebindtime")]
+    [ModMenuSetting("Rebind Window", "Seconds a downed player waits to be freed")]
+    public byte RebindWindowSeconds {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(RebindWindowSeconds));
+        }
+    } = 12;
+
+    /// <inheritdoc />
+    [SettingAlias("rebinds")]
+    [ModMenuSetting("Rebinds Per Fight", "How often a player can be freed in one fight or room")]
+    public byte RebindsPerFight {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(RebindsPerFight));
+        }
+    } = 1;
+
     /// <summary>
     /// Set all properties in this <see cref="ServerSettings"/> instance to the values from the given
     /// <see cref="ServerSettings"/> instance.
