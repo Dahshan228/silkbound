@@ -1725,18 +1725,10 @@ internal class ConnectInterface {
             yield break;
         }
 
-        // For private lobbies, show invite code in ChatBox so it's easily shareable
-        if (visibility == LobbyVisibility.Private) {
-            UiManager.InternalChatBox.AddMessage(
-                $"<color=yellow>[Private Lobby]</color> Invite code: <color=lime>{lobbyId}</color>"
-            );
-            ShowFeedback(Color.green, "Private lobby created!");
-        } else {
-            UiManager.InternalChatBox.AddMessage(
-                $"<color=yellow>[Public Lobby]</color> Lobby name: <color=lime>{lobbyName}</color>, invite code: <color=lime>{lobbyId}</color>"
-            );
-            ShowFeedback(Color.green, $"Lobby: {lobbyId}");
-        }
+        // (Silkbound) no code in the chat or the message line: a chat line faded before the code was usable (the server
+        // starts once a save is picked) and showed it on stream; the waiting room and the pause menu show it, hidden
+        // until the player shows it
+        ShowFeedback(Color.green, visibility == LobbyVisibility.Private ? "Private lobby created!" : "Public lobby created!");
 
         // Pass the pre-bound socket to the transport layer before hosting
         HolePunchEncryptedTransportServer.PreBoundSocket = holePunchSocket;

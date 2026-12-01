@@ -77,6 +77,11 @@ internal class ModSettings : IModSettings {
     public int DressColor { get; set; }
 
     /// <summary>
+    /// (Silkbound) Whether the invite code is shown in the waiting room and the pause menu (off: "Hidden", for streams).
+    /// </summary>
+    public bool ShowInviteCode { get; set; }
+
+    /// <summary>
     /// Set of addon names for addons that are disabled by the user.
     /// </summary>
     // ReSharper disable once AutoPropertyCanBeMadeGetOnly.Global
