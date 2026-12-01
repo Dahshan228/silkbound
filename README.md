@@ -67,6 +67,9 @@ in `docs/SilksongTogether-README.md`.
   game's Options): Multiplayer (your name and dress), Host a Game, Join a Game, Public Games, Join by IP and the
   Waiting Room, which shows the invite code to read out or copy. The old panel is kept, laid out right at every
   screen size, in case a game update moves the pieces the menu is made of.
+- **Hosting with a controller** (0.3.29). After Host, a controller or the keyboard picks a save slot (before, only a
+  mouse click did) and Back on the slots returns to Host a Game. Backing out of the slots also closes the lobby that
+  Host made, so Host works again instead of saying "Failed to create lobby".
 
 ## Play
 
