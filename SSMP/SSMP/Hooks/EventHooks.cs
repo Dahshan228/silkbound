@@ -182,6 +182,12 @@ public static class EventHooks {
     public static event Action? UIManagerUIGoToMainMenu;
 
     /// <summary>
+    /// (Silkbound) Asked before UIManager.UIGoToMainMenu runs; true takes the call instead (the game's Back/Esc/B on
+    /// the host's profile screen goes back to the multiplayer menu, not the title).
+    /// </summary>
+    public static Func<bool>? TakeGoToMainMenu;
+
+    /// <summary>
     /// Event that is called after UIManager.ReturnToMainMenu is called.
     /// </summary>
     public static event Action? UIManagerReturnToMainMenu;
@@ -530,6 +536,7 @@ public static class EventHooks {
     }
 
     private static void OnUIManagerUIGoToMainMenu(Action<UIManager> orig, UIManager self) {
+        if (TakeGoToMainMenu?.Invoke() == true) return;
         orig(self);
 
         UIManagerUIGoToMainMenu?.Invoke();

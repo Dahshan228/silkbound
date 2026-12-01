@@ -384,6 +384,13 @@ internal class UiManager : IUiManager {
     private void RegisterMenuHooks() {
         EventHooks.UIManagerUIGoToMainMenu += TryAddMultiplayerScreen;
         EventHooks.UIManagerReturnToMainMenu += OnReturnToMainMenu;
+        // (Silkbound) Esc/B on the profile screen opened for hosting: as its Back button (else the title, with the
+        // slot hooks still set, so the next Start Game would host)
+        EventHooks.TakeGoToMainMenu = () => {
+            if (!_isSlotSelectionActive || UM.menuState != MainMenuState.SAVE_PROFILES) return false;
+            OnSaveMenuBackPressed();
+            return true;
+        };
     }
 
     #endregion
@@ -978,8 +985,10 @@ internal class UiManager : IUiManager {
         // (Silkbound) the game-style screen fades out as the game's own screens do
         if (_menu is { Shown: true }) yield return _menu.Hide();
         HideMultiplayerMenu();
-        yield return UM.HideCurrentMenu();
-        
+        // (Silkbound) no UM.HideCurrentMenu() here: GoToProfileMenu hides what is up itself, and HideCurrentMenu in the
+        // title's or the profiles' state left UIManager.IsFadingMenu on, so the profile slots dropped every Submit and
+        // Cancel (a controller or keys could move but not press; only a mouse click got through)
+
         // Safety check before verifying game UI state
         if (UM != null) {
              yield return UM.GoToProfileMenu();
@@ -1078,7 +1087,7 @@ internal class UiManager : IUiManager {
     /// Handles pause key press to return to main menu.
     /// </summary>
     private void HandlePauseKey() {
-        UM.StartCoroutine(UM.HideCurrentMenu());
+        // (Silkbound) no UM.HideCurrentMenu(): in the title's state it only left IsFadingMenu on (see GoToSaveMenu)
         UM.UIGoToMainMenu();
         HideMultiplayerMenu();
     }
