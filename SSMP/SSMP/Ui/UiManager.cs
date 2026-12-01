@@ -558,6 +558,7 @@ internal class UiManager : IUiManager {
             EventHooks.HoldGameStart = null;
             if (!saveSelected) {
                 _heldGameStart = null;
+                _connectInterface.CancelHost();
                 return;
             }
 
