@@ -9,6 +9,12 @@ internal static class RebindRule {
     public static bool MayGoDown(bool enabled, bool nonLethal, bool friendUp, int usedHere, int perFight) =>
         enabled && !nonLethal && friendUp && usedHere < perFight;
 
+    /// <summary>
+    /// A down goes on the hazard's safe ground only when a hazard hit is what killed: one taken in the death's own frame
+    /// (a frost death or the game's death catch takes no hit, and an older spike hit was a respawn).
+    /// </summary>
+    public static bool OnSafeGround(bool hazardHit, int hitFrame, int deathFrame) => hazardHit && hitFrame == deathFrame;
+
     /// <summary>How far from a downed friend's Hornet a Bind frees them (the cocoon's glow shows it).</summary>
     public const float Reach = 2.5f;
 
