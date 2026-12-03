@@ -242,7 +242,7 @@
    "kind": "fsm",
    "object": "Boss Scene",
    "fsm": "Control",
-   "state": "Ready",
+   "state": "Ready|Restart Ready",
    "event": "ENTER"
   },
   "area": {
@@ -428,7 +428,7 @@
    "kind": "fsm",
    "object": "Coral Warrior Grey",
    "fsm": "Control",
-   "state": "Sleep",
+   "state": "Sleep|Refight Ready",
    "event": "WAKE"
   },
   "area": {
@@ -1062,7 +1062,7 @@
    "kind": "fsm",
    "object": "Skull King",
    "fsm": "Behaviour",
-   "state": "State Check",
+   "state": "State Check|In Roof",
    "event": "WAKE"
   },
   "area": {
@@ -1082,7 +1082,7 @@
    "kind": "fsm",
    "object": "Skull King",
    "fsm": "Behaviour",
-   "state": "State Check",
+   "state": "State Check|In Roof",
    "event": "WAKE"
   },
   "area": {
