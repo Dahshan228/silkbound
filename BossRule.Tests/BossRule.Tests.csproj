@@ -22,6 +22,7 @@
         <Compile Include="..\BossRule\BossCatalog.cs" Link="BossCatalog.cs"/>
         <Compile Include="..\BossRule\FightTracker.cs" Link="FightTracker.cs"/>
         <Compile Include="..\BossRule\RebindRooms.cs" Link="RebindRooms.cs"/>
+        <Compile Include="..\BossRule\RebindRule.cs" Link="RebindRule.cs"/>
         <Compile Include="..\BossRule\BossScaling.cs" Link="BossScaling.cs"/>
         <Compile Include="..\BossRule\MarkRecord.cs" Link="MarkRecord.cs"/>
         <Compile Include="..\BossRule\Onward.cs" Link="Onward.cs"/>

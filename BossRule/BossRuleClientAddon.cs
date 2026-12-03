@@ -16,6 +16,7 @@ internal class BossRuleClientAddon : ClientAddon {
     private readonly IReadOnlyList<BossEntry> _bosses;
     private StartGate? _gate;
     private Spectate? _spectate;
+    private Rebind? _rebind;
     private ArenaFollower? _follower;
     private CutsceneFollower? _cutscenes;
     private readonly IReadOnlyList<CutsceneEntry> _cutsceneCatalog;
@@ -50,6 +51,12 @@ internal class BossRuleClientAddon : ClientAddon {
         _spectate = new Spectate(clientApi.ClientManager, _bosses,
             scene => sender.SendSingleData(BossPacketId.Downed, new Downed { Scene = scene }),
             scene => sender.SendSingleData(BossPacketId.BossDefeated, new BossDefeated { Scene = scene }));
+        // (Rebind) downs, rescues and window ends go as collection data: the server's news for a room can come in pairs
+        _rebind = new Rebind(clientApi.ClientManager, m => sender.SendCollectionData(BossPacketId.Rebind, m),
+            () => _cutscenes?.Playing == true);
+        receiver.RegisterPacketHandler<RebindMessage>(BossPacketId.Rebind, m => _rebind.Received(m));
+        clientApi.ClientManager.PlayerLeaveSceneEvent += player => _rebind.Forget(player.Id);
+        clientApi.ClientManager.PlayerDisconnectEvent += player => _rebind.Forget(player.Id);
         receiver.RegisterPacketHandler<FightStarted>(BossPacketId.FightStarted, packet => {
             _spectate.OnFightStarted(packet);
             _gate?.FollowStart(packet.Scene, packet.Flag);
@@ -287,6 +294,8 @@ internal class BossRuleClientAddon : ClientAddon {
             _cutscenes?.Stop();
             _wantArm = false;
             _spectate.OnDisconnect();
+            _rebind.OnDisconnect();
+            RebindLook.Clear();
         };
         // Played alone (no SSMP connection) there is nobody to wait for: no gate, which needs the connection's names.
         // The room's entries are set at once, so a start before the first look arms the gate (StartGate.ArmOnStart)
@@ -330,6 +339,8 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) _cutscenes!.Tick();
         if (_connected) _roomEnd!.Tick(_bosses, GameManager.SilentInstance?.sceneName);
         _spectate!.Tick();
+        _rebind!.Tick();
+        RebindLook.Tick();
         GroundBells.Tick();
         MultiHits.Tick();
         ArenaWins.Tick();

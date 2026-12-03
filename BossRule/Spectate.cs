@@ -27,6 +27,9 @@ internal sealed class Spectate {
     /// </summary>
     public static bool FightOnIn(string scene) => Instance?._scene == scene;
 
+    /// <summary>(Rebind) Whether a player (by id) watches this game's boss fight.</summary>
+    public static bool IsWatching(ushort id) => Instance?._watchers.Contains(id) == true;
+
     private static bool _bypass;
 
     /// <summary>
@@ -68,6 +71,7 @@ internal sealed class Spectate {
         _self = packet.Self;
         _fighters = new HashSet<ushort>(packet.Fighters);
         _watchers.Clear();
+        Rebind.Instance?.FightStarted();
         Debug.Log($"[BossRule] The fight in {packet.Scene} is on: {_fighters.Count} fighting");
     }
 
@@ -78,16 +82,18 @@ internal sealed class Spectate {
         if (kind == OutcomeKind.Watch) {
             foreach (var id in packet.Players) {
                 _watchers.Add(id);
-                if (id != _self) SetShown(id, false);
+                if (id != _self) SetShown(_client, id, false);
             }
 
             return;
         }
 
         // Won or wiped: the fight is over, for a watcher the outcome does not name too (its down came too late)
-        foreach (var id in _watchers.Where(id => id != _self)) SetShown(id, true);
+        foreach (var id in _watchers.Where(id => id != _self)) SetShown(_client, id, true);
         var action = OutcomeRule.ForLocal(_watching, kind);
         End();
+        // (Rebind) a won fight brings a downed player back as it brings a watcher back
+        if (kind == OutcomeKind.Won && Rebind.IsDown) Rebind.Instance!.RiseForWin();
         if (action == ReturnAction.ComeBack) ComeBack();
         else if (action == ReturnAction.DieAfterAll) DieAfterAll();
     }
@@ -172,6 +178,12 @@ internal sealed class Spectate {
             return false;
         }
 
+        // (Rebind) a friend up in the room can free this player: down in their cocoon, not dead yet
+        if (Rebind.TakesDeath(__instance, nonLethal)) {
+            __result = Nothing();
+            return false;
+        }
+
         var s = Instance;
         if (s?._scene == null || nonLethal || !s._fighters.Contains(s._self) ||
             GameManager.instance == null || GameManager.instance.sceneName != s._scene) {
@@ -196,14 +208,7 @@ internal sealed class Spectate {
         _watching = true;
         _watchers.Add(_self);
         _deathPosition = hero.transform.position;
-        hero.SetDamageMode(DamageMode.NO_DAMAGE);
-        hero.RelinquishControl();
-        hero.AffectedByGravity(false);
-        hero.Body.linearVelocity = Vector2.zero;
-        hero.Body.bodyType = RigidbodyType2D.Kinematic;
-        HeroBox.Inactive = true;
-        ShowHero(hero, false);
-        _client.SetLocalPlayerTargetable(false);
+        Hold(hero, _client);
         SpectateCamera.Follow(FriendInFight());
         Debug.Log("[BossRule] Down in a boss fight: watching");
     }
@@ -251,13 +256,33 @@ internal sealed class Spectate {
     private void Recover(HeroController hero) {
         _watching = false;
         SpectateCamera.Restore();
+        Release(hero, _client);
+    }
+
+    /// <summary>
+    /// The hero out of play where it stands (a watcher, or a downed player in their cocoon): no damage, no control, no
+    /// gravity, no hit box, not drawn, not targeted by enemies.
+    /// </summary>
+    internal static void Hold(HeroController hero, IClientManager client) {
+        hero.SetDamageMode(DamageMode.NO_DAMAGE);
+        hero.RelinquishControl();
+        hero.AffectedByGravity(false);
+        hero.Body.linearVelocity = Vector2.zero;
+        hero.Body.bodyType = RigidbodyType2D.Kinematic;
+        HeroBox.Inactive = true;
+        ShowHero(hero, false);
+        client.SetLocalPlayerTargetable(false);
+    }
+
+    /// <summary>The hero back in play after <see cref="Hold"/>.</summary>
+    internal static void Release(HeroController hero, IClientManager client) {
         hero.Body.bodyType = RigidbodyType2D.Dynamic;
         hero.AffectedByGravity(true);
         HeroBox.Inactive = false;
         ShowHero(hero, true);
         hero.SetDamageMode(DamageMode.FULL_DAMAGE);
         hero.RegainControl();
-        _client.SetLocalPlayerTargetable(true);
+        client.SetLocalPlayerTargetable(true);
     }
 
     private static void ShowHero(HeroController hero, bool shown) {
@@ -267,8 +292,8 @@ internal sealed class Spectate {
     /// <summary>
     /// Hide or show another player's Hornet, name included.
     /// </summary>
-    private void SetShown(ushort id, bool shown) {
-        if (!_client.TryGetPlayer(id, out var player) || player == null) return;
+    internal static void SetShown(IClientManager client, ushort id, bool shown) {
+        if (!client.TryGetPlayer(id, out var player) || player == null) return;
 
         var root = player.PlayerContainer != null ? player.PlayerContainer : player.PlayerObject;
         if (root == null) return;

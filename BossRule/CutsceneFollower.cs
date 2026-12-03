@@ -83,6 +83,9 @@ internal sealed class CutsceneFollower {
         }
     }
 
+    /// <summary>(Rebind) Whether one of this room's followed cutscenes is playing.</summary>
+    public bool Playing => _watched.Any(w => w.Run.Started);
+
     /// <summary>The room changed or the connection ended: nothing is watched.</summary>
     public void Stop() {
         foreach (var w in _watched.Where(w => w.Fsm != null)) w.Fsm!.Fsm.StateChanged -= w.Handler;
