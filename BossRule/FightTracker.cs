@@ -134,6 +134,11 @@ internal sealed class FightRooms {
         lock (_fights) return Fight(scene)?.BossDefeated();
     }
 
+    /// <summary>(Rebind) The watchers of a room's running fight (none without one).</summary>
+    public IReadOnlyCollection<ushort> Watchers(string scene) {
+        lock (_fights) return Fight(scene)?.Watchers.ToList() ?? [];
+    }
+
     /// <summary>
     /// A player left the fights in every room but <paramref name="stillIn"/>: each room whose fight that ends.
     /// </summary>
