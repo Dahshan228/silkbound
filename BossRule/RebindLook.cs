@@ -8,8 +8,9 @@ namespace BossRule;
 /// <summary>
 /// (Silkbound) How a downed player's cocoon looks in each game: a look-only copy of the game's own death cocoon where
 /// they went down (following their hero, or their Hornet's copy), dimming as its window runs out and trembling in its
-/// last seconds; a small copy at the screen's edge toward another player's cocoon out of view; the first times in a
-/// session, "Bind to free" over it. Keyed by player id; <see cref="Self"/> is this game's own player.
+/// last seconds; around another player's cocoon a glow as wide as a Bind's reach, brighter when this player stands in
+/// it; a small copy at the screen's edge toward another player's cocoon out of view; the first times in a session,
+/// "Bind to free" over it. Keyed by player id; <see cref="Self"/> is this game's own player.
 /// </summary>
 internal static class RebindLook {
     /// <summary>The key of this game's own player's cocoon (SSMP's client API has no local player id).</summary>
@@ -25,6 +26,7 @@ internal static class RebindLook {
     private sealed class Look {
         public GameObject Cocoon = null!;
         public GameObject? Marker;
+        public SpriteRenderer? Reach;
         public Transform Follow = null!;
         public float Start;
         public float Window;
@@ -51,6 +53,8 @@ internal static class RebindLook {
                 _hintsShown++;
                 HintFor(cocoon.transform, name);
             }
+
+            look.Reach = ReachGlow(cocoon);
         }
 
         Looks[player] = look;
@@ -80,6 +84,14 @@ internal static class RebindLook {
             if (look.Marker) {
                 Mark(look);
                 Tint(look.Marker!, k);
+            }
+
+            if (look.Reach) {
+                // brighter while this player stands where a Bind frees them; a slow breath otherwise
+                var hero = HeroController.SilentInstance;
+                var d = hero != null ? look.Follow.position - hero.transform.position : Vector3.positiveInfinity;
+                var a = (RebindRule.AtCocoon(d.x, d.y) ? ReachNear : ReachFar) * k * (0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 3f));
+                look.Reach!.color = new Color(ReachColor.r, ReachColor.g, ReachColor.b, a);
             }
         }
     }
@@ -129,32 +141,88 @@ internal static class RebindLook {
             Object.DestroyImmediate(c);
         }
 
+        // its FSM picks the look (Normal, Rosary, Cursed) and switches it on: the plain one here
+        if (cocoon.transform.Find("Appearances") is { } appearances) {
+            appearances.gameObject.SetActive(true);
+            foreach (Transform look in appearances) look.gameObject.SetActive(look.name == "Normal");
+        }
+
         cocoon.transform.SetParent(null, worldPositionStays: false);
         Object.Destroy(holder);
         cocoon.SetActive(true);
         return cocoon;
     }
 
+    /// <summary>
+    /// The Bind's reach around another player's cocoon: a soft silk-white disc of <see cref="RebindRule.Reach"/> with a
+    /// brighter rim at its edge, drawn just behind the cocoon.
+    /// </summary>
+    private static SpriteRenderer ReachGlow(GameObject cocoon) {
+        var glow = new GameObject("Rebind Reach");
+        glow.transform.SetParent(cocoon.transform, false);
+        var s = cocoon.transform.lossyScale;
+        glow.transform.localScale = new Vector3(1f / s.x, 1f / s.y, 1f);
+        // the cocoon's layer and order, a hair farther than it: drawn over the room behind, under the cocoon (an order
+        // below it put the room's own order-0 scenery over the glow)
+        glow.transform.localPosition = new Vector3(0f, 0f, 0.01f / s.z);
+        var renderer = glow.AddComponent<SpriteRenderer>();
+        renderer.sprite = _reachSprite ??= MakeReachSprite();
+        if (cocoon.GetComponentInChildren<SpriteRenderer>() is { } front) {
+            renderer.sortingLayerID = front.sortingLayerID;
+            renderer.sortingOrder = front.sortingOrder;
+        }
+
+        return renderer;
+    }
+
+    private const float ReachFar = 0.35f;
+    private const float ReachNear = 0.8f;
+    private static readonly Color ReachColor = new(1f, 0.95f, 0.85f);
+    private static Sprite? _reachSprite;
+
+    /// <summary>A disc 2 x <see cref="RebindRule.Reach"/> units wide: faint inside, a soft rim at the reach, nothing past it.</summary>
+    private static Sprite MakeReachSprite() {
+        const int size = 128;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var pixels = new Color32[size * size];
+        for (var y = 0; y < size; y++) {
+            for (var x = 0; x < size; x++) {
+                var r = new Vector2(x + 0.5f - size / 2f, y + 0.5f - size / 2f).magnitude / (size / 2f);
+                var fill = 0.25f * (1f - r);
+                var rim = Mathf.Exp(-Mathf.Pow((r - 0.93f) / 0.05f, 2f));
+                var a = r > 1f ? 0f : Mathf.Clamp01(fill + rim);
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte) (a * 255));
+            }
+        }
+
+        tex.SetPixels32(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size / (2f * RebindRule.Reach));
+    }
+
     private static bool Kept(Component c) =>
         c is Transform or MeshFilter or tk2dBaseSprite or tk2dSpriteAnimator or Animator ||
         c is Renderer and not ParticleSystemRenderer;
 
-    /// <summary>The cocoon's sprites at this brightness (they are white in the game's cocoon), fully opaque.</summary>
+    /// <summary>The cocoon's sprites at this brightness (they are white in the game's cocoon), fully opaque; not its reach glow.</summary>
     private static void Tint(GameObject cocoon, float k) {
         var c = new Color(k, k, k, 1f);
         foreach (var sprite in cocoon.GetComponentsInChildren<tk2dBaseSprite>()) sprite.color = c;
-        foreach (var sprite in cocoon.GetComponentsInChildren<SpriteRenderer>()) sprite.color = c;
+        foreach (var sprite in cocoon.GetComponentsInChildren<SpriteRenderer>()) {
+            if (sprite.sprite != _reachSprite) sprite.color = c;
+        }
     }
 
     /// <summary>"Bind to free (name)" over the cocoon, in the font and outline of SSMP's player names.</summary>
     private static void HintFor(Transform cocoon, string? name) {
         var hint = new GameObject("Rebind Hint");
         hint.transform.SetParent(cocoon, false);
-        hint.transform.localPosition = Vector3.up * 2f;
+        hint.transform.localPosition = Vector3.up * 2.6f;   // above a rescuer's own name beside it
         hint.transform.localScale = new Vector3(0.25f, 0.25f, 1f);
         var text = hint.AddComponent<TextMeshPro>();
         text.text = string.IsNullOrEmpty(name) ? "Bind to free" : $"Bind to free {name}";
         text.alignment = TextAlignmentOptions.Center;
+        text.enableWordWrapping = false;
         text.font = SSMP.Ui.Resources.FontManager.InGameNameFont;
         text.fontSize = 22;
         text.outlineWidth = 0.2f;
