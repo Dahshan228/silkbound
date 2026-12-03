@@ -70,13 +70,19 @@ in `docs/SilksongTogether-README.md`.
 - **Hosting with a controller** (0.3.29). After Host, a controller or the keyboard picks a save slot (before, only a
   mouse click did) and Back on the slots returns to Host a Game. Backing out of the slots also closes the lobby that
   Host made, so Host works again instead of saying "Failed to create lobby".
-- **Rebind: free a downed friend with your Bind** (next release). A player who runs out of masks with a friend up in
+- **Rebind: free a downed friend with your Bind** (0.3.30). A player who runs out of masks with a friend up in
   the same room is not dead yet: they are bound in their cocoon where they fell (on safe ground after spikes or a pit),
   and the friend frees them by Binding at it before it fades (12 seconds); a soft ring around the cocoon shows how
   close to stand, brightening once you are in reach. That Bind costs the friend its silk and time
   as always, but its healing goes to the downed friend (at least one mask). Once per player per boss fight, or per room
   visit outside one. No rescue (the window ends, the friend leaves or goes down too) is the death as before: the
   boss-fight watch, or waking at the bench. The host can turn it off or change the window and the rescues per fight.
+- **The invite code kept private** (0.3.30). The Waiting Room hides the code until Show code is on, and pressing it
+  copies it, so it never shows on a stream; the host's pause menu has it too, for anyone who joins later. It is no
+  longer posted in the chat.
+- **Refights wait for everyone** (0.3.30). A boss someone woke and then left (Grey Warrior, the Coral Drillers, the
+  Skull King) starts its refight as a co-op fight again: it waits for everyone, is scaled for two, and a player who
+  goes down watches.
 
 ## Play
 
