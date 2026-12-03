@@ -199,7 +199,7 @@ internal sealed class Rebind {
                 if (!_client.TryGetPlayer(m.Player, out var p) || p?.PlayerObject is not { } obj) return;
                 _downed.Add(m.Player);
                 Spectate.SetShown(_client, m.Player, false);
-                RebindLook.Show(m.Player, obj.transform, Settings.RebindWindowSeconds);
+                RebindLook.Show(m.Player, obj.transform, Settings.RebindWindowSeconds, p.Username);
             } else if (kind is RebindKind.Freed or RebindKind.Ended) {
                 Forget(m.Player);
             }
