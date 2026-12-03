@@ -10,7 +10,7 @@ internal static class RebindRule {
         enabled && !nonLethal && friendUp && usedHere < perFight;
 
     /// <summary>How far from a downed friend's Hornet a Bind frees them (the cocoon's glow shows it).</summary>
-    public const float Reach = 1.5f;
+    public const float Reach = 2.5f;
 
     /// <summary>A rescuer this far from a downed friend's Hornet is touching their cocoon.</summary>
     public static bool AtCocoon(float dx, float dy) => dx * dx + dy * dy <= Reach * Reach;

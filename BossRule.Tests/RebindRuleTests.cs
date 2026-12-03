@@ -18,8 +18,10 @@ public class RebindRuleTests {
     public void Two_rescues_per_fight_allow_a_second_down() => Assert.True(RebindRule.MayGoDown(true, false, true, 1, 2));
 
     [Fact]
-    public void At_the_cocoon_within_one_and_a_half_units() {
-        Assert.True(RebindRule.AtCocoon(1f, 1f));
-        Assert.False(RebindRule.AtCocoon(1.2f, 1.2f));
+    public void At_the_cocoon_within_two_and_a_half_units() {
+        // (user 2026-12-02: 1.5 was too close)
+        Assert.True(RebindRule.AtCocoon(1.7f, 1.7f));
+        Assert.True(RebindRule.AtCocoon(2.4f, 0f));
+        Assert.False(RebindRule.AtCocoon(1.8f, 1.8f));
     }
 }
