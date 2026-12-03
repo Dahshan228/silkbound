@@ -51,8 +51,9 @@ internal sealed class Rebind {
     private int _heal;
     private bool _bindDone;
 
-    /// <summary>The kind of the hero's last damage: a hazard's down sits on its last safe ground.</summary>
+    /// <summary>The kind of the hero's last damage and its frame: a hazard's down sits on its last safe ground.</summary>
     private static HazardType _lastHazard = HazardType.NON_HAZARD;
+    private static int _lastHitFrame = -1;
 
     public Rebind(IClientManager client, Action<RebindMessage> send, Func<bool> cutsceneOn) {
         _client = client;
@@ -85,7 +86,10 @@ internal sealed class Rebind {
     }
 
     /// <summary>Prefix on <c>HeroController.TakeDamage</c>: the kind of the last damage taken.</summary>
-    public static void TakeDamagePrefix(HazardType hazardType) => _lastHazard = hazardType;
+    public static void TakeDamagePrefix(HazardType hazardType) {
+        _lastHazard = hazardType;
+        _lastHitFrame = Time.frameCount;
+    }
 
     /// <summary>
     /// Prefix on <c>HeroController.AddHealth</c>: during a Bind at a downed friend's cocoon the heal is theirs, not
@@ -103,7 +107,8 @@ internal sealed class Rebind {
     }
 
     private void GoDown(HeroController hero) {
-        var hazard = _lastHazard is not (HazardType.ENEMY or HazardType.NON_HAZARD or HazardType.EXPLOSION);
+        var hazard = RebindRule.OnSafeGround(_lastHazard is not (HazardType.ENEMY or HazardType.NON_HAZARD or HazardType.EXPLOSION),
+            _lastHitFrame, Time.frameCount);
         _down = true;
         _expiredSent = false;
         _downScene = GameManager.instance.sceneName;

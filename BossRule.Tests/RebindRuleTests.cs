@@ -18,6 +18,14 @@ public class RebindRuleTests {
     public void Two_rescues_per_fight_allow_a_second_down() => Assert.True(RebindRule.MayGoDown(true, false, true, 1, 2));
 
     [Fact]
+    public void Only_a_hazard_hit_in_the_deaths_own_frame_puts_the_down_on_safe_ground() {
+        Assert.True(RebindRule.OnSafeGround(true, 100, 100));
+        // an earlier spike hit (respawned), then a frost death that took no hit: where it stands
+        Assert.False(RebindRule.OnSafeGround(true, 40, 100));
+        Assert.False(RebindRule.OnSafeGround(false, 100, 100));
+    }
+
+    [Fact]
     public void At_the_cocoon_within_two_and_a_half_units() {
         // (user 2026-12-02: 1.5 was too close)
         Assert.True(RebindRule.AtCocoon(1.7f, 1.7f));
