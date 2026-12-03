@@ -9,6 +9,9 @@ internal static class RebindRule {
     public static bool MayGoDown(bool enabled, bool nonLethal, bool friendUp, int usedHere, int perFight) =>
         enabled && !nonLethal && friendUp && usedHere < perFight;
 
+    /// <summary>How far from a downed friend's Hornet a Bind frees them (the cocoon's glow shows it).</summary>
+    public const float Reach = 1.5f;
+
     /// <summary>A rescuer this far from a downed friend's Hornet is touching their cocoon.</summary>
-    public static bool AtCocoon(float dx, float dy) => dx * dx + dy * dy <= 1.5f * 1.5f;
+    public static bool AtCocoon(float dx, float dy) => dx * dx + dy * dy <= Reach * Reach;
 }
