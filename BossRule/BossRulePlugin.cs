@@ -67,6 +67,13 @@ public class BossRulePlugin : BaseUnityPlugin {
             postfix: new HarmonyMethod(typeof(DoorBells), nameof(DoorBells.StoppedPostfix)));
         harmony.Patch(AccessTools.Method(typeof(HeroController), "Die", [typeof(bool), typeof(bool)]),
             prefix: new HarmonyMethod(typeof(Spectate), nameof(Spectate.DiePrefix)));
+        // (Rebind) a hazard's down sits on safe ground; a Bind at a downed friend's cocoon heals them, not the binder
+        harmony.Patch(AccessTools.Method(typeof(HeroController), nameof(HeroController.TakeDamage)),
+            prefix: new HarmonyMethod(typeof(Rebind), nameof(Rebind.TakeDamagePrefix)));
+        harmony.Patch(AccessTools.Method(typeof(HeroController), nameof(HeroController.AddHealth)),
+            prefix: new HarmonyMethod(typeof(Rebind), nameof(Rebind.AddHealthPrefix)));
+        harmony.Patch(AccessTools.Method(typeof(HeroController), nameof(HeroController.BindCompleted)),
+            postfix: new HarmonyMethod(typeof(Rebind), nameof(Rebind.BindCompletedPostfix)));
         // The game heads for the main menu (the player's quit, or SSMP after a lost connection): a watcher does not die
         harmony.Patch(AccessTools.Method(typeof(UIManager), nameof(UIManager.ReturnToMainMenu)),
             prefix: new HarmonyMethod(typeof(Spectate), nameof(Spectate.LeavingPrefix)));
