@@ -1,23 +1,163 @@
+using System.Collections.Generic;
+using System.Linq;
+using TMProOld;
 using UnityEngine;
 
 namespace BossRule;
 
 /// <summary>
-/// (Silkbound) How a downed player's cocoon looks in each game: shown where they went down (following their hero, or
-/// their Hornet's copy), its window running out in its own look. Keyed by player id; <see cref="Self"/> is this game's
-/// own player.
+/// (Silkbound) How a downed player's cocoon looks in each game: a look-only copy of the game's own death cocoon where
+/// they went down (following their hero, or their Hornet's copy), dimming as its window runs out and trembling in its
+/// last seconds; a small copy at the screen's edge toward another player's cocoon out of view; the first times in a
+/// session, "Bind to free" over it. Keyed by player id; <see cref="Self"/> is this game's own player.
 /// </summary>
 internal static class RebindLook {
     /// <summary>The key of this game's own player's cocoon (SSMP's client API has no local player id).</summary>
     public const ushort Self = ushort.MaxValue;
 
-    public static void Show(ushort player, Transform follow, float window) { }
+    private const float DimTo = 0.35f;
+    private const float TrembleS = 3f;
+    private const float Tremble = 0.05f;
+    private const float MarkerScale = 0.4f;
+    private const float MarkerInset = 0.06f;
+    private const int Hints = 3;
 
-    public static void Hide(ushort player) { }
+    private sealed class Look {
+        public GameObject Cocoon = null!;
+        public GameObject? Marker;
+        public Transform Follow = null!;
+        public float Start;
+        public float Window;
+        public float Z;
+    }
 
-    /// <summary>Once per frame: each cocoon's window look.</summary>
-    public static void Tick() { }
+    private static readonly Dictionary<ushort, Look> Looks = new();
+    private static int _hintsShown;
 
-    /// <summary>Every cocoon gone (the connection ended).</summary>
-    public static void Clear() { }
+    /// <summary>A player's cocoon at <paramref name="follow"/>; <paramref name="name"/> (another player's) for the hint.</summary>
+    public static void Show(ushort player, Transform follow, float window, string? name = null) {
+        Hide(player);
+        if (Copy() is not { } cocoon) return;
+
+        var look = new Look { Cocoon = cocoon, Follow = follow, Start = Time.unscaledTime, Window = window, Z = cocoon.transform.position.z };
+        if (player != Self) {
+            look.Marker = Copy();
+            if (look.Marker != null) {
+                look.Marker.transform.localScale *= MarkerScale;
+                look.Marker.SetActive(false);
+            }
+
+            if (_hintsShown < Hints) {
+                _hintsShown++;
+                HintFor(cocoon.transform, name);
+            }
+        }
+
+        Looks[player] = look;
+        Place(look);
+    }
+
+    public static void Hide(ushort player) {
+        if (!Looks.TryGetValue(player, out var look)) return;
+        Looks.Remove(player);
+        if (look.Cocoon) Object.Destroy(look.Cocoon);
+        if (look.Marker) Object.Destroy(look.Marker);
+    }
+
+    /// <summary>Once per frame: each cocoon at its player, its window's dimming and trembling, its edge marker.</summary>
+    public static void Tick() {
+        foreach (var (player, look) in Looks.ToList()) {
+            if (!look.Cocoon || !look.Follow) {
+                Hide(player);
+                continue;
+            }
+
+            Place(look);
+            var left = look.Window - (Time.unscaledTime - look.Start);
+            var k = Mathf.Lerp(DimTo, 1f, look.Window > 0 ? Mathf.Clamp01(left / look.Window) : 0f);
+            Tint(look.Cocoon, k);
+            if (left < TrembleS) look.Cocoon.transform.position += (Vector3) (Random.insideUnitCircle * Tremble);
+            if (look.Marker) {
+                Mark(look);
+                Tint(look.Marker!, k);
+            }
+        }
+    }
+
+    /// <summary>Every cocoon gone (the connection ended); the hints count again next session.</summary>
+    public static void Clear() {
+        foreach (var player in Looks.Keys.ToList()) Hide(player);
+        _hintsShown = 0;
+    }
+
+    private static void Place(Look look) {
+        var at = look.Follow.position;
+        look.Cocoon.transform.position = new Vector3(at.x, at.y, look.Z);
+    }
+
+    /// <summary>The marker at the camera view's edge toward a cocoon out of view, hidden while it is in view.</summary>
+    private static void Mark(Look look) {
+        var camera = GameCameras.instance != null ? GameCameras.instance.mainCamera : null;
+        if (camera == null) return;
+
+        var at = look.Cocoon.transform.position;
+        var view = camera.WorldToViewportPoint(at);
+        var inView = view.z > 0 && view.x is >= 0 and <= 1 && view.y is >= 0 and <= 1;
+        look.Marker!.SetActive(!inView);
+        if (inView) return;
+
+        var edge = new Vector3(Mathf.Clamp(view.x, MarkerInset, 1 - MarkerInset), Mathf.Clamp(view.y, MarkerInset, 1 - MarkerInset), view.z);
+        var world = camera.ViewportToWorldPoint(edge);
+        look.Marker.transform.position = new Vector3(world.x, world.y, at.z);
+    }
+
+    /// <summary>
+    /// A look-only copy of the game's death cocoon: made under an inactive holder so none of its scripts wake, then
+    /// stripped to its transforms, renderers, sprites and animators (no FSM, no hit box, no money, no sound).
+    /// </summary>
+    private static GameObject? Copy() {
+        var prefab = GameManager.SilentInstance?.GetSceneManager()?.GetComponent<CustomSceneManager>()?.heroCorpsePrefab;
+        if (prefab == null) return null;
+
+        var holder = new GameObject("Rebind Holder");
+        holder.SetActive(false);
+        var cocoon = Object.Instantiate(prefab, holder.transform);
+        cocoon.name = "Rebind Cocoon";
+        // scripts first, a particle system's renderer before the system: Unity refuses to take a part another needs
+        foreach (var c in cocoon.GetComponentsInChildren<Component>(true).Where(c => !Kept(c))
+                     .OrderBy(c => c is MonoBehaviour ? 0 : c is ParticleSystemRenderer ? 1 : 2)) {
+            Object.DestroyImmediate(c);
+        }
+
+        cocoon.transform.SetParent(null, worldPositionStays: false);
+        Object.Destroy(holder);
+        cocoon.SetActive(true);
+        return cocoon;
+    }
+
+    private static bool Kept(Component c) =>
+        c is Transform or MeshFilter or tk2dBaseSprite or tk2dSpriteAnimator or Animator ||
+        c is Renderer and not ParticleSystemRenderer;
+
+    /// <summary>The cocoon's sprites at this brightness (they are white in the game's cocoon), fully opaque.</summary>
+    private static void Tint(GameObject cocoon, float k) {
+        var c = new Color(k, k, k, 1f);
+        foreach (var sprite in cocoon.GetComponentsInChildren<tk2dBaseSprite>()) sprite.color = c;
+        foreach (var sprite in cocoon.GetComponentsInChildren<SpriteRenderer>()) sprite.color = c;
+    }
+
+    /// <summary>"Bind to free (name)" over the cocoon, in the font and outline of SSMP's player names.</summary>
+    private static void HintFor(Transform cocoon, string? name) {
+        var hint = new GameObject("Rebind Hint");
+        hint.transform.SetParent(cocoon, false);
+        hint.transform.localPosition = Vector3.up * 2f;
+        hint.transform.localScale = new Vector3(0.25f, 0.25f, 1f);
+        var text = hint.AddComponent<TextMeshPro>();
+        text.text = string.IsNullOrEmpty(name) ? "Bind to free" : $"Bind to free {name}";
+        text.alignment = TextAlignmentOptions.Center;
+        text.font = SSMP.Ui.Resources.FontManager.InGameNameFont;
+        text.fontSize = 22;
+        text.outlineWidth = 0.2f;
+        text.outlineColor = Color.black;
+    }
 }
