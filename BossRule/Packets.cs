@@ -24,7 +24,8 @@ internal enum BossPacketId {
     CutsceneSkip,
     CoinTake,
     CoinFling,
-    WorldRumble
+    WorldRumble,
+    Rebind
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -60,6 +61,8 @@ internal abstract class BossPacket : IPacketData {
         // (Silkbound 0.3.27) a collection: one break flings several kinds of coin at once
         BossPacketId.CoinFling => new PacketDataCollection<CoinFling>(),
         BossPacketId.WorldRumble => new WorldRumble(),
+        // (Silkbound) a collection: a room's windows can end together (two Ended news to one player in one send)
+        BossPacketId.Rebind => new PacketDataCollection<RebindMessage>(),
         _ => new Outcome()
     };
 
@@ -469,5 +472,35 @@ internal class CoinFling : BossPacket {
         BlackThread = packet.ReadFloat();
         AmountMin = packet.ReadInt();
         AmountMax = packet.ReadInt();
+    }
+}
+
+/// <summary>
+/// (Silkbound) A Rebind message (<see cref="RebindRooms"/>): from a game, what happened to its player (Kind a
+/// <see cref="RebindKind"/>; Player the downed friend for Begun / Done / Failed, Heal the Bind's heal for Done); from the
+/// server, news for the room's players (Down / Freed / Ended about Player), Yours when the news is about the receiver
+/// (SSMP's client API does not tell a player their id).
+/// </summary>
+internal class RebindMessage : BossPacket {
+    public byte Kind;
+    public string Scene = "";
+    public ushort Player;
+    public byte Heal;
+    public bool Yours;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Kind);
+        packet.Write(Scene);
+        packet.Write(Player);
+        packet.Write(Heal);
+        packet.Write(Yours);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Kind = packet.ReadByte();
+        Scene = packet.ReadString();
+        Player = packet.ReadUShort();
+        Heal = packet.ReadByte();
+        Yours = packet.ReadBool();
     }
 }

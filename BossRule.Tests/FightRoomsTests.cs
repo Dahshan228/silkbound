@@ -43,4 +43,16 @@ public class FightRoomsTests {
         Assert.Equal(new ushort[] { 2 }, outcome.Players);
         Assert.Equal(OutcomeKind.Won, rooms.BossDefeated("Library_13")!.Kind);
     }
+
+    [Fact]
+    public void Watchers_are_a_running_fights_downed_only() {
+        // (Rebind) the server's "up in the room" leaves a fight's watchers out
+        var rooms = new FightRooms();
+        Assert.Empty(rooms.Watchers("Ant_19"));
+        rooms.Start("Ant_19", "defeatedBoneFlyerGiant", new ushort[] { 1, 2, 3 });
+        rooms.Downed("Ant_19", 2);
+        Assert.Equal(new ushort[] { 2 }, rooms.Watchers("Ant_19"));
+        rooms.BossDefeated("Ant_19");
+        Assert.Empty(rooms.Watchers("Ant_19"));
+    }
 }

@@ -12,6 +12,7 @@ namespace BossRule;
 internal class BossRuleServerAddon : ServerAddon {
     private readonly FightRooms _fights = new();
     private readonly DropTakes _drops = new();
+    private readonly RebindRooms _rebinds = new();
     private IServerApi? _api;
     private IServerAddonNetworkSender<BossPacketId>? _sender;
 
@@ -38,7 +39,21 @@ internal class BossRuleServerAddon : ServerAddon {
                 _sender.SendSingleData(BossPacketId.BossReady, new BossReady { Scene = packet.Scene, Player = id }, others);
             }
         });
-        receiver.RegisterPacketHandler<Downed>(BossPacketId.Downed, (id, packet) => Tell(packet.Scene, _fights.Downed(packet.Scene, id)));
+        receiver.RegisterPacketHandler<Downed>(BossPacketId.Downed, (id, packet) => {
+            Tell(packet.Scene, _fights.Downed(packet.Scene, id));
+            // (Rebind) a new watcher is no longer up: a room with no one up left ends its windows
+            Send(_rebinds.Recheck(packet.Scene, UpInRoom(packet.Scene)));
+        });
+        // (Rebind) the server orders downs, rescues and window ends; SSMP hands a collection's items one by one
+        receiver.RegisterPacketHandler<RebindMessage>(BossPacketId.Rebind, (id, message) => Send((RebindKind) message.Kind switch {
+            RebindKind.Down => _rebinds.Down(id, message.Scene, UpInRoom(message.Scene)),
+            RebindKind.Begun => _rebinds.Begun(id, message.Player),
+            RebindKind.Done => _rebinds.Done(id, message.Player, message.Heal),
+            RebindKind.Failed => _rebinds.Failed(id, message.Player),
+            RebindKind.Expired => _rebinds.Expired(id),
+            RebindKind.Risen => _rebinds.Risen(id),
+            _ => []
+        }));
         receiver.RegisterPacketHandler<BossDefeated>(BossPacketId.BossDefeated,
             (_, packet) => Tell(packet.Scene, _fights.BossDefeated(packet.Scene)));
         receiver.RegisterPacketHandler<ArenaFollow>(BossPacketId.ArenaFollow, (id, packet) => {
@@ -157,6 +172,30 @@ internal class BossRuleServerAddon : ServerAddon {
     /// </summary>
     private void Left(ushort id, string? stillIn = null) {
         foreach (var (scene, outcome) in _fights.Left(id, stillIn)) Tell(scene, outcome);
+
+        // (Rebind) SSMP clears the room before its leave/disconnect events and an enter names only the new one, so every
+        // occupied room is rechecked: a downed player is still in theirs, and a room without one has nothing to end
+        Send(_rebinds.Left(id));
+        foreach (var scene in _api!.ServerManager.Players.Select(p => p.CurrentScene).Where(s => s.Length > 0).Distinct().ToList()) {
+            Send(_rebinds.Recheck(scene, UpInRoom(scene)));
+        }
+    }
+
+    /// <summary>(Rebind) A room's players who can still free a friend: not downed, not watching its fight.</summary>
+    private ushort[] UpInRoom(string scene) => InRoom(scene).Except(_rebinds.DownedIn(scene)).Except(_fights.Watchers(scene)).ToArray();
+
+    /// <summary>(Rebind) Each piece of news to the players in its room and to the player it is about, one copy each.</summary>
+    private void Send(List<RebindNews> news) {
+        if (news.Count == 0) return;
+
+        var connected = _api!.ServerManager.Players.Select(p => p.Id).ToHashSet();
+        foreach (var item in news) {
+            foreach (var player in InRoom(item.Scene).Append(item.Player).Distinct().Where(connected.Contains)) {
+                _sender!.SendCollectionData(BossPacketId.Rebind, new RebindMessage {
+                    Kind = (byte) item.Kind, Scene = item.Scene, Player = item.Player, Heal = item.Heal, Yours = player == item.Player
+                }, player);
+            }
+        }
     }
 
     /// <summary>
