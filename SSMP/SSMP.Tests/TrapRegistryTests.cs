@@ -35,7 +35,7 @@ public class TrapRegistryTests {
 
     // A registry entry whose type is not in EntityType is dropped at load ("unmapped type"): Song Automaton Tiny's sat
     // unused until 0.3.31. New entries (DLC day) need their enum value too. Known dropped: no room of the 536 scanned
-    // has an Aspid Hatchling, and Shakra's spar NPC is left unshared (a dialogue-started optional fight).
+    // has an Aspid Hatchling, and Shakra's (Mapper Spar NPC) fight follows through BossRule's FightRule instead.
     [Fact]
     public void Every_registry_type_is_an_entity_type() {
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "entity-registry.json")));
