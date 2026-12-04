@@ -1320,11 +1320,10 @@ internal abstract class ServerManager : IServerManager {
             // player's status of scene host
             playerData.IsSceneHost = false;
 
-            // (Silkbound) the entities the leaver ran, or that the new scene host ran, go back to "the scene host"
+            // (Silkbound) the entities the leaver ran go back to "the scene host"
             if (!isSceneNowEmpty) {
-                ushort? newSceneHost = scenePlayers.Where(p => p.Value.IsSceneHost).Select(p => (ushort?) p.Key).FirstOrDefault();
                 foreach (var (key, data) in _entityData) {
-                    if (key.Scene != sceneName || !EntityRunners.ResetsOnLeave(id, data.Runner, newSceneHost)) continue;
+                    if (key.Scene != sceneName || !EntityRunners.ResetsOnLeave(id, data.Runner)) continue;
                     data.Runner = null;
                     BumpRunnerEpoch(sceneName, data);
                     Logger.Info($"Entity {key.EntityId} in {sceneName} back to the scene host: player {id} left");

@@ -30,11 +30,11 @@ public class EntityRunnersTests {
     public void Tells_each_game_who_runs_it(ushort recipient, ushort? runner, byte kind) =>
         Assert.Equal(kind, EntityRunners.KindFor(recipient, runner));
 
+    // the runner who becomes scene host (the host left) keeps it: a reset would make it follow, then take it back
     [Theory]
-    [InlineData((ushort) 2, (ushort) 2, null, true)] // the runner left
-    [InlineData((ushort) 1, (ushort) 2, (ushort) 2, true)] // the new scene host is the runner: back to "the scene host"
-    [InlineData((ushort) 1, (ushort) 2, (ushort) 3, false)] // someone else keeps running it
-    [InlineData((ushort) 3, null, null, false)]
-    public void Resets_when_the_runner_leaves_or_hosts(ushort leaver, ushort? runner, ushort? newHost, bool resets) =>
-        Assert.Equal(resets, EntityRunners.ResetsOnLeave(leaver, runner, newHost));
+    [InlineData((ushort) 2, (ushort) 2, true)]
+    [InlineData((ushort) 1, (ushort) 2, false)]
+    [InlineData((ushort) 3, null, false)]
+    public void Resets_only_when_the_runner_leaves(ushort leaver, ushort? runner, bool resets) =>
+        Assert.Equal(resets, EntityRunners.ResetsOnLeave(leaver, runner));
 }

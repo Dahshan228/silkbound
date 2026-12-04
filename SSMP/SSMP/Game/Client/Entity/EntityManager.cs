@@ -229,8 +229,8 @@ internal class EntityManager {
     internal bool RunsHanded(string objectName) => _runners.Any(r => r.Value.Kind == EntityRunners.YouRun &&
         _entities.TryGetValue(r.Key, out var entity) && entity.Object.Host != null && entity.Object.Host.name == objectName);
 
-    /// <summary>(Silkbound) The entities handed on, for the probe: "id:Type:host|you|player N" joined by spaces.</summary>
-    internal string DescribeRunners() => string.Join(" ", _runners
+    /// <summary>(Silkbound) The entities handed on, for the probe: "id:Type:host|you|player N" joined by " ; ".</summary>
+    internal string DescribeRunners() => string.Join(" ; ", _runners
         .Where(r => _entities.ContainsKey(r.Key))
         .Select(r => $"{r.Key}:{_entities[r.Key].Type}:" +
                      (r.Value.Kind == EntityRunners.YouRun ? "you" : r.Value.Runner == EntityRunners.SceneHost ? "host" : "player " + r.Value.Runner)));
@@ -297,7 +297,6 @@ internal class EntityManager {
     public void InitializeSceneHost(uint sceneHostEpoch = 0) {
         Logger.Info($"We are scene host, releasing control of all registered entities (epoch {sceneHostEpoch})");
         IsSceneHost = true;
-        _runners.Clear();
         foreach (var entity in _entities.Values) entity.InitializeHost(sceneHostEpoch);
         _sceneRoleDetermined = true;
         ResolveStartupSpawns();
@@ -311,7 +310,6 @@ internal class EntityManager {
     public void InitializeSceneClient(uint sceneHostEpoch = 0) {
         Logger.Info($"We are scene client, taking control of all registered entities (epoch {sceneHostEpoch})");
         IsSceneHost = false;
-        _runners.Clear();
         foreach (var entity in _entities.Values) entity.InitializeClient(sceneHostEpoch);
         _sceneRoleDetermined = true;
         ResolveStartupSpawns();
