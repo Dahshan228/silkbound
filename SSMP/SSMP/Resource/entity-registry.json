@@ -3392,5 +3392,13 @@
     "components": ["Rotation"],
     "internal_name": "Shellwood Hive",
     "fsm_names": ["Control", "DAMAGE EFFECTS"]
+  },
+  {
+    "base_object_name": "Gloomfly Cocoon",
+    "type": "GloomflyCocoon",
+    "parent_name": null,
+    "components": [],
+    "internal_name": "Gloomfly Cocoon",
+    "fsm_names": ["Control"]
   }
 ]

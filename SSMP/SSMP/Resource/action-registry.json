@@ -318,6 +318,15 @@
     "targeted_fsm": true
   },
   {
+    "type": "ChaseObjectWisp",
+    "targeted_fsm": true
+  },
+  {
+    "type": "CheckPassedTarget",
+    "update_field": "EveryFrame",
+    "targeted_fsm": true
+  },
+  {
     "type": "FireAtTarget",
     "targeted_fsm": true
   }

@@ -254,5 +254,11 @@ internal enum EntityType {
     /// game's own hero).
     /// </summary>
     GrandMotherSilkHand,
-    GrandMotherSilkFinger
+    GrandMotherSilkFinger,
+    /// <summary>
+    /// (Silkbound 0.3.31) The Abyss's Gloomfly cocoons (Control): their start-up creates their Gloomflies, as a hive
+    /// does its wasps. They matched the Gloomfly's entry, so the flies each game created stayed its own (the friend
+    /// saw none of the host's).
+    /// </summary>
+    GloomflyCocoon
 }
