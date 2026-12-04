@@ -8,6 +8,8 @@ using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Entity.Action;
 using SSMP.Game.Client.Entity.Component;
 using SSMP.Networking.Client;
+using SSMP.Game.Server;
+using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
 using MonoMod.RuntimeDetour;
 using UnityEngine;
@@ -82,6 +84,61 @@ internal class EntityManager {
     /// </summary>
     public Dictionary<ushort, Entity>.ValueCollection ActiveEntities => _entities.Values;
 
+    /// <summary>
+    /// (Silkbound) Who runs each entity the server handed on (EntityRunners): what this game was told (kind), the
+    /// runner (or EntityRunners.SceneHost) and the epoch. Absent: the scene host, as before.
+    /// </summary>
+    private readonly Dictionary<ushort, (byte Kind, ushort Runner, uint Epoch)> _runners = new();
+
+    /// <summary>(Silkbound) Whether this game runs the entity: handed to it, or the scene host's and this game hosts.</summary>
+    public bool Runs(Entity entity) {
+        var kind = _runners.TryGetValue(entity.Id, out var runner) ? runner.Kind : EntityRunners.HostRuns;
+        return kind == EntityRunners.YouRun || kind == EntityRunners.HostRuns && IsSceneHost;
+    }
+
+    /// <summary>
+    /// (Silkbound) Asks the server to hand an entity this game runs to another player (or back to the scene host:
+    /// EntityRunners.SceneHost), and follows it at once, so the request goes after the entity's last updates and no two
+    /// games run it. A refusal hands it back (ApplyRunner).
+    /// </summary>
+    internal void RequestRunner(Entity entity, ushort requested) {
+        var data = new EntityNetworkData { Type = EntityComponentType.Runner };
+        data.Packet.Write(requested);
+        _netClient.UpdateManager.AddEntityData(entity.Id, data);
+        var epoch = _runners.TryGetValue(entity.Id, out var was) ? was.Epoch : 0u;
+        _runners[entity.Id] = (requested == EntityRunners.SceneHost ? EntityRunners.HostRuns : EntityRunners.OtherRuns,
+            requested, epoch);
+        entity.MakeFollower(epoch);
+    }
+
+    /// <summary>
+    /// (Silkbound) The server's answer on who runs an entity: this game takes it over, lets it go, or (another game's
+    /// run changed hands) follows the new runner from its first update.
+    /// </summary>
+    private void ApplyRunner(Entity entity, EntityNetworkData answer) {
+        var packet = new Packet(answer.Packet.ToArray());
+        var kind = packet.ReadByte();
+        var runner = packet.ReadUShort();
+        var epoch = packet.ReadUInt();
+        var had = _runners.TryGetValue(entity.Id, out var was);
+        if (had && epoch < was.Epoch) return;
+
+        var ran = Runs(entity);
+        _runners[entity.Id] = (kind, runner, epoch);
+        var runs = Runs(entity);
+        Logger.Info($"(coop) runner: {entity.Id} {entity.Type} -> " +
+                    $"{(kind == EntityRunners.YouRun ? "you" : runner == EntityRunners.SceneHost ? "host" : "player " + runner)} (epoch {epoch})");
+        if (runs && !ran) entity.MakeHost(epoch);
+        else if (!runs && ran) entity.MakeFollower(epoch);
+        else if (!runs && (!had || epoch != was.Epoch)) entity.InitializeClient(epoch);
+    }
+
+    /// <summary>(Silkbound) The entities handed on, for the probe: "id:Type:host|you|player N" joined by spaces.</summary>
+    internal string DescribeRunners() => string.Join(" ", _runners
+        .Where(r => _entities.ContainsKey(r.Key))
+        .Select(r => $"{r.Key}:{_entities[r.Key].Type}:" +
+                     (r.Value.Kind == EntityRunners.YouRun ? "you" : r.Value.Runner == EntityRunners.SceneHost ? "host" : "player " + r.Value.Runner)));
+
     public EntityManager(NetClient netClient) {
         _netClient = netClient;
         _entities = new Dictionary<ushort, Entity>();
@@ -142,6 +199,7 @@ internal class EntityManager {
     public void InitializeSceneHost(uint sceneHostEpoch = 0) {
         Logger.Info($"We are scene host, releasing control of all registered entities (epoch {sceneHostEpoch})");
         IsSceneHost = true;
+        _runners.Clear();
         foreach (var entity in _entities.Values) entity.InitializeHost(sceneHostEpoch);
         _sceneRoleDetermined = true;
         ResolveStartupSpawns();
@@ -155,6 +213,7 @@ internal class EntityManager {
     public void InitializeSceneClient(uint sceneHostEpoch = 0) {
         Logger.Info($"We are scene client, taking control of all registered entities (epoch {sceneHostEpoch})");
         IsSceneHost = false;
+        _runners.Clear();
         foreach (var entity in _entities.Values) entity.InitializeClient(sceneHostEpoch);
         _sceneRoleDetermined = true;
         ResolveStartupSpawns();
@@ -169,6 +228,9 @@ internal class EntityManager {
         Logger.Info($"Becoming scene host (epoch {sceneHostEpoch})");
         IsSceneHost = true;
         foreach (var (id, entity) in _entities) {
+            // (Silkbound) one this game already runs, or another player's game runs, stays as it is
+            if (_runners.TryGetValue(id, out var runner) && runner.Kind != EntityRunners.HostRuns) continue;
+
             // (coop) one entity's throw must not stop the takeover of the rest (and the retarget and the event below)
             try {
                 entity.MakeHost(sceneHostEpoch);
@@ -235,13 +297,14 @@ internal class EntityManager {
     /// Returns false and buffers the update if the entity isn't ready yet.
     /// </summary>
     public bool HandleEntityUpdate(EntityUpdate update, bool alreadyInSceneUpdate = false) {
-        // Scene host owns entity state; updates from peers are ignored.
-        if (IsSceneHost) return true;
-
+        // The game that runs an entity owns its state; updates from peers are ignored (Silkbound: per entity, Runs).
         if (!_entities.TryGetValue(update.Id, out var entity) || !_sceneRoleDetermined) {
+            if (IsSceneHost) return true;
             BufferEntityUpdate(update);
             return false;
         }
+
+        if (Runs(entity)) return true;
 
         if (update.UpdateTypes.Contains(EntityUpdateType.Position)) {
             entity.UpdatePosition(update.Position);
@@ -297,13 +360,14 @@ internal class EntityManager {
         }
 
         // Death effects must read visibility before this same packet hides the copy.
-        var hideAfterDeath = !IsSceneHost && update.UpdateTypes.Contains(EntityUpdateType.Active) &&
+        var runs = Runs(entity);
+        var hideAfterDeath = !runs && update.UpdateTypes.Contains(EntityUpdateType.Active) &&
                              update.UpdateTypes.Contains(EntityUpdateType.Data) &&
                              DeathOrder.FinishesDeathBeforeHide(update.IsActive,
                                  update.GenericData.Any(data => data.Type == EntityComponentType.Death));
 
-        // Active state and host FSM are driven by the scene host; clients are consumers only.
-        if (!IsSceneHost) {
+        // Active state and host FSM are driven by the game that runs the entity; the others are consumers only.
+        if (!runs) {
             if (update.UpdateTypes.Contains(EntityUpdateType.Active) && !hideAfterDeath)
                 entity.UpdateIsActive(update.IsActive);
 
@@ -312,9 +376,14 @@ internal class EntityManager {
         }
 
         if (update.UpdateTypes.Contains(EntityUpdateType.Data)) {
+            // (Silkbound) who runs it is the entity manager's, applied after the data that came with it
+            var answers = update.GenericData.FindAll(data => data.Type == EntityComponentType.Runner);
+            update.GenericData.RemoveAll(data => data.Type == EntityComponentType.Runner);
+
             // (coop) an update that waited seconds for its entity replays no followed throws (LateSpawns)
             var late = since is { } at && LateSpawns.Late(Time.unscaledTime - at);
             var waits = entity.UpdateData(update.GenericData, alreadyInSceneUpdate, late);
+            foreach (var answer in answers) ApplyRunner(entity, answer);
             if (waits >= 0) {
                 // (coop) the rest waits for the next frame with its death and hide; what was applied comes out
                 update.GenericData.RemoveRange(0, waits);
@@ -601,6 +670,7 @@ internal class EntityManager {
     /// </summary>
     private void ClearEntities() {
         _startupSpawns.Clear();
+        _runners.Clear();
         foreach (var entity in _entities.Values) entity.Destroy();
         _entities.Clear();
 
