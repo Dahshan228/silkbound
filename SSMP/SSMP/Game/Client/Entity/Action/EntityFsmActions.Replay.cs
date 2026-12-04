@@ -26,7 +26,9 @@ internal static partial class EntityFsmActions {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     internal static bool ReplaysLooks() => true;
 
-    private static void Replay(FsmStateAction action) {
+    /// <param name="exits">Whether the copy's action also exits as the host's state does (a repeating sprite flash ends
+    /// in its OnExit: without it the copy flashed on for good).</param>
+    private static void Replay(FsmStateAction action, bool exits = false) {
         if (!ReplaysLooks() || action.Fsm == null || ActsBeyondOwner(action)) return;
         try {
             action.Finished = false;
@@ -40,7 +42,8 @@ internal static partial class EntityFsmActions {
         new ActionInState {
             Fsm = action.Fsm,
             StateName = action.State.Name,
-            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Run())
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Run()),
+            ExitAction = exits ? action.OnExit : null
         }.Register();
         return;
 
@@ -102,6 +105,25 @@ internal static partial class EntityFsmActions {
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, StopParticleEmittersInChildrenV2 action) => true;
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopParticleEmittersInChildrenV2 action) => Replay(action);
+
+    // (0.3.31) colours, flashes and lighting an enemy's FSM puts on itself (the room scan: DoSpriteFlash 537,
+    // SetMaterialColor 245, SetSpriteRendererColor 183, CharacterAmbientLightLerp 110, EaseSpriteColor 55 in the rooms'
+    // enemies): the friend's copy kept its plain look, an attack's warning flash or glow included
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, DoSpriteFlash action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, DoSpriteFlash action) => Replay(action, exits: true);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetSpriteRendererColor action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetSpriteRendererColor action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, EaseSpriteColor action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, EaseSpriteColor action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetMaterialColor action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetMaterialColor action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, CharacterAmbientLightLerp action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, CharacterAmbientLightLerp action) => Replay(action);
 
     #endregion
 }
