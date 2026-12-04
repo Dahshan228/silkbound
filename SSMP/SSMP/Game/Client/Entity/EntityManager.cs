@@ -183,11 +183,15 @@ internal class EntityManager {
                 continue;
             }
 
-            var held = HeroController.instance.controlReqlinquished;
-            if (!_sentHeld.TryGetValue(entity.Id, out var said) || said != held) {
-                _sentHeld[entity.Id] = held;
+            var controller = HeroController.instance;
+            var held = controller.controlReqlinquished;
+            var heldWord = GrabHandover.HeldWord(held,
+                controller.cState.transitioning || global::GameManager.instance.IsInSceneTransition,
+                controller.cState.dead);
+            if (heldWord is { } saying && (!_sentHeld.TryGetValue(entity.Id, out var said) || said != saying)) {
+                _sentHeld[entity.Id] = saying;
                 var word = new EntityNetworkData { Type = EntityComponentType.RunnerHeld };
-                word.Packet.Write(held);
+                word.Packet.Write(saying);
                 _netClient.UpdateManager.AddEntityData(entity.Id, word);
             }
 
