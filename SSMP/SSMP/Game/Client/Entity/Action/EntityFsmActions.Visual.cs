@@ -231,6 +231,39 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region PlayParticleEmitterInStateV2
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterInStateV2 action) => true;
+
+    /// <summary>
+    /// (Silkbound) Applies network data to the FSM action: as PlayParticleEmitterInState, stopped on the state's exit the
+    /// way V2 says (with children, stop behaviour). Uncopied (10 in the room scan), the friend's copy never showed them.
+    /// </summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterInStateV2 action) {
+        var target = action.gameObject == null ? null : action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var particleSystem = target == null ? null : target.GetComponent<ParticleSystem>();
+        if (particleSystem == null) {
+            return;
+        }
+
+        particleSystem.Play();
+        var withChildren = action.withChildren.Value;
+        var stopBehavior = (ParticleSystemStopBehavior) (object) action.stopAction.Value;
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Emitter = particleSystem,
+            ExitAction = () => {
+                if (particleSystem != null && particleSystem.isPlaying) {
+                    particleSystem.Stop(withChildren, stopBehavior);
+                }
+            }
+        }.Register();
+    }
+
+    #endregion
+
     /// <summary>
     /// (coop) A copy that learns the scene host's FSM is in stateName starts that state's in-state particles that are not
     /// playing, as the scene host's PlayParticleEmitterInState did on entering it (LateEffects): a copy made after that

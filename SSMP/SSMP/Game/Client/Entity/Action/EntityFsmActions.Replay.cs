@@ -138,5 +138,24 @@ internal static partial class EntityFsmActions {
     private static bool GetNetworkDataFromAction(EntityNetworkData data, GetMaterialColor action) => true;
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, GetMaterialColor action) => Replay(action);
 
+    // (Silkbound) more of the room scan's looks on the enemy itself: text colour (SetTextMeshProColor 210), sprite size
+    // (Tk2dSpriteSetScale 93), an animator group's state (AnimatorGroupPlay 10), the children's clips
+    // (Tk2dPlayAnimationChildren 5), draw order (SetRendererSortingLayer 4)
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetTextMeshProColor action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetTextMeshProColor action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dSpriteSetScale action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, Tk2dSpriteSetScale action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimatorGroupPlay action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimatorGroupPlay action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dPlayAnimationChildren action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, Tk2dPlayAnimationChildren action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetRendererSortingLayer action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetRendererSortingLayer action) => Replay(action);
+
     #endregion
 }
