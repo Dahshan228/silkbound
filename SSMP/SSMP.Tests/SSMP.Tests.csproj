@@ -99,6 +99,7 @@
         <Compile Include="..\SSMP\Game\Client\Entity\EntitySpawnRules.cs" Link="Linked\EntitySpawnRules.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\SpecialDeath.cs" Link="Linked\SpecialDeath.cs"/>
         <None Include="..\SSMP\Resource\entity-registry.json" Link="entity-registry.json" CopyToOutputDirectory="PreserveNewest"/>
+        <None Include="..\SSMP\Resource\action-registry.json" Link="action-registry.json" CopyToOutputDirectory="PreserveNewest"/>
         <None Include="..\SSMP\Resource\save-data.json" Link="save-data.json" CopyToOutputDirectory="PreserveNewest"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\MissedHits.cs" Link="Linked\MissedHits.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\RemoteStuns.cs" Link="Linked\RemoteStuns.cs"/>
