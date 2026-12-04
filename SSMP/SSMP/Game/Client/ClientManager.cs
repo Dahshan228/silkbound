@@ -254,6 +254,7 @@ internal class ClientManager : IClientManager {
         _mapManager = new MapManager(netClient, serverSettings);
 
         _entityManager = new EntityManager(netClient);
+        EntityManager.PlayerIdOf = _playerManager.PlayerIdOf;
 
         _saveManager = new SaveManager(netClient, _entityManager, serverSettings);
 

@@ -105,6 +105,8 @@ internal class EntityManager {
         var data = new EntityNetworkData { Type = EntityComponentType.Runner };
         data.Packet.Write(requested);
         _netClient.UpdateManager.AddEntityData(entity.Id, data);
+        Logger.Info($"(coop) runner: {entity.Id} {entity.Type} asked for " +
+                    $"{(requested == EntityRunners.SceneHost ? "host" : "player " + requested)}");
         var epoch = _runners.TryGetValue(entity.Id, out var was) ? was.Epoch : 0u;
         _runners[entity.Id] = (requested == EntityRunners.SceneHost ? EntityRunners.HostRuns : EntityRunners.OtherRuns,
             requested, epoch);
@@ -124,6 +126,11 @@ internal class EntityManager {
         if (had && epoch < was.Epoch) return;
 
         var ran = Runs(entity);
+        // (Silkbound) a player who handed it back is not handed it again at once (GrabHandover.PingPongGuard)
+        if (had && was.Kind == EntityRunners.OtherRuns && kind == EntityRunners.HostRuns) {
+            _handedBack[entity.Id] = (was.Runner, Time.unscaledTime);
+        }
+
         _runners[entity.Id] = (kind, runner, epoch);
         var runs = Runs(entity);
         Logger.Info($"(coop) runner: {entity.Id} {entity.Type} -> " +
@@ -131,6 +138,88 @@ internal class EntityManager {
         if (runs && !ran) entity.MakeHost(epoch);
         else if (!runs && ran) entity.MakeFollower(epoch);
         else if (!runs && (!had || epoch != was.Epoch)) entity.InitializeClient(epoch);
+    }
+
+    /// <summary>(Silkbound) The player's ID of a remote figure (PlayerManager.PlayerIdOf), set by the client manager.</summary>
+    internal static Func<GameObject, ushort?>? PlayerIdOf;
+
+    // (Silkbound) the grab enemies' hand-overs (GrabHandover): the next look, whom each picks since when, when it last
+    // picked this game's hero, and who handed it back when
+    private float _nextGrabCheck;
+    private readonly Dictionary<ushort, (ushort Player, float Since)> _picked = new();
+    private readonly Dictionary<ushort, float> _pickedMe = new();
+    private readonly Dictionary<ushort, (ushort Player, float At)> _handedBack = new();
+
+    /// <summary>
+    /// (Silkbound) A grab enemy's grab asks only the local hero (docs/superpowers/specs/2026-12-04-grab-handover-design.md):
+    /// the scene host hands one that picks another player to that player's game, and that game hands it back once it
+    /// picks someone else for a while, unless its hero is held.
+    /// </summary>
+    private void CheckGrabRunners() {
+        var now = Time.unscaledTime;
+        if (now < _nextGrabCheck || !_sceneRoleDetermined || HeroController.instance == null) return;
+        _nextGrabCheck = now + GrabHandover.CheckEvery;
+        var hero = HeroController.instance.gameObject;
+
+        foreach (var entity in _entities.Values.ToList()) {
+            if (!entity.IsGrabCapable || entity.Object.Host == null || !entity.Object.Host.activeInHierarchy ||
+                !Runs(entity)) {
+                _picked.Remove(entity.Id);
+                _pickedMe.Remove(entity.Id);
+                continue;
+            }
+
+            var target = PlayerTargetRegistry.GetTrackedPlayerRoot(GamePatcher.ApprovedTargetOf(entity.Object.Host));
+            if (IsSceneHost) {
+                if ((target != null && target != hero ? PlayerIdOf?.Invoke(target) : null) is not { } id) {
+                    _picked.Remove(entity.Id);
+                    continue;
+                }
+
+                if (!_picked.TryGetValue(entity.Id, out var picked) || picked.Player != id) {
+                    _picked[entity.Id] = picked = (id, now);
+                }
+
+                var sinceHandedBack = _handedBack.TryGetValue(entity.Id, out var back) && back.Player == id
+                    ? now - back.At
+                    : float.MaxValue;
+                if (!GrabHandover.HandsOver(now - picked.Since, sinceHandedBack)) continue;
+                _picked.Remove(entity.Id);
+                HandWithFamily(entity, id);
+            } else {
+                if (target == hero || !_pickedMe.ContainsKey(entity.Id)) _pickedMe[entity.Id] = now;
+                if (!GrabHandover.HandsBack(now - _pickedMe[entity.Id], HeroController.instance.controlReqlinquished)) {
+                    continue;
+                }
+
+                _pickedMe.Remove(entity.Id);
+                HandWithFamily(entity, EntityRunners.SceneHost);
+            }
+        }
+    }
+
+    /// <summary>
+    /// (Silkbound) Hands an entity on with the entities its original holds or is held by (a boss's parts), so one game
+    /// runs them all. A scene root holding it does not count: rooms group unrelated enemies under one object.
+    /// </summary>
+    private void HandWithFamily(Entity entity, ushort to) {
+        var own = entity.Object.Host.transform;
+        static bool Holds(Transform holder, Transform held) {
+            if (holder.parent == null) return false;
+            for (var parent = held.parent; parent != null; parent = parent.parent) {
+                if (parent == holder) return true;
+            }
+
+            return false;
+        }
+
+        foreach (var other in _entities.Values.ToList()) {
+            if (other == entity || other.Object.Host == null || !Runs(other)) continue;
+            var theirs = other.Object.Host.transform;
+            if (Holds(own, theirs) || Holds(theirs, own)) RequestRunner(other, to);
+        }
+
+        RequestRunner(entity, to);
     }
 
     /// <summary>(Silkbound) The entities handed on, for the probe: "id:Type:host|you|player N" joined by spaces.</summary>
@@ -157,6 +246,7 @@ internal class EntityManager {
     /// Register the hooks for entity-related operations.
     /// </summary>
     public void RegisterHooks() {
+        MonoBehaviourUtil.Instance.OnUpdateEvent += CheckGrabRunners;
         FsmActionHooks.RegisterHooks();
         MusicComponent.RegisterHooks();
         // (coop, 0.3.23) a room's random child pick leaves out SSMP's copies (Crawl_03's Crypt Worms)
@@ -179,6 +269,7 @@ internal class EntityManager {
     /// Deregister the hooks for entity-related operations.
     /// </summary>
     public void DeregisterHooks() {
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= CheckGrabRunners;
         FsmActionHooks.DeregisterHooks();
         MusicComponent.DeregisterHooks();
         RandomChildPicks.Deregister();
@@ -671,6 +762,9 @@ internal class EntityManager {
     private void ClearEntities() {
         _startupSpawns.Clear();
         _runners.Clear();
+        _picked.Clear();
+        _pickedMe.Clear();
+        _handedBack.Clear();
         foreach (var entity in _entities.Values) entity.Destroy();
         _entities.Clear();
 
