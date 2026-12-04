@@ -543,6 +543,17 @@ internal class HealthManagerComponent : EntityComponent {
         SendData(data);
     }
 
+    /// <summary>
+    /// (Silkbound) The copy takes the health of the original this game ran (its copy was not kept up while it ran it).
+    /// </summary>
+    public override void MakeFollower(uint epoch) {
+        var hp = _healthManager.Host != null ? _healthManager.Host.hp : _lastHp;
+        IsControlled = true;
+        _followed = true;
+        ResetHealthOrderingForEpoch(epoch);
+        ApplyHp(hp, triggerHostDeath: false);
+    }
+
     /// <inheritdoc />
     public override void InitializeClient(uint sceneHostEpoch) {
         _followed = true;
