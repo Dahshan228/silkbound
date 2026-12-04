@@ -177,7 +177,8 @@ internal class EntityManager {
             // a dead one stays where it died: handed on, its corpse showed as a live copy in the other game (grab Kill)
             if (!entity.IsGrabCapable || entity.Object.Host == null || !entity.Object.Host.activeInHierarchy ||
                 !Runs(entity) ||
-                entity.Object.Host.TryGetComponent<HealthManager>(out var health) && health.GetIsDead()) {
+                entity.Object.Host.TryGetComponent<HealthManager>(out var health) &&
+                GrabHandover.Done(health.GetIsDead(), health.hp)) {
                 _picked.Remove(entity.Id);
                 _pickedMe.Remove(entity.Id);
                 continue;
@@ -264,7 +265,8 @@ internal class EntityManager {
         .Where(entity => entity.IsGrabCapable)
         .Select(entity => (entity, shown: Runs(entity) ? entity.Object.Host : entity.Object.Client))
         .Where(pair => pair.shown != null && pair.shown.activeInHierarchy &&
-                       !(pair.shown.TryGetComponent<HealthManager>(out var health) && health.GetIsDead()))
+                       !(pair.shown.TryGetComponent<HealthManager>(out var health) &&
+                         GrabHandover.Done(health.GetIsDead(), health.hp)))
         .Select(pair => {
             var (kind, runner, _) = _runners.TryGetValue(pair.entity.Id, out var known)
                 ? known

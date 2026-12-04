@@ -32,6 +32,15 @@ public class GrabHandoverTests {
     public void Starts_over_when_its_runner_was_held(bool grabCapable, bool runnerHeld, bool fresh) =>
         Assert.Equal(fresh, GrabHandover.StartsOver(grabCapable, runnerHeld));
 
+    // a barnacle's death is its FSM's (Death, then an empty Die): its health manager never says dead, its hp is spent
+    [Theory]
+    [InlineData(false, 35, false)]
+    [InlineData(true, 0, true)]
+    [InlineData(false, 0, true)]
+    [InlineData(false, -964, true)]
+    public void Done_when_dead_or_spent(bool dead, int hp, bool done) =>
+        Assert.Equal(done, GrabHandover.Done(dead, hp));
+
     // what the runner says of its hero: a door or warp out also takes control, and is no grab; while leaving or dying
     // the word said before stands, so one who leaves or dies held is still held (null: say nothing new)
     [Theory]

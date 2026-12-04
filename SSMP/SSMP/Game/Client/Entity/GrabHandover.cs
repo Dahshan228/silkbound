@@ -36,6 +36,12 @@ internal static class GrabHandover {
     public static bool StartsOver(bool grabCapable, bool runnerHeld) => grabCapable && runnerHeld;
 
     /// <summary>
+    /// Whether it is done with: dead, or its hp spent (a barnacle dies by its FSM, its health manager never says dead).
+    /// Never handed again.
+    /// </summary>
+    public static bool Done(bool dead, int hp) => dead || hp <= 0;
+
+    /// <summary>
     /// What a runner says of its hero for <see cref="StartsOver"/>: held when its control is taken. Leaving (a door or
     /// warp also takes control, and is no grab) or dying says nothing new (null), so the word before stands: one who
     /// leaves or dies held is still held.
