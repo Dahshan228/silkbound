@@ -760,4 +760,208 @@ internal static partial class EntityFsmActions {
     }
 
     #endregion
+
+    // (Silkbound) The enemy sounds below were played in the scene host's game only: the room scan of 2026-12-01
+    // (.superpowers\unsupported.txt) found them in enemy FSMs with no copy of their own, so the friend heard none of them.
+    // A start-up state's action comes with no data (EntityInitializer, for every copy): skipped, or it would sound in
+    // every game.
+
+    #region PlayAudioEventRandomBool
+
+    /// <summary>Builds network data from the FSM action: sent only when the scene host's played (its bool on).</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayAudioEventRandomBool action) =>
+        action.doPlay.Value;
+
+    /// <summary>
+    /// Applies network data to the FSM action: the sound at the copy, its bool held on for the play (the copy's own
+    /// variables are not the scene host's). The clip is this game's own pick.
+    /// </summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayAudioEventRandomBool action) {
+        if (data == null) {
+            return;
+        }
+
+        var doPlay = action.doPlay.Value;
+        action.doPlay.Value = true;
+        try {
+            action.OnEnter();
+        } finally {
+            action.doPlay.Value = doPlay;
+        }
+    }
+
+    #endregion
+
+    #region AudioPlayRandomSingle
+
+    /// <summary>Builds network data from the FSM action: the pitch the scene host's action gave the source.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomSingle action) {
+        var target = action.gameObject.Value;
+        var source = target == null ? null : target.GetComponent<AudioSource>();
+        if (source == null || action.audioClip.Value is not AudioClip) {
+            return false;
+        }
+
+        data.Packet.Write(source.pitch);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action: the clip from the copy at the scene host's pitch.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomSingle action) {
+        if (data == null) {
+            return;
+        }
+
+        var pitch = data.Packet.ReadFloat();
+        var target = TargetOf(action.Fsm, action.gameObject);
+        var source = target == null ? null : target.GetComponent<AudioSource>();
+        if (source == null || action.audioClip.Value is not AudioClip clip) {
+            return;
+        }
+
+        source.pitch = pitch;
+        source.PlayOneShot(clip);
+    }
+
+    #endregion
+
+    #region AudioPlayRandomVoiceFromTableBool
+
+    /// <summary>Builds network data from the FSM action: the scene host's pick, sent only when its bool let it play.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomVoiceFromTableBool action) =>
+        action.activeBool.Value && WritePick(data, action.audioClipTable.Value as RandomAudioClipTable);
+
+    /// <summary>Applies network data to the FSM action: the scene host's voice from the copy, its bool held on for it.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomVoiceFromTableBool action) {
+        if (data == null) {
+            return;
+        }
+
+        var active = action.activeBool.Value;
+        action.activeBool.Value = true;
+        try {
+            PlayWithPick(data, action.audioClipTable.Value as RandomAudioClipTable, action.OnEnter);
+        } finally {
+            action.activeBool.Value = active;
+        }
+    }
+
+    #endregion
+
+    #region PlayRandomAudioClipTableV3
+
+    /// <summary>Builds network data from the FSM action: the scene host's pick from the table.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayRandomAudioClipTableV3 action) =>
+        WritePick(data, action.Table.Value as RandomAudioClipTable);
+
+    /// <summary>Applies network data to the FSM action: the scene host's sound from the table, as V2.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayRandomAudioClipTableV3 action) {
+        if (data == null) {
+            return;
+        }
+
+        PlayWithPick(data, action.Table.Value as RandomAudioClipTable, action.OnEnter);
+    }
+
+    #endregion
+
+    #region PlayEnemySingAudio
+
+    /// <summary>Builds network data from the FSM action: the scene host's pick from the song table and its pitch.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayEnemySingAudio action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var source = target == null ? null : target.GetComponent<AudioSource>();
+        if (source == null || action.singAudioTable == null) {
+            return false;
+        }
+
+        WritePick(data, action.singAudioTable);
+        data.Packet.Write(source.pitch);
+        return true;
+    }
+
+    /// <summary>
+    /// Applies network data to the FSM action: the copy sings the scene host's clip at its pitch, as the game's action
+    /// does, and stops when the scene host's state ends (the action's exit).
+    /// </summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayEnemySingAudio action) {
+        if (data == null) {
+            return;
+        }
+
+        var table = action.singAudioTable;
+        var target = TargetOf(action.Fsm, action.gameObject);
+        var source = target == null ? null : target.GetComponent<AudioSource>();
+        if (source == null || table == null) {
+            return;
+        }
+
+        PlayWithPick(data, table, () => {
+            source.clip = table.SelectClip(forcePlay: true);
+            source.pitch = data.Packet.ReadFloat();
+            source.Stop();
+            source.time = Random.Range(0f, 0.2f);
+            source.Play();
+        });
+
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            ExitAction = () => {
+                if (source != null) {
+                    source.Stop();
+                }
+            }
+        }.Register();
+    }
+
+    #endregion
+
+    #region FadeAudioV2
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FadeAudioV2 action) => true;
+
+    /// <summary>
+    /// Applies network data to the FSM action: the source's volume goes from the start volume to the end one over the
+    /// fade time, as the game's action fades it, and is set to the end one at the state's end when the action says so.
+    /// </summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FadeAudioV2 action) {
+        var target = TargetOf(action.Fsm, action.Target);
+        var source = target == null ? null : target.GetComponent<AudioSource>();
+        if (source == null) {
+            return;
+        }
+
+        var start = action.StartVolume.IsNone ? source.volume : action.StartVolume.Value;
+        var end = action.EndVolume.Value;
+        var time = action.Time.Value;
+        var setOnExit = action.SetOnExit.Value;
+        source.volume = start;
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Fade()),
+            ExitAction = () => {
+                if (setOnExit && source != null) {
+                    source.volume = end;
+                }
+            }
+        }.Register();
+        return;
+
+        IEnumerator Fade() {
+            var from = Time.timeAsDouble;
+            while (source != null && time > 0f && Time.timeAsDouble < from + time) {
+                source.volume = Mathf.Lerp(start, end, (float) ((Time.timeAsDouble - from) / time));
+                yield return null;
+            }
+
+            if (source != null) {
+                source.volume = end;
+            }
+        }
+    }
+
+    #endregion
 }
