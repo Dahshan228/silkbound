@@ -1106,7 +1106,8 @@ internal class SaveManager {
         }
 
         // If we should do the scene host check and the player is not scene host, skip sending
-        if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost) {
+        // (Silkbound) unless this game runs the enemy the item is: its kill was made here (grab hand-over)
+        if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost && !_entityManager.RunsHanded(itemData.Id)) {
             Logger.Info(
                 $"Not scene host, not sending persistent bool save update ({itemData.Id}, {itemData.SceneName})"
             );
@@ -1204,7 +1205,8 @@ internal class SaveManager {
                     varProps.Sync
                 ) {
                     // If we should do the scene host check and the player is not scene host, skip sending
-                    if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost) {
+                    if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost &&
+                        !_entityManager.RunsHanded(itemData.Id)) {
                         Logger.Info(
                             $"Not scene host, not sending persistent int save update ({itemData.Id}, {itemData.SceneName})"
                         );

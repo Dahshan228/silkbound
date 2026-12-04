@@ -222,6 +222,13 @@ internal class EntityManager {
         RequestRunner(entity, to);
     }
 
+    /// <summary>
+    /// (Silkbound) Whether this game was handed an entity whose original has this name: its own save state (a kill
+    /// flag) is this game's to send, as the scene host's is for the rest.
+    /// </summary>
+    internal bool RunsHanded(string objectName) => _runners.Any(r => r.Value.Kind == EntityRunners.YouRun &&
+        _entities.TryGetValue(r.Key, out var entity) && entity.Object.Host != null && entity.Object.Host.name == objectName);
+
     /// <summary>(Silkbound) The entities handed on, for the probe: "id:Type:host|you|player N" joined by spaces.</summary>
     internal string DescribeRunners() => string.Join(" ", _runners
         .Where(r => _entities.ContainsKey(r.Key))
