@@ -183,8 +183,9 @@ internal class EntityManager {
                 continue;
             }
 
+            // a barnacle's hold takes input without relinquishing control: either one is held
             var controller = HeroController.instance;
-            var held = controller.controlReqlinquished;
+            var held = controller.controlReqlinquished || !controller.acceptingInput;
             var heldWord = GrabHandover.HeldWord(held,
                 controller.cState.transitioning || global::GameManager.instance.IsInSceneTransition,
                 controller.cState.dead);
