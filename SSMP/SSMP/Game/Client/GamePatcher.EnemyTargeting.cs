@@ -145,6 +145,9 @@ internal partial class GamePatcher {
             : null;
     }
 
+    /// <summary>(Silkbound) The player an enemy picks now, for its hand-over to that player's game (EntityManager).</summary>
+    internal static GameObject? ApprovedTargetOf(GameObject enemy) => GetApprovedEnemyTarget(enemy);
+
     /// <summary>
     /// Stores the approved multiplayer target for an enemy.
     /// </summary>

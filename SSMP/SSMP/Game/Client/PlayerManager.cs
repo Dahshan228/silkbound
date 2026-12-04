@@ -356,6 +356,15 @@ internal class PlayerManager : IPlayerManager {
         return playerData.PlayerObject;
     }
 
+    /// <summary>(Silkbound) The ID of the remote player whose figure this is, or null.</summary>
+    public ushort? PlayerIdOf(GameObject figureRoot) {
+        foreach (var playerData in _playerData.Values) {
+            if (playerData.IsInLocalScene && playerData.PlayerObject == figureRoot) return playerData.Id;
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Callback method for when the local user disconnects. Will reset all player related things
     /// to their default values.
