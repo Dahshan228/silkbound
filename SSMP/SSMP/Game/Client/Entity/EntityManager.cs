@@ -229,11 +229,22 @@ internal class EntityManager {
     internal bool RunsHanded(string objectName) => _runners.Any(r => r.Value.Kind == EntityRunners.YouRun &&
         _entities.TryGetValue(r.Key, out var entity) && entity.Object.Host != null && entity.Object.Host.name == objectName);
 
-    /// <summary>(Silkbound) The entities handed on, for the probe: "id:Type:host|you|player N" joined by " ; ".</summary>
-    internal string DescribeRunners() => string.Join(" ; ", _runners
-        .Where(r => _entities.ContainsKey(r.Key))
-        .Select(r => $"{r.Key}:{_entities[r.Key].Type}:" +
-                     (r.Value.Kind == EntityRunners.YouRun ? "you" : r.Value.Runner == EntityRunners.SceneHost ? "host" : "player " + r.Value.Runner)));
+    /// <summary>
+    /// (Silkbound) The awake grab enemies, for the probe: "id:Type:host|you|player N@x,y" joined by " ; " (where this
+    /// game shows it: its original if it runs it, else its copy).
+    /// </summary>
+    internal string DescribeRunners() => string.Join(" ; ", _entities.Values
+        .Where(entity => entity.IsGrabCapable)
+        .Select(entity => (entity, shown: Runs(entity) ? entity.Object.Host : entity.Object.Client))
+        .Where(pair => pair.shown != null && pair.shown.activeInHierarchy)
+        .Select(pair => {
+            var (kind, runner, _) = _runners.TryGetValue(pair.entity.Id, out var known)
+                ? known
+                : (EntityRunners.HostRuns, EntityRunners.SceneHost, 0u);
+            var who = kind == EntityRunners.YouRun ? "you" : runner == EntityRunners.SceneHost ? "host" : "player " + runner;
+            var at = pair.shown.transform.position;
+            return FormattableString.Invariant($"{pair.entity.Id}:{pair.entity.Type}:{who}@{at.x:0.0},{at.y:0.0}");
+        }));
 
     public EntityManager(NetClient netClient) {
         _netClient = netClient;
