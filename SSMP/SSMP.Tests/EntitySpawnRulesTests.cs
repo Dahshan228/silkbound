@@ -8,6 +8,7 @@ public class EntitySpawnRulesTests {
     [InlineData("WoodWasp", "Shellwood Wasp")]
     [InlineData("Gloomsac", "Gloomfly")]
     [InlineData("GloomflyCocoon", null)]
+    [InlineData("SongAutomatonTiny", "Song Automaton Tiny")]
     [InlineData("ShellwoodHive", null)]
     [InlineData("MossBoneCocoon", null)]
     public void Only_supported_spawn_types_choose_their_native_prefab(string type, string? expected) =>
@@ -18,6 +19,7 @@ public class EntitySpawnRulesTests {
     [InlineData("WoodWasp", true, false)]
     [InlineData("Gloomsac", false, true)]
     [InlineData("Gloomsac", true, false)]
+    [InlineData("SongAutomatonTiny", false, true)]
     [InlineData("GrassBall", false, false)]
     [InlineData("ShellwoodHive", false, false)]
     public void Only_early_created_wasps_and_gloomflies_wait_for_the_room_role(string type, bool known, bool expected) =>

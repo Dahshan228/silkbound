@@ -49,7 +49,7 @@ internal static class EntitySpawner {
                         };
 
                         if (prefab != null && prefab.name.Equals(prefabName, StringComparison.OrdinalIgnoreCase)) {
-                            return spawnedType is EntityType.WoodWasp or EntityType.Gloomsac
+                            return spawnedType is EntityType.WoodWasp or EntityType.Gloomsac or EntityType.SongAutomatonTiny
                                 ? UnityEngine.Object.Instantiate(prefab, Vector3.zero, Quaternion.identity)
                                 : prefab.Spawn(Vector3.zero, Quaternion.identity);
                         }
@@ -62,7 +62,7 @@ internal static class EntitySpawner {
                     continue;
                 }
 
-                return spawnedType is EntityType.WoodWasp or EntityType.Gloomsac
+                return spawnedType is EntityType.WoodWasp or EntityType.Gloomsac or EntityType.SongAutomatonTiny
                     ? UnityEngine.Object.Instantiate(prefab, Vector3.zero, Quaternion.identity)
                     : prefab.Spawn(Vector3.zero, Quaternion.identity);
             }

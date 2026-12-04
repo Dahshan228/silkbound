@@ -12,6 +12,8 @@ public class TrapRegistryTests {
     [InlineData("ShellwoodHive", "Control", "Shellwood Hive", "DAMAGE EFFECTS")]
     // Abyss_02/02b/05/13: the cocoons that pre-create their Gloomflies, as a hive does its wasps
     [InlineData("GloomflyCocoon", "Gloomfly Cocoon", null, "Control")]
+    // Hang_02 and the Song Knight's rooms: the three minions a Song Pilgrim Maestro creates in its start-up
+    [InlineData("SongAutomatonTiny", "Song Automaton Tiny", null, "Control")]
     public void Native_trap_bodies_have_scoped_registry_entries(string type, string body, string? parent, string fsm) {
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "entity-registry.json")));
         var entry = Assert.Single(json.RootElement.EnumerateArray().Where(e => e.GetProperty("type").GetString() == type));
@@ -28,5 +30,6 @@ public class TrapRegistryTests {
         Assert.Equal((int)EntityType.GrassBall + 1, (int)Enum.Parse<EntityType>("MossBoneCocoon"));
         Assert.Equal((int)EntityType.GrassBall + 2, (int)Enum.Parse<EntityType>("ShellwoodHive"));
         Assert.Equal((int)EntityType.GrandMotherSilkFinger + 1, (int)Enum.Parse<EntityType>("GloomflyCocoon"));
+        Assert.Equal((int)EntityType.GrandMotherSilkFinger + 2, (int)Enum.Parse<EntityType>("SongAutomatonTiny"));
     }
 }
