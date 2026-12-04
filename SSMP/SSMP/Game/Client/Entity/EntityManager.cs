@@ -171,7 +171,7 @@ internal class EntityManager {
                 continue;
             }
 
-            var target = PlayerTargetRegistry.GetTrackedPlayerRoot(GamePatcher.ApprovedTargetOf(entity.Object.Host));
+            var target = PlayerTargetRegistry.GetTrackedPlayerRoot(GamePatcher.PickOf(entity.Object.Host));
             if (IsSceneHost) {
                 if ((target != null && target != hero ? PlayerIdOf?.Invoke(target) : null) is not { } id) {
                     _picked.Remove(entity.Id);
