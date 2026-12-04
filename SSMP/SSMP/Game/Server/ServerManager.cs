@@ -1851,13 +1851,6 @@ internal abstract class ServerManager : IServerManager {
         ProcessPlayerDisconnect(id, true);
     }
 
-    /// <summary>
-    /// Execute a given action by passing the ID of each player that is in the same scene as the given
-    /// scene name except for the source ID.
-    /// </summary>
-    /// <param name="sourceId">The ID of the source player.</param>
-    /// <param name="sceneName">The name of the scene to send to.</param>
-    /// <param name="dataAction">The action to execute with each ID.</param>
     /// <summary>(Silkbound) The scene host of a scene, or <see cref="EntityRunners.SceneHost"/> when it has none.</summary>
     private ushort SceneHostOf(string sceneName) {
         foreach (var (key, data) in _playerData) {
@@ -1920,6 +1913,13 @@ internal abstract class ServerManager : IServerManager {
         entityData.GenericData.Add(Answer(entityData.Runner == null ? EntityRunners.HostRuns : EntityRunners.OtherRuns));
     }
 
+    /// <summary>
+    /// Execute a given action by passing the ID of each player that is in the same scene as the given
+    /// scene name except for the source ID.
+    /// </summary>
+    /// <param name="sourceId">The ID of the source player.</param>
+    /// <param name="sceneName">The name of the scene to send to.</param>
+    /// <param name="dataAction">The action to execute with each ID.</param>
     private void SendDataInSameScene(ushort sourceId, string sceneName, Action<ushort> dataAction) {
         foreach (var idPlayerDataPair in _playerData) {
             // Skip sending to same ID
