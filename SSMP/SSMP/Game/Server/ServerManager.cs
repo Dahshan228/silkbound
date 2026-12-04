@@ -1021,6 +1021,11 @@ internal abstract class ServerManager : IServerManager {
             _entityData[serverEntityKey] = entityData;
         }
 
+        // (Silkbound) once handed, only the game that runs it moves it: a late packet of the one before is dropped
+        if (!RelaysFromRunner(id, playerData.CurrentScene, entityData)) {
+            return;
+        }
+
         if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Position)) {
             SendDataInSameScene(
                 id,
@@ -1097,7 +1102,11 @@ internal abstract class ServerManager : IServerManager {
             _entityData[serverEntityKey] = entityData;
         }
 
-        if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Active)) {
+        // (Silkbound) what only the entity's runner may send (EntityRunners): its active state, FSM states, clips, healing
+        var relays = RelaysFromRunner(id, playerData.CurrentScene, entityData);
+        var isRunner = entityData.Runner is { } runner ? runner == id : playerData.IsSceneHost;
+
+        if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Active) && relays) {
             SendDataInSameScene(
                 id,
                 playerData.CurrentScene,
@@ -1118,11 +1127,16 @@ internal abstract class ServerManager : IServerManager {
             foreach (var updateData in entityUpdate.GenericData) {
                 updateData.SenderId = id;
 
+                if (updateData.Type == EntityComponentType.Runner) {
+                    HandleRunnerRequest(id, playerData, entityUpdate.Id, entityData, updateData);
+                    continue;
+                }
+
                 if (updateData.Type == EntityComponentType.ChildAnimation &&
-                    (!playerData.IsSceneHost || updateData.Packet.Length != 8)) continue;
+                    (!isRunner || updateData.Packet.Length != 8)) continue;
 
                 if (updateData.Type == EntityComponentType.Health &&
-                    !playerData.IsSceneHost &&
+                    !isRunner &&
                     IsHealingHealthUpdate(updateData)) {
                     Logger.Info(
                         $"Ignoring non-host health increase for entity {entityUpdate.Id} from player {id} in scene '{playerData.CurrentScene}'"
@@ -1182,7 +1196,7 @@ internal abstract class ServerManager : IServerManager {
             }
         }
 
-        if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.HostFsm)) {
+        if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.HostFsm) && relays) {
             foreach (var (fsmIndex, data) in entityUpdate.HostFsmData) {
                 if (!entityData.HostFsmData.TryGetValue(fsmIndex, out var existingData)) {
                     existingData = new EntityHostFsmData();
@@ -1305,6 +1319,18 @@ internal abstract class ServerManager : IServerManager {
             // In case there were no other players to make scene host, we still need to reset the leaving
             // player's status of scene host
             playerData.IsSceneHost = false;
+
+            // (Silkbound) the entities the leaver ran, or that the new scene host ran, go back to "the scene host"
+            if (!isSceneNowEmpty) {
+                ushort? newSceneHost = scenePlayers.Where(p => p.Value.IsSceneHost).Select(p => (ushort?) p.Key).FirstOrDefault();
+                foreach (var (key, data) in _entityData) {
+                    if (key.Scene != sceneName || !EntityRunners.ResetsOnLeave(id, data.Runner, newSceneHost)) continue;
+                    data.Runner = null;
+                    BumpRunnerEpoch(sceneName, data);
+                    Logger.Info($"Entity {key.EntityId} in {sceneName} back to the scene host: player {id} left");
+                    SendRunner(sceneName, key.EntityId, data);
+                }
+            }
 
             // If the scene is now empty, we can remove all data from stored entities in that scene
             if (isSceneNowEmpty) {
@@ -1833,6 +1859,68 @@ internal abstract class ServerManager : IServerManager {
     /// <param name="sourceId">The ID of the source player.</param>
     /// <param name="sceneName">The name of the scene to send to.</param>
     /// <param name="dataAction">The action to execute with each ID.</param>
+    /// <summary>(Silkbound) The scene host of a scene, or <see cref="EntityRunners.SceneHost"/> when it has none.</summary>
+    private ushort SceneHostOf(string sceneName) {
+        foreach (var (key, data) in _playerData) {
+            if (data.IsSceneHost && data.CurrentScene == sceneName) return key;
+        }
+
+        return EntityRunners.SceneHost;
+    }
+
+    /// <summary>(Silkbound) Whether an update only an entity's runner may send is passed on from this player.</summary>
+    private bool RelaysFromRunner(ushort id, string sceneName, ServerEntityData entityData) =>
+        entityData.RunnerEpoch == 0 ||
+        EntityRunners.RelaysFrom(id, entityData.Runner, entityData.RunnerEpoch, SceneHostOf(sceneName));
+
+    /// <summary>
+    /// (Silkbound) A game asks to hand the entity it runs to another player, or back to the scene host (a grab enemy:
+    /// docs/superpowers/specs/2026-12-04-grab-handover-design.md). Taken only from the entity's runner; every game in the
+    /// room is told the outcome either way, the asker too (it let the entity go when it asked and takes it back if refused).
+    /// </summary>
+    private void HandleRunnerRequest(ushort id, ServerPlayerData playerData, ushort entityId, ServerEntityData entityData,
+        EntityNetworkData request) {
+        var requested = new Packet(request.Packet.ToArray()).ReadUShort();
+        var scene = playerData.CurrentScene;
+        var inScene = _playerData.TryGetValue(requested, out var requestedData) && requestedData.CurrentScene == scene;
+        if (EntityRunners.Accepts(id, entityData.Runner, SceneHostOf(scene), requested, inScene)) {
+            entityData.Runner = requested == EntityRunners.SceneHost ? null : requested;
+            BumpRunnerEpoch(scene, entityData);
+            Logger.Info($"Entity {entityId} in {scene} now run by {entityData.Runner?.ToString() ?? "the scene host"} " +
+                        $"(asked by {id}, epoch {entityData.RunnerEpoch})");
+        } else {
+            Logger.Info($"Entity {entityId} in {scene}: {id} may not hand it to {requested}");
+        }
+
+        SendRunner(scene, entityId, entityData);
+    }
+
+    /// <summary>(Silkbound) A new runner epoch, above the scene's host epoch and the entity's last one.</summary>
+    private void BumpRunnerEpoch(string sceneName, ServerEntityData entityData) =>
+        entityData.RunnerEpoch = System.Math.Max(_sceneHostEpochs.GetOrAdd(sceneName, 0u), entityData.RunnerEpoch) + 1;
+
+    /// <summary>
+    /// (Silkbound) Tells every game in the scene who runs the entity, each its own way (the scene host, you, player N),
+    /// and keeps the answer for a game that comes in later (never its runner: a player's runs end when they leave).
+    /// </summary>
+    private void SendRunner(string sceneName, ushort entityId, ServerEntityData entityData) {
+        EntityNetworkData Answer(byte kind) {
+            var data = new EntityNetworkData { Type = EntityComponentType.Runner };
+            data.Packet.Write(kind);
+            data.Packet.Write(entityData.Runner ?? EntityRunners.SceneHost);
+            data.Packet.Write(entityData.RunnerEpoch);
+            return data;
+        }
+
+        foreach (var (key, data) in _playerData) {
+            if (data.CurrentScene != sceneName) continue;
+            _netServer.GetUpdateManagerForClient(key)?.AddEntityData(entityId, [Answer(EntityRunners.KindFor(key, entityData.Runner))]);
+        }
+
+        entityData.GenericData.RemoveAll(d => d.Type == EntityComponentType.Runner);
+        entityData.GenericData.Add(Answer(entityData.Runner == null ? EntityRunners.HostRuns : EntityRunners.OtherRuns));
+    }
+
     private void SendDataInSameScene(ushort sourceId, string sceneName, Action<ushort> dataAction) {
         foreach (var idPlayerDataPair in _playerData) {
             // Skip sending to same ID
