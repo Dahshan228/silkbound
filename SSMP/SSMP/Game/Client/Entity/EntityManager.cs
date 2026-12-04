@@ -200,12 +200,12 @@ internal class EntityManager {
 
     /// <summary>
     /// (Silkbound) Hands an entity on with the entities its original holds or is held by (a boss's parts), so one game
-    /// runs them all. A scene root holding it does not count: rooms group unrelated enemies under one object.
+    /// runs them all. A scene root holding it does not count (rooms group unrelated enemies under one object); its own
+    /// parts always do.
     /// </summary>
     private void HandWithFamily(Entity entity, ushort to) {
         var own = entity.Object.Host.transform;
         static bool Holds(Transform holder, Transform held) {
-            if (holder.parent == null) return false;
             for (var parent = held.parent; parent != null; parent = parent.parent) {
                 if (parent == holder) return true;
             }
@@ -216,7 +216,7 @@ internal class EntityManager {
         foreach (var other in _entities.Values.ToList()) {
             if (other == entity || other.Object.Host == null || !Runs(other)) continue;
             var theirs = other.Object.Host.transform;
-            if (Holds(own, theirs) || Holds(theirs, own)) RequestRunner(other, to);
+            if (Holds(own, theirs) || theirs.parent != null && Holds(theirs, own)) RequestRunner(other, to);
         }
 
         RequestRunner(entity, to);
