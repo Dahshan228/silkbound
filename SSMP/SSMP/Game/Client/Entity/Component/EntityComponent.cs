@@ -78,6 +78,15 @@ internal abstract class EntityComponent {
     }
 
     /// <summary>
+    /// (Silkbound) This game ran the entity and now follows another game's run of it (Entity.MakeFollower): as a scene
+    /// client from here, with the new runner's epoch.
+    /// </summary>
+    public virtual void MakeFollower(uint epoch) {
+        IsControlled = true;
+        InitializeClient(epoch);
+    }
+
+    /// <summary>
     /// Performs periodic update polling for host components.
     /// </summary>
     public virtual void OnUpdate() {

@@ -1634,7 +1634,16 @@ internal class ThrownComponent : EntityComponent {
         }
 
         _stillBodies.Clear();
+        SwapsLooks(letGo: true);
+    }
 
+    /// <summary>
+    /// (Silkbound) The reverse of <see cref="HandsOver"/>, as this game hands the enemy to another player's game: the
+    /// room's own objects give what they show back to SSMP's copies and rest.
+    /// </summary>
+    internal void TakesBack() => SwapsLooks(letGo: false);
+
+    private void SwapsLooks(bool letGo) {
         foreach (var number in _stageCopies.Keys) {
             if (!_stage.TryGetValue(number, out var stage) || !_copySide.TryGetValue(number, out var own) ||
                 stage.GameObject == null || own.GameObject == null || own.GameObject == stage.GameObject) {
@@ -1642,7 +1651,7 @@ internal class ThrownComponent : EntityComponent {
             }
 
             var room = stage.GameObject;
-            if (own.LetGo && room.transform.parent != null) {
+            if (letGo && own.LetGo && room.transform.parent != null) {
                 room.transform.SetParent(null, true);
             }
 

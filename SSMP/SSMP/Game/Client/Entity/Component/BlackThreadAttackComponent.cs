@@ -103,6 +103,15 @@ internal class BlackThreadAttackComponent : EntityComponent {
     }
 
     /// <summary>
+    /// (Silkbound) What this game saw of another's threading before it ran the enemy is stale now: a hand-back keeps
+    /// the original's own unless the runner sends its threading meanwhile.
+    /// </summary>
+    public override void MakeFollower(uint epoch) {
+        _seen = null;
+        base.MakeFollower(epoch);
+    }
+
+    /// <summary>
     /// A takeover (this game followed the enemy and now runs it): the original SSMP shows again takes the threading the
     /// copy showed (<see cref="Follow"/>), not a roll of this game's own (and no second doubling of the health the copy
     /// already had). Before its first Start (the usual case: an original stays off while this game follows) its own set-up

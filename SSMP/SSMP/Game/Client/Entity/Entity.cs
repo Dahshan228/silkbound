@@ -103,6 +103,12 @@ internal class Entity {
     public HostClientPair<GameObject> Object { get; }
 
     /// <summary>
+    /// (Silkbound) Whether one of the original's FSMs (its parts' too) asks the local hero whether it can be grabbed
+    /// (<see cref="GrabHandover.IsGrabCheck"/>): such an enemy goes to the player it picks (EntityManager).
+    /// </summary>
+    public bool IsGrabCapable { get; }
+
+    /// <summary>
     /// Gets the list of PlayMaker FSMs on the host game object.
     /// </summary>
     public List<PlayMakerFSM> HostFsms => _fsms.Host;
@@ -322,6 +328,8 @@ internal class Entity {
         foreach (var fsm in _fsms.Host) {
             ProcessHostFsm(fsm);
         }
+
+        IsGrabCapable = HasGrabCheck(Object.Host);
 
         // Remove all components that (re-)activate FSMs
         foreach (var fsmActivator in Object.Client.GetComponents<FSMActivator>()) {
@@ -1645,6 +1653,80 @@ internal class Entity {
 
         foreach (var component in _components.Values) {
             component.InitializeHost(sceneHostEpoch);
+        }
+    }
+
+    /// <summary>(Silkbound) Whether an FSM of the object or its parts holds a grab check (GrabHandover).</summary>
+    private static bool HasGrabCheck(GameObject original) {
+        try {
+            return original.GetComponentsInChildren<PlayMakerFSM>(true)
+                .SelectMany(fsm => fsm.FsmStates)
+                .SelectMany(state => state.Actions ?? [])
+                .Any(action => action != null && GrabHandover.IsGrabCheck(action.GetType().Name,
+                    (action as CallMethodProper)?.behaviour?.Value, (action as CallMethodProper)?.methodName?.Value));
+        } catch (Exception e) {
+            Logger.Debug($"(coop) grab check scan of {original.name} failed: {e.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// (Silkbound) The reverse of <see cref="MakeHost"/>: this game ran the entity and now follows another game's run of
+    /// it (a grab enemy handed to the player it picked, docs/superpowers/specs/2026-12-04-grab-handover-design.md). The
+    /// copy takes the original's place, clip, parts and active state; the original is hidden with its FSM states kept
+    /// for a later takeover; the components follow from here.
+    /// </summary>
+    public void MakeFollower(uint epoch) {
+        if (Object.Client == null || Object.Host == null) {
+            Logger.Warn($"Entity {Id} ({Type}) can't follow: {(Object.Host == null ? "its original" : "its copy")} is gone");
+            return;
+        }
+
+        LetGoBones();
+        ResetChildAnimation(epoch);
+
+        var copy = Object.Client.transform;
+        var original = Object.Host.transform;
+        if (_hasParent) {
+            copy.localPosition = original.localPosition;
+            copy.localScale = original.localScale;
+        } else {
+            copy.position = original.position;
+            copy.localScale = original.lossyScale;
+            // from here, not gliding from where the copy was last shown
+            if (Object.Client.TryGetComponent<PredictiveInterpolation>(out var interpolation)) {
+                interpolation.SetNewState(original.position, isTeleport: true);
+            }
+        }
+
+        // the last state the original was in, so a takeover back starts there
+        for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
+            var fsm = _fsms.Host[fsmIndex];
+            var snapshot = _fsmSnapshots[fsmIndex];
+            snapshot.CurrentState = fsm.ActiveStateName;
+            for (var i = 0; i < snapshot.Floats.Length; i++) snapshot.Floats[i] = fsm.FsmVariables.FloatVariables[i].Value;
+            for (var i = 0; i < snapshot.Ints.Length; i++) snapshot.Ints[i] = fsm.FsmVariables.IntVariables[i].Value;
+            for (var i = 0; i < snapshot.Bools.Length; i++) snapshot.Bools[i] = fsm.FsmVariables.BoolVariables[i].Value;
+            for (var i = 0; i < snapshot.Strings.Length; i++) snapshot.Strings[i] = fsm.FsmVariables.StringVariables[i].Value;
+            for (var i = 0; i < snapshot.Vector2s.Length; i++) snapshot.Vector2s[i] = fsm.FsmVariables.Vector2Variables[i].Value;
+            for (var i = 0; i < snapshot.Vector3s.Length; i++) snapshot.Vector3s[i] = fsm.FsmVariables.Vector3Variables[i].Value;
+        }
+
+        CopyPartsActive(original, copy);
+        Thrown?.TakesBack();
+
+        var active = Object.Host.activeSelf;
+        var clip = _animator.Host != null ? _animator.Host.CurrentClip : null;
+        Object.Client.SetActive(active);
+        if (clip != null && _animator.Client != null) {
+            LateUpdateAnimation(_animator.Client, clip.name, clip.wrapMode);
+        }
+
+        _isControlled = true;
+        Object.Host.SetActive(false);
+
+        foreach (var component in _components.Values) {
+            component.MakeFollower(epoch);
         }
     }
 
