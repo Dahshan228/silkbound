@@ -142,5 +142,11 @@ internal enum EntityComponentType : ushort {
     /// <summary>(Silkbound 0.3.27) An enemy's interaction prompts on or off (<see cref="InteractablesComponent"/>).</summary>
     Interactables,
     /// <summary>(Silkbound 0.3.27) A black-threaded enemy's attack or its cancel (<see cref="BlackThreadAttackComponent"/>).</summary>
-    BlackThreadAttack
+    BlackThreadAttack,
+    /// <summary>
+    /// (Silkbound) Who runs the entity: a runner's request to the server (ushort: the player, or
+    /// <see cref="SSMP.Game.Server.EntityRunners.SceneHost"/>), and the server's answer to each game (byte kind, ushort
+    /// runner, uint epoch).
+    /// </summary>
+    Runner
 }

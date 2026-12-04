@@ -53,6 +53,12 @@ internal class ServerEntityData {
     /// </summary>
     public Dictionary<byte, EntityHostFsmData> HostFsmData { get; }
 
+    /// <summary>(Silkbound) The player whose game runs the entity; null: the scene host (EntityRunners).</summary>
+    public ushort? Runner { get; set; }
+
+    /// <summary>(Silkbound) Bumped at each change of runner; 0: never handed.</summary>
+    public uint RunnerEpoch { get; set; }
+
     public ServerEntityData() {
         Scale = new EntityUpdate.ScaleData();
         GenericData = [];
