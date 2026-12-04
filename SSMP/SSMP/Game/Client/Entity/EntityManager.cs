@@ -162,8 +162,10 @@ internal class EntityManager {
         var hero = HeroController.instance.gameObject;
 
         foreach (var entity in _entities.Values.ToList()) {
+            // a dead one stays where it died: handed on, its corpse showed as a live copy in the other game (grab Kill)
             if (!entity.IsGrabCapable || entity.Object.Host == null || !entity.Object.Host.activeInHierarchy ||
-                !Runs(entity)) {
+                !Runs(entity) ||
+                entity.Object.Host.TryGetComponent<HealthManager>(out var health) && health.GetIsDead()) {
                 _picked.Remove(entity.Id);
                 _pickedMe.Remove(entity.Id);
                 continue;
@@ -230,13 +232,14 @@ internal class EntityManager {
         _entities.TryGetValue(r.Key, out var entity) && entity.Object.Host != null && entity.Object.Host.name == objectName);
 
     /// <summary>
-    /// (Silkbound) The awake grab enemies, for the probe: "id:Type:host|you|player N@x,y" joined by " ; " (where this
+    /// (Silkbound) The awake, living grab enemies, for the probe: "id:Type:host|you|player N@x,y" joined by " ; " (where this
     /// game shows it: its original if it runs it, else its copy).
     /// </summary>
     internal string DescribeRunners() => string.Join(" ; ", _entities.Values
         .Where(entity => entity.IsGrabCapable)
         .Select(entity => (entity, shown: Runs(entity) ? entity.Object.Host : entity.Object.Client))
-        .Where(pair => pair.shown != null && pair.shown.activeInHierarchy)
+        .Where(pair => pair.shown != null && pair.shown.activeInHierarchy &&
+                       !(pair.shown.TryGetComponent<HealthManager>(out var health) && health.GetIsDead()))
         .Select(pair => {
             var (kind, runner, _) = _runners.TryGetValue(pair.entity.Id, out var known)
                 ? known
