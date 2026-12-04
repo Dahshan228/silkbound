@@ -145,8 +145,12 @@ internal partial class GamePatcher {
             : null;
     }
 
-    /// <summary>(Silkbound) The player an enemy picks now, for its hand-over to that player's game (EntityManager).</summary>
-    internal static GameObject? ApprovedTargetOf(GameObject enemy) => GetApprovedEnemyTarget(enemy);
+    /// <summary>
+    /// (Silkbound) The player an enemy picks now, for its hand-over to that player's game (EntityManager): its approved
+    /// target, else the nearest player (a barnacle picks no one: its grab waits for whoever comes within reach).
+    /// </summary>
+    internal static GameObject? PickOf(GameObject enemy) =>
+        GetApprovedEnemyTarget(enemy) ?? PlayerTargetRegistry.GetNearestPlayer(enemy);
 
     /// <summary>
     /// Stores the approved multiplayer target for an enemy.
