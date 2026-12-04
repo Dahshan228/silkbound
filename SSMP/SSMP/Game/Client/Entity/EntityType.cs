@@ -260,5 +260,10 @@ internal enum EntityType {
     /// does its wasps. They matched the Gloomfly's entry, so the flies each game created stayed its own (the friend
     /// saw none of the host's).
     /// </summary>
-    GloomflyCocoon
+    GloomflyCocoon,
+    /// <summary>
+    /// (Silkbound 0.3.31) The three minions a Song Pilgrim Maestro creates in its start-up (Hang_02, the Song Knight's
+    /// rooms): each game created and ran its own.
+    /// </summary>
+    SongAutomatonTiny
 }

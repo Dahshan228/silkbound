@@ -5,6 +5,7 @@ public class NativeStartupTests {
     [Theory]
     [InlineData("ShellwoodHive", true)]
     [InlineData("GloomflyCocoon", true)]
+    [InlineData("Maestro", true)]
     [InlineData("Gloomsac", false)]
     [InlineData("MossBoneCocoon", false)]
     [InlineData("Brushflit", false)]
