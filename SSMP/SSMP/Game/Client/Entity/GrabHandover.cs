@@ -34,4 +34,12 @@ internal static class GrabHandover {
     /// state is a grab, and entering it would run that grab on the taking game's own hero.
     /// </summary>
     public static bool StartsOver(bool grabCapable, bool runnerHeld) => grabCapable && runnerHeld;
+
+    /// <summary>
+    /// What a runner says of its hero for <see cref="StartsOver"/>: held when its control is taken. Leaving (a door or
+    /// warp also takes control, and is no grab) or dying says nothing new (null), so the word before stands: one who
+    /// leaves or dies held is still held.
+    /// </summary>
+    public static bool? HeldWord(bool controlTaken, bool leaving, bool dead) =>
+        leaving || dead ? null : controlTaken;
 }

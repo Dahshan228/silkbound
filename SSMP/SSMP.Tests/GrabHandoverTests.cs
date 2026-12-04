@@ -32,6 +32,17 @@ public class GrabHandoverTests {
     public void Starts_over_when_its_runner_was_held(bool grabCapable, bool runnerHeld, bool fresh) =>
         Assert.Equal(fresh, GrabHandover.StartsOver(grabCapable, runnerHeld));
 
+    // what the runner says of its hero: a door or warp out also takes control, and is no grab; while leaving or dying
+    // the word said before stands, so one who leaves or dies held is still held (null: say nothing new)
+    [Theory]
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, false, true)]
+    [InlineData(true, true, false, null)]
+    [InlineData(false, true, false, null)]
+    [InlineData(true, false, true, null)]
+    public void Says_held_only_when_settled(bool controlTaken, bool leaving, bool dead, bool? said) =>
+        Assert.Equal(said, GrabHandover.HeldWord(controlTaken, leaving, dead));
+
     [Theory]
     [InlineData(1.9f, false, false)]
     [InlineData(2f, false, true)]
