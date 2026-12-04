@@ -157,5 +157,7 @@ internal enum EntityComponentType : ushort {
     /// <see cref="SSMP.Game.Server.EntityRunners.SceneHost"/>), and the server's answer to each game (byte kind, ushort
     /// runner, uint epoch).
     /// </summary>
-    Runner
+    Runner,
+    /// <summary>(Silkbound) Whether the hero of the game that runs a grab enemy is held (bool; GrabHandover.StartsOver).</summary>
+    RunnerHeld
 }

@@ -1135,6 +1135,9 @@ internal abstract class ServerManager : IServerManager {
                 if (updateData.Type == EntityComponentType.ChildAnimation &&
                     (!isRunner || updateData.Packet.Length != 8)) continue;
 
+                // (Silkbound) whether its runner's hero is held: the runner's word only
+                if (updateData.Type == EntityComponentType.RunnerHeld && !isRunner) continue;
+
                 if (updateData.Type == EntityComponentType.Health &&
                     !isRunner &&
                     IsHealingHealthUpdate(updateData)) {

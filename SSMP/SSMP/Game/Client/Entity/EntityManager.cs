@@ -133,9 +133,12 @@ internal class EntityManager {
 
         _runners[entity.Id] = (kind, runner, epoch);
         var runs = Runs(entity);
+        var fresh = StartsOver(entity);
+        _runnerHeld.Remove(entity.Id);
+        _sentHeld.Remove(entity.Id);
         Logger.Info($"(coop) runner: {entity.Id} {entity.Type} -> " +
                     $"{(kind == EntityRunners.YouRun ? "you" : runner == EntityRunners.SceneHost ? "host" : "player " + runner)} (epoch {epoch})");
-        if (runs && !ran) entity.MakeHost(epoch);
+        if (runs && !ran) entity.MakeHost(epoch, fresh);
         else if (!runs && ran) entity.MakeFollower(epoch);
         else if (!runs && (!had || epoch != was.Epoch)) entity.InitializeClient(epoch);
     }
@@ -149,6 +152,15 @@ internal class EntityManager {
     private readonly Dictionary<ushort, (ushort Player, float Since)> _picked = new();
     private readonly Dictionary<ushort, float> _pickedMe = new();
     private readonly Dictionary<ushort, (ushort Player, float At)> _handedBack = new();
+
+    // (Silkbound) whether the hero of the game that runs each grab enemy is held, as that game last said (a takeover
+    // after it left held starts the enemy over: GrabHandover.StartsOver), and what this game last said of its own
+    private readonly Dictionary<ushort, bool> _runnerHeld = new();
+    private readonly Dictionary<ushort, bool> _sentHeld = new();
+
+    /// <summary>(Silkbound) Whether a takeover of the entity starts it over (<see cref="GrabHandover.StartsOver"/>).</summary>
+    private bool StartsOver(Entity entity) =>
+        GrabHandover.StartsOver(entity.IsGrabCapable, _runnerHeld.TryGetValue(entity.Id, out var held) && held);
 
     /// <summary>
     /// (Silkbound) A grab enemy's grab asks only the local hero (docs/superpowers/specs/2026-12-04-grab-handover-design.md):
@@ -171,6 +183,14 @@ internal class EntityManager {
                 continue;
             }
 
+            var held = HeroController.instance.controlReqlinquished;
+            if (!_sentHeld.TryGetValue(entity.Id, out var said) || said != held) {
+                _sentHeld[entity.Id] = held;
+                var word = new EntityNetworkData { Type = EntityComponentType.RunnerHeld };
+                word.Packet.Write(held);
+                _netClient.UpdateManager.AddEntityData(entity.Id, word);
+            }
+
             var target = PlayerTargetRegistry.GetTrackedPlayerRoot(GamePatcher.PickOf(entity.Object.Host));
             if (IsSceneHost) {
                 if ((target != null && target != hero ? PlayerIdOf?.Invoke(target) : null) is not { } id) {
@@ -185,12 +205,12 @@ internal class EntityManager {
                 var sinceHandedBack = _handedBack.TryGetValue(entity.Id, out var back) && back.Player == id
                     ? now - back.At
                     : float.MaxValue;
-                if (!GrabHandover.HandsOver(now - picked.Since, sinceHandedBack)) continue;
+                if (!GrabHandover.HandsOver(now - picked.Since, sinceHandedBack, held)) continue;
                 _picked.Remove(entity.Id);
                 HandWithFamily(entity, id);
             } else {
                 if (target == hero || !_pickedMe.ContainsKey(entity.Id)) _pickedMe[entity.Id] = now;
-                if (!GrabHandover.HandsBack(now - _pickedMe[entity.Id], HeroController.instance.controlReqlinquished)) {
+                if (!GrabHandover.HandsBack(now - _pickedMe[entity.Id], held)) {
                     continue;
                 }
 
@@ -343,7 +363,8 @@ internal class EntityManager {
 
             // (coop) one entity's throw must not stop the takeover of the rest (and the retarget and the event below)
             try {
-                entity.MakeHost(sceneHostEpoch);
+                entity.MakeHost(sceneHostEpoch, StartsOver(entity));
+                _runnerHeld.Remove(id);
             } catch (Exception e) {
                 var name = entity.Object.Client != null ? entity.Object.Client.name
                     : entity.Object.Host != null ? entity.Object.Host.name : "both gone";
@@ -486,9 +507,14 @@ internal class EntityManager {
         }
 
         if (update.UpdateTypes.Contains(EntityUpdateType.Data)) {
-            // (Silkbound) who runs it is the entity manager's, applied after the data that came with it
+            // (Silkbound) who runs it, and whether that game's hero is held, are the entity manager's; the answers are
+            // applied after the data that came with them
+            foreach (var word in update.GenericData.Where(data => data.Type == EntityComponentType.RunnerHeld)) {
+                _runnerHeld[entity.Id] = new Packet(word.Packet.ToArray()).ReadBool();
+            }
+
             var answers = update.GenericData.FindAll(data => data.Type == EntityComponentType.Runner);
-            update.GenericData.RemoveAll(data => data.Type == EntityComponentType.Runner);
+            update.GenericData.RemoveAll(data => data.Type is EntityComponentType.Runner or EntityComponentType.RunnerHeld);
 
             // (coop) an update that waited seconds for its entity replays no followed throws (LateSpawns)
             var late = since is { } at && LateSpawns.Late(Time.unscaledTime - at);
@@ -784,6 +810,8 @@ internal class EntityManager {
         _picked.Clear();
         _pickedMe.Clear();
         _handedBack.Clear();
+        _runnerHeld.Clear();
+        _sentHeld.Clear();
         foreach (var entity in _entities.Values) entity.Destroy();
         _entities.Clear();
 

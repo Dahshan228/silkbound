@@ -1403,7 +1403,12 @@ internal class Entity {
     /// <summary>
     /// Makes the entity a host entity if the client user became the scene host.
     /// </summary>
-    public void MakeHost(uint sceneHostEpoch) {
+    /// <param name="fresh">
+    /// (Silkbound) Start its FSMs at their start states with the original's own variables, not the snapshot's: its
+    /// runner left while its hero was held, and the snapshot's grab state would grab this game's hero
+    /// (<see cref="GrabHandover.StartsOver"/>).
+    /// </param>
+    public void MakeHost(uint sceneHostEpoch, bool fresh = false) {
         LetGoBones();
         ResetChildAnimation(sceneHostEpoch);
         //Logger.Info($"Making entity ({Id}, {Type}) a host entity");
@@ -1481,6 +1486,15 @@ internal class Entity {
         // Make sure that the sprite animator doesn't play the default clip after enabling the object
         if (_animator.Host != null) {
             _animator.Host.playAutomatically = false;
+        }
+
+        if (fresh) {
+            SnapshotsFromOriginal();
+            foreach (var (fsm, snapshot) in _fsms.Host.Zip(_fsmSnapshots, (fsm, snapshot) => (fsm, snapshot))) {
+                snapshot.CurrentState = fsm.Fsm.StartState;
+            }
+
+            Logger.Info($"(coop) takeover of {Object.Host.name}: its runner left held, so it starts over");
         }
 
         //.Debug("  Restoring FSM variables from snapshots");
@@ -1670,6 +1684,21 @@ internal class Entity {
         }
     }
 
+    /// <summary>(Silkbound) Each FSM's snapshot takes the original's own state and variables as they are now.</summary>
+    private void SnapshotsFromOriginal() {
+        for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
+            var fsm = _fsms.Host[fsmIndex];
+            var snapshot = _fsmSnapshots[fsmIndex];
+            snapshot.CurrentState = fsm.ActiveStateName;
+            for (var i = 0; i < snapshot.Floats.Length; i++) snapshot.Floats[i] = fsm.FsmVariables.FloatVariables[i].Value;
+            for (var i = 0; i < snapshot.Ints.Length; i++) snapshot.Ints[i] = fsm.FsmVariables.IntVariables[i].Value;
+            for (var i = 0; i < snapshot.Bools.Length; i++) snapshot.Bools[i] = fsm.FsmVariables.BoolVariables[i].Value;
+            for (var i = 0; i < snapshot.Strings.Length; i++) snapshot.Strings[i] = fsm.FsmVariables.StringVariables[i].Value;
+            for (var i = 0; i < snapshot.Vector2s.Length; i++) snapshot.Vector2s[i] = fsm.FsmVariables.Vector2Variables[i].Value;
+            for (var i = 0; i < snapshot.Vector3s.Length; i++) snapshot.Vector3s[i] = fsm.FsmVariables.Vector3Variables[i].Value;
+        }
+    }
+
     /// <summary>
     /// (Silkbound) The reverse of <see cref="MakeHost"/>: this game ran the entity and now follows another game's run of
     /// it (a grab enemy handed to the player it picked, docs/superpowers/specs/2026-12-04-grab-handover-design.md). The
@@ -1700,17 +1729,7 @@ internal class Entity {
         }
 
         // the last state the original was in, so a takeover back starts there
-        for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
-            var fsm = _fsms.Host[fsmIndex];
-            var snapshot = _fsmSnapshots[fsmIndex];
-            snapshot.CurrentState = fsm.ActiveStateName;
-            for (var i = 0; i < snapshot.Floats.Length; i++) snapshot.Floats[i] = fsm.FsmVariables.FloatVariables[i].Value;
-            for (var i = 0; i < snapshot.Ints.Length; i++) snapshot.Ints[i] = fsm.FsmVariables.IntVariables[i].Value;
-            for (var i = 0; i < snapshot.Bools.Length; i++) snapshot.Bools[i] = fsm.FsmVariables.BoolVariables[i].Value;
-            for (var i = 0; i < snapshot.Strings.Length; i++) snapshot.Strings[i] = fsm.FsmVariables.StringVariables[i].Value;
-            for (var i = 0; i < snapshot.Vector2s.Length; i++) snapshot.Vector2s[i] = fsm.FsmVariables.Vector2Variables[i].Value;
-            for (var i = 0; i < snapshot.Vector3s.Length; i++) snapshot.Vector3s[i] = fsm.FsmVariables.Vector3Variables[i].Value;
-        }
+        SnapshotsFromOriginal();
 
         CopyPartsActive(original, copy);
         Thrown?.TakesBack();

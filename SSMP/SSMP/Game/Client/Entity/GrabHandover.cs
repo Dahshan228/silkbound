@@ -23,8 +23,15 @@ internal static class GrabHandover {
         actionType == "CallMethodProper" && behaviour == "HeroController" &&
         method is "CanBeBarnacleGrabbed" or "TakeChompDamage";
 
-    public static bool HandsOver(float pickedFor, float sinceTheyHandedBack) =>
-        pickedFor >= HandOverAfter && sinceTheyHandedBack >= PingPongGuard;
+    /// <summary>The scene host hands it to the player it picks, never while its own hero is held (mid-grab).</summary>
+    public static bool HandsOver(float pickedFor, float sinceTheyHandedBack, bool heroHeld) =>
+        !heroHeld && pickedFor >= HandOverAfter && sinceTheyHandedBack >= PingPongGuard;
 
     public static bool HandsBack(float notPickedFor, bool heroHeld) => notPickedFor >= HandBackAfter && !heroHeld;
+
+    /// <summary>
+    /// Whether a takeover starts the enemy afresh: its runner left while its hero was held (died, quit), so its last
+    /// state is a grab, and entering it would run that grab on the taking game's own hero.
+    /// </summary>
+    public static bool StartsOver(bool grabCapable, bool runnerHeld) => grabCapable && runnerHeld;
 }

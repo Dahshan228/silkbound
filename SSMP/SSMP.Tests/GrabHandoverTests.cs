@@ -15,12 +15,22 @@ public class GrabHandoverTests {
         Assert.Equal(grab, GrabHandover.IsGrabCheck(type, behaviour, method));
 
     [Theory]
-    [InlineData(0.4f, 99f, false)]
-    [InlineData(0.5f, 99f, true)]
-    [InlineData(0.6f, 1.4f, false)] // they handed it back 1.4 s ago: no ping-pong
-    [InlineData(0.6f, 1.5f, true)]
-    public void Hands_over_after_half_a_second(float pickedFor, float sinceBack, bool over) =>
-        Assert.Equal(over, GrabHandover.HandsOver(pickedFor, sinceBack));
+    [InlineData(0.4f, 99f, false, false)]
+    [InlineData(0.5f, 99f, false, true)]
+    [InlineData(0.6f, 1.4f, false, false)] // they handed it back 1.4 s ago: no ping-pong
+    [InlineData(0.6f, 1.5f, false, true)]
+    [InlineData(5f, 99f, true, false)] // the host's hero held: never mid-grab
+    public void Hands_over_after_half_a_second_unless_held(float pickedFor, float sinceBack, bool held, bool over) =>
+        Assert.Equal(over, GrabHandover.HandsOver(pickedFor, sinceBack, held));
+
+    // a runner that left while its hero was held (died, quit): the game taking it over starts it afresh, as entering
+    // its grab state ran that grab on the taker's own hero (the barnacle's Kill Hornet killed the host)
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void Starts_over_when_its_runner_was_held(bool grabCapable, bool runnerHeld, bool fresh) =>
+        Assert.Equal(fresh, GrabHandover.StartsOver(grabCapable, runnerHeld));
 
     [Theory]
     [InlineData(1.9f, false, false)]
