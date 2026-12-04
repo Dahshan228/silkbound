@@ -608,7 +608,8 @@ internal partial class GamePatcher {
 
         var actionType = action.GetType();
 
-        if (actionType == typeof(FaceObject) || actionType == typeof(FaceObjectV2)) {
+        // FaceObject through V5 and FaceObjectTk2dSpriteScale name their target ObjectB
+        if (actionType.Name.StartsWith("FaceObject", StringComparison.Ordinal)) {
             return field.Name.Equals("objectB", StringComparison.OrdinalIgnoreCase) ||
                    field.Name.Equals("target", StringComparison.OrdinalIgnoreCase);
         }

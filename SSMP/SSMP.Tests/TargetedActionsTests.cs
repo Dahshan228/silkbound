@@ -10,6 +10,10 @@ public class TargetedActionsTests {
     [Theory]
     [InlineData("ChaseObjectWisp")]
     [InlineData("CheckPassedTarget")]
+    // a Song Pilgrim Maestro woken by the friend chased the host across Hang_02 (DistanceFlyHorizontal)
+    [InlineData("DistanceFlyHorizontal")]
+    [InlineData("DistanceWalk")]
+    [InlineData("FaceObjectV3")]
     public void Chase_actions_aim_at_the_enemy_s_player(string type) {
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "action-registry.json")));
         var entry = Assert.Single(json.RootElement.EnumerateArray().Where(e => e.GetProperty("type").GetString() == type));
