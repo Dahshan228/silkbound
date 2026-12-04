@@ -1,0 +1,30 @@
+namespace SSMP.Game.Client.Entity;
+
+/// <summary>
+/// (Silkbound) When a grab enemy goes to the player it picks and when it comes back (the grab checks read only the
+/// local hero, so only the picked player's game can grab them): docs/superpowers/specs/2026-12-04-grab-handover-design.md.
+/// </summary>
+internal static class GrabHandover {
+    /// <summary>Seconds the enemy picks another player before it goes to them.</summary>
+    public const float HandOverAfter = 0.5f;
+
+    /// <summary>Seconds the enemy picks someone else before it comes back to the scene host.</summary>
+    public const float HandBackAfter = 2f;
+
+    /// <summary>Seconds after a player handed the enemy back before it may go to them again.</summary>
+    public const float PingPongGuard = 1.5f;
+
+    /// <summary>Seconds between two looks at the grab enemies.</summary>
+    public const float CheckEvery = 0.1f;
+
+    /// <summary>Whether an FSM action is a grab check: the game's grabs ask the local hero through one of these.</summary>
+    public static bool IsGrabCheck(string actionType, string? behaviour, string? method) =>
+        actionType == "CanHeroBeGrabbed" ||
+        actionType == "CallMethodProper" && behaviour == "HeroController" &&
+        method is "CanBeBarnacleGrabbed" or "TakeChompDamage";
+
+    public static bool HandsOver(float pickedFor, float sinceTheyHandedBack) =>
+        pickedFor >= HandOverAfter && sinceTheyHandedBack >= PingPongGuard;
+
+    public static bool HandsBack(float notPickedFor, bool heroHeld) => notPickedFor >= HandBackAfter && !heroHeld;
+}
