@@ -32,9 +32,8 @@ internal static class EntityRunners {
         runner == null ? HostRuns : runner == recipient ? YouRun : OtherRuns;
 
     /// <summary>
-    /// Whether the entity goes back to "the scene host" when a player leaves the room: its runner left, or the new
-    /// scene host is its runner (it runs it as the host now).
+    /// Whether the entity goes back to "the scene host" when a player leaves the room: only when its runner left. A
+    /// runner who becomes the scene host keeps it (a reset would make its game follow it, then take it back).
     /// </summary>
-    public static bool ResetsOnLeave(ushort leaver, ushort? runner, ushort? newSceneHost) =>
-        runner != null && (runner == leaver || runner == newSceneHost);
+    public static bool ResetsOnLeave(ushort leaver, ushort? runner) => runner == leaver;
 }
