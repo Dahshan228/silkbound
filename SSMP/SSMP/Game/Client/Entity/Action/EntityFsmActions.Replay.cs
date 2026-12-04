@@ -125,5 +125,18 @@ internal static partial class EntityFsmActions {
     private static bool GetNetworkDataFromAction(EntityNetworkData data, CharacterAmbientLightLerp action) => true;
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, CharacterAmbientLightLerp action) => Replay(action);
 
+    // the colour variables those sets read: eased (EaseColor 182), set (SetColorValue 96) or read off the material
+    // (GetMaterialColor 105) in the same FSM, Abyss_08's first. Unreplayed, the copy's set painted the variable's
+    // start-up value through the whole fade.
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, EaseColor action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, EaseColor action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetColorValue action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetColorValue action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, GetMaterialColor action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, GetMaterialColor action) => Replay(action);
+
     #endregion
 }

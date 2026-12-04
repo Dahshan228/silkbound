@@ -475,7 +475,8 @@ internal static partial class EntityFsmActions {
     /// <summary>
     /// Builds network data from the FSM action: the colour the scene host's sprite is set to. Not an every-frame set
     /// of a variable: it follows what another action does to the variable (the Dock guards' bomb blackening eases it
-    /// back to white with EaseColor, which is not copied), and sent once its first value stayed on the copy for good.
+    /// back to white with EaseColor: replayed on the copy since 0.3.31, but this every-frame set of it is not), and sent
+    /// once its first value stayed on the copy for good.
     /// </summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dSpriteSetColor action) {
         if (action.everyframe && action.color.UseVariable && LeavesEasedColours()) {
