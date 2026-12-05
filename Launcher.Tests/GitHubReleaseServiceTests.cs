@@ -5,6 +5,20 @@ namespace Launcher.Tests;
 
 public class GitHubReleaseServiceTests
 {
+    // a release asset's API url gives its JSON details unless asked for the file; asked so only with a token, the
+    // launcher installed a 1.5 KB JSON "zip" from the public repo
+    [Theory]
+    [InlineData(null)]
+    [InlineData("token")]
+    public void DownloadRequest_AsksForTheFileItself(string? token)
+    {
+        var asset = new ReleaseAssetInfo("SilksongCoop-0.3.31.zip",
+            "https://api.github.com/repos/Dahshan228/silkbound/releases/assets/835335479", 5393068);
+        using var request = GitHubReleaseService.DownloadRequest(asset, token);
+        Assert.Contains(request.Headers.Accept, a => a.MediaType == "application/octet-stream");
+        Assert.Equal(token != null, request.Headers.Authorization != null);
+    }
+
     [Fact]
     public void CompareVersions_OrdersNumericVersionsCorrectly()
     {
