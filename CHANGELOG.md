@@ -3,6 +3,13 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.34
+
+- **The game's log starts fresh each time you play.** It used to keep every session, so it grew by megabytes each
+  time and soon got too big to attach to a bug report. Updating with the launcher fixes it on existing installs too.
+- The launcher no longer copies old log folders while installing, which could hold it at 75% for minutes.
+- The launcher and the GitHub page use the Silkbound crest as their icon.
+
 ## 0.3.33
 
 - **Enemies a friend kills die on your screen too.** A resting Mossgrub killed by the room's host (the player who
