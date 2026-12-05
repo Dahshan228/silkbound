@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace SSMP.Game.Client.Save;
 
 /// <summary>
@@ -90,4 +92,28 @@ internal static class PersistentApply {
     /// </summary>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     public static bool SkipsHit(bool world, bool sceneHost, bool alone) => world && !sceneHost && !alone;
+
+    /// <summary>
+    /// The state an arriving "done" value sends a saved object's FSM to: where its check of the Activated bool (a
+    /// BoolTest, run once as the room loads) goes when done, if the FSM waits where that check goes when not done. The
+    /// value is loaded into the FSM, but nothing reads it again: Tut_02's moss_berry_fruit stayed on its vine in the
+    /// host's game after the friend took it, and the host took it too (playtest 2026-12-05). One busy elsewhere (this
+    /// game's own hit) plays out. null: left as it is.
+    /// </summary>
+    /// <param name="current">The FSM's active state.</param>
+    /// <param name="states">Each state: its name, the event its Activated check sends when true (null: no check),
+    /// and its transitions by event.</param>
+    public static string? DoneState(
+        string current,
+        IEnumerable<(string Name, string? DoneEvent, IReadOnlyDictionary<string, string> Transitions)> states
+    ) {
+        foreach (var (_, doneEvent, transitions) in states) {
+            if (doneEvent != null && transitions.TryGetValue("FINISHED", out var waiting) && waiting == current &&
+                transitions.TryGetValue(doneEvent, out var done)) {
+                return done;
+            }
+        }
+
+        return null;
+    }
 }

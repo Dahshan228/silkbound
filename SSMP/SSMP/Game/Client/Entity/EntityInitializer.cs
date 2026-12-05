@@ -145,6 +145,14 @@ internal static class EntityInitializer {
                     behaviour.enabled = false;
                 }
 
+                // (0.3.33) a resting crawler's Awake had put its EndAmbientIdle on the copy's TookDamage: the scene
+                // host's first hit, played on the copy, ran it on the destroyed crawler, whose coroutine threw and
+                // stopped the hits after it, the kill among them (Tut_02's Mossgrubs stayed, hurting, in the friend's
+                // game; playtest 2026-12-05)
+                if (component is Crawler crawler && crawler.GetComponent<HealthManager>() is { } health) {
+                    health.TookDamage -= crawler.EndAmbientIdle;
+                }
+
                 UnityEngine.Object.Destroy(component);
             }
         }

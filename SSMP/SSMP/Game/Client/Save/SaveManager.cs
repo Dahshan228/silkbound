@@ -586,9 +586,26 @@ internal class SaveManager {
 
             Func<bool>? getCurrentBoolFunc = null;
             Action<bool>? setCurrentBoolAction = null;
+            System.Action? fsmTick = null;
 
             var fsm = FSMUtility.FindFSMWithPersistentBool(itemObject.GetComponents<PlayMakerFSM>());
             if (fsm) {
+                // (0.3.33) an arrived "done" no other path plays (a moss berry the other player took) sends the FSM
+                // where its room-load check sends a done one, once nothing has played its own sequence for a moment:
+                // a copied swing's break, arriving 10 to 20 ms after the value, still plays out (PersistentApply.DoneState)
+                var checks = itemObject.GetComponent<HealthManager>() ? [] : DoneChecks(fsm);
+                var doneHold = new ArenaWinHold();
+                if (checks.Count > 0) {
+                    fsmTick = () => {
+                        if (!fsm) return;
+                        var done = PersistentApply.DoneState(fsm.ActiveStateName, checks);
+                        if (doneHold.Due(Time.unscaledTime, done == null)) {
+                            Logger.Info($"Arrived done sent {fsm.gameObject.name}'s {fsm.FsmName} from {fsm.ActiveStateName} to {done}");
+                            fsm.SetState(done);
+                        }
+                    };
+                }
+
                 var fsmBool = fsm.FsmVariables.GetFsmBool("Activated");
                 getCurrentBoolFunc = () => fsmBool.Value;
                 setCurrentBoolAction = value => {
@@ -602,6 +619,8 @@ internal class SaveManager {
                         Logger.Info($"Arrived break sent to {fsm.gameObject.name}'s {fsm.FsmName} in {state!.Name}: {how.Event ?? how.State}");
                         if (how.Event != null) fsm.SendEvent(how.Event);
                         else fsm.SetState(how.State);
+                    } else if (value && !before) {
+                        doneHold.Left(Time.unscaledTime);
                     }
                 };
             }
@@ -745,7 +764,7 @@ internal class SaveManager {
                     : 0,
                 GetCurrentBool = getCurrentBoolFunc,
                 SetCurrentBool = setCurrentBoolAction,
-                Tick = arenaTick,
+                Tick = fsmTick + arenaTick,
                 LastBoolValue = SceneData.instance.PersistentBools.TryGetValue(
                     persistentItemData.SceneName,
                     persistentItemData.Id,
@@ -933,6 +952,23 @@ internal class SaveManager {
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)] // pickups_at_once's twin switches it off with a patch
     private static bool LoadsArrivedObjects() => true;
+
+    /// <summary>
+    /// A saved object's FSM states for PersistentApply.DoneState: each one's name, the event its test of the Activated
+    /// bool sends when true (null: no such test), and its transitions by event.
+    /// </summary>
+    private static List<(string, string?, IReadOnlyDictionary<string, string>)> DoneChecks(PlayMakerFSM fsm) {
+        var states = fsm.FsmStates.Select(state => (
+            state.Name,
+            state.Actions.OfType<HutongGames.PlayMaker.Actions.BoolTest>()
+                .FirstOrDefault(test => test.boolVariable?.Name == "Activated")?.isTrue?.Name,
+            (IReadOnlyDictionary<string, string>) state.Transitions
+                .Where(t => !string.IsNullOrEmpty(t.EventName) && !string.IsNullOrEmpty(t.ToState))
+                .GroupBy(t => t.EventName)
+                .ToDictionary(g => g.Key, g => g.First().ToState)
+        )).ToList();
+        return states.Any(state => state.Item2 != null) ? states : [];
+    }
 
     /// <summary>(coop) Whether a friend's game skips its own saves while in the host's world.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)] // a check's twin switches it off with a patch
