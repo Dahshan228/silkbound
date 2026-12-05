@@ -83,6 +83,15 @@ in `docs/SilksongTogether-README.md`.
 - **Refights wait for everyone** (0.3.30). A boss someone woke and then left (Grey Warrior, the Coral Drillers, the
   Skull King) starts its refight as a co-op fight again: it waits for everyone, is scaled for two, and a player who
   goes down watches.
+- **Grab enemies catch your friend too** (0.3.31). Enemies that grab (Gloomsacs' flies, Aqueduct barnacles, Rosary
+  thieves and the rest) only ever caught the host: their grab asks the game's own hero. Now one goes to the player it
+  picks, so it grabs, holds and chews whoever it went for, and comes back once it picks someone else. Everyone sees
+  the grab. Kills, coins and the room's save count once.
+- **More enemies shared** (0.3.31). Gloomflies from their cocoons and the Maestro's Tinies are the same enemies on
+  every screen (each game made its own before), and more enemies move, face and aim at the player they picked.
+- **Enemies look and sound the same for your friend** (0.3.31). A friend's copy of an enemy now shows its flashes,
+  colours, lighting, fades, particles and draw order, and plays its sounds and songs (some were only seen or heard
+  in the host's game).
 
 ## Play
 
