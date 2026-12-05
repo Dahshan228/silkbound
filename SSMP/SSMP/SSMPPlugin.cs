@@ -8,7 +8,10 @@ namespace SSMP;
 /// <summary>
 /// BepInEx Plugin class for SSMP.
 /// </summary>
-[BepInAutoPlugin(id: "ssmp")]
+/// (Silkbound) Its own id: sharing the official SSMP's "ssmp", BepInEx loaded only one of the two when both were
+/// installed, and SSMP addons loaded against this copy. With the official SSMP installed, this copy stays off.
+[BepInAutoPlugin(id: "silkbound.ssmp")]
+[BepInIncompatibility("ssmp")]
 public partial class SSMPPlugin : BaseUnityPlugin {
     /// <summary>
     /// The game manager instance for the mod.

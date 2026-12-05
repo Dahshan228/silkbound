@@ -65,6 +65,7 @@ together needs the same version of Silkbound**, and the launcher keeps you on th
    that it is from an unknown publisher: choose More info, then Run anyway.
 2. The launcher finds your Steam or Game Pass copy of the game (or choose its folder with Browse Folder).
 3. Press **Install**. When a new version comes out, the launcher offers the update: press it and you're current.
+   The launcher keeps itself up to date too.
 4. Press **Play** in the launcher to start Silksong with Silkbound. Starting the game from Steam or the Xbox app (or
    **Play Vanilla**) runs the normal game, untouched.
 
@@ -114,6 +115,8 @@ The host can change these in chat (press Y, type the line, press Enter):
 - A memory (for example after binding at a shrine) takes only the player who entered it. The others wait outside.
 - In Act 3, each player wakes up on their own: press Bind when the game asks.
 - If joining fails over a VPN, turn the VPN off and try again.
+- Silkbound comes with its own copy of SSMP. Don't install the official SSMP (or mods that need it) in the same
+  place: with both there, the official SSMP runs and Silkbound stays off.
 
 ## Report a problem
 

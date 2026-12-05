@@ -72,4 +72,32 @@ public class GitHubReleaseServiceTests
         Assert.Equal("SilksongCoop-0.3.29.zip", releases[0].ZipAsset.Name);
         Assert.Equal("0.3.28", releases[1].Version);
     }
+
+    // the launcher listed after the mod zip (the mod zip's pick stopped looking), with GitHub's digest of the file
+    [Fact]
+    public void ParseReleasesJson_FindsTheLauncherAndItsDigest()
+    {
+        const string json = """
+            [
+              {
+                "tag_name": "v0.3.32",
+                "assets": [
+                  { "name": "SilksongCoop-0.3.32.zip", "url": "https://api.github.com/assets/1", "size": 5000000, "digest": "sha256:aa11" },
+                  { "name": "SilkboundLauncher.exe", "url": "https://api.github.com/assets/2", "size": 137000000, "digest": "sha256:BB22" }
+                ]
+              },
+              {
+                "tag_name": "v0.3.31",
+                "assets": [ { "name": "SilksongCoop-0.3.31.zip", "url": "https://api.github.com/assets/3", "size": 5000000 } ]
+              }
+            ]
+            """;
+
+        var releases = GitHubReleaseService.ParseReleasesJson(json);
+
+        Assert.Equal("SilksongCoop-0.3.32.zip", releases[0].ZipAsset.Name);
+        Assert.Equal(new ReleaseAssetInfo("SilkboundLauncher.exe", "https://api.github.com/assets/2", 137000000, "bb22"),
+            releases[0].LauncherAsset);
+        Assert.Null(releases[1].LauncherAsset);
+    }
 }

@@ -8,7 +8,10 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <AssemblyName>SilkboundLauncher</AssemblyName>
         <RootNamespace>SilkboundLauncher</RootNamespace>
-        <Version>0.3.29</Version>
+        <Version>0.3.32</Version>
+        <!-- no git commit in the build: the same launcher code builds to the same file, which the self-update
+             compares by digest, so a release whose launcher didn't change makes no one download it again -->
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
         <ApplicationIcon>Assets\silkbound.ico</ApplicationIcon>
     </PropertyGroup>
 

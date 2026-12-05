@@ -3,6 +3,15 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.32
+
+- **The launcher updates itself.** When a release brings a new launcher, it downloads it, checks it, and restarts
+  as the new one. Mod updates still take one press of Update.
+- **Silkbound's SSMP has its own plugin id.** It no longer mixes with the official SSMP: with both installed, the
+  official one runs and Silkbound stays off (the BepInEx log says why). SSMP addons from Thunderstore no longer load
+  against Silkbound's copy.
+- The release zip's paths use `/`, so mod managers and other unzip tools read its folders.
+
 ## 0.3.31
 
 - **Grab enemies catch your friend too.** Enemies that grab (Gloomsacs' flies, Aqueduct barnacles, Rosary

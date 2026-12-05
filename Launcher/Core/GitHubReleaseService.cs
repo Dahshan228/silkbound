@@ -50,7 +50,8 @@ internal static class GitHubReleaseService
                 ? dt
                 : null;
 
-            ReleaseAssetInfo? pickedAsset = null;
+            ReleaseAssetInfo? pickedAsset = null, launcherAsset = null;
+            var modZip = false;
             if (item.TryGetProperty("assets", out var assetsProp) && assetsProp.ValueKind == JsonValueKind.Array)
             {
                 foreach (var asset in assetsProp.EnumerateArray())
@@ -59,16 +60,27 @@ internal static class GitHubReleaseService
                     var url = asset.TryGetProperty("browser_download_url", out var du) ? du.GetString() ?? "" : "";
                     var apiUrl = asset.TryGetProperty("url", out var au) ? au.GetString() ?? "" : "";
                     var size = asset.TryGetProperty("size", out var sz) ? sz.GetInt64() : 0;
+                    // GitHub's "sha256:<hex>" of the file
+                    var digest = asset.TryGetProperty("digest", out var dg) && dg.GetString() is { } d &&
+                                 d.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
+                        ? d[7..].ToLowerInvariant()
+                        : null;
+                    var candidate = new ReleaseAssetInfo(assetName, string.IsNullOrEmpty(apiUrl) ? url : apiUrl, size, digest);
 
-                    if (!assetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (assetName.Equals(LauncherSelfUpdate.AssetName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        launcherAsset = candidate;
+                        continue;
+                    }
+                    if (modZip || !assetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
                     if (assetName.StartsWith("SSMP-source", StringComparison.OrdinalIgnoreCase)) continue;
 
-                    var candidate = new ReleaseAssetInfo(assetName, string.IsNullOrEmpty(apiUrl) ? url : apiUrl, size);
                     if (assetName.StartsWith("SilksongCoop", StringComparison.OrdinalIgnoreCase) ||
                         assetName.StartsWith("Silkbound", StringComparison.OrdinalIgnoreCase))
                     {
                         pickedAsset = candidate;
-                        break;
+                        modZip = true;
+                        continue;
                     }
                     pickedAsset ??= candidate;
                 }
@@ -79,7 +91,7 @@ internal static class GitHubReleaseService
                 ? parsed!.ToString()
                 : tag.TrimStart('v', 'V');
 
-            releases.Add(new ReleaseInfo(tag, version, name, published, body, prerelease, pickedAsset));
+            releases.Add(new ReleaseInfo(tag, version, name, published, body, prerelease, pickedAsset, launcherAsset));
         }
 
         return releases
@@ -211,7 +223,7 @@ internal static class GitHubReleaseService
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
         };
         var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(60) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("SilkboundLauncher/0.3.29");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("SilkboundLauncher");
         if (acceptJson)
         {
             client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
