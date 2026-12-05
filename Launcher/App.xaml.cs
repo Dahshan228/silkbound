@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Windows;
+using SilkboundLauncher.Core;
 
 namespace SilkboundLauncher;
 
@@ -13,9 +15,23 @@ public partial class App : Application
             if (string.Equals(e.Args[i], "--verify-render", StringComparison.OrdinalIgnoreCase))
             {
                 VerifyRenderOutputPath = e.Args[i + 1];
-                break;
+            }
+            // started by the launcher it replaced: that one shares the browser data folder, so it closes first
+            if (string.Equals(e.Args[i], "--updated-from", StringComparison.OrdinalIgnoreCase) &&
+                int.TryParse(e.Args[i + 1], out var pid))
+            {
+                try
+                {
+                    using var old = Process.GetProcessById(pid);
+                    old.WaitForExit(15_000);
+                }
+                catch (ArgumentException)
+                {
+                    // already gone
+                }
             }
         }
+        if (Environment.ProcessPath is { } exe) LauncherSelfUpdate.CleanUp(exe);
         base.OnStartup(e);
     }
 }

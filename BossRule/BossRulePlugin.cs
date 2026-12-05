@@ -12,14 +12,14 @@ namespace BossRule;
 /// everyone is down. Registers BossRule's SSMP client and server add-ons, which every player must have.
 /// </summary>
 [BepInPlugin("bossrule", "BossRule", BossRulePlugin.Version)]
-[BepInDependency("ssmp")]
+[BepInDependency(SSMP.SSMPPlugin.Id)]
 public class BossRulePlugin : BaseUnityPlugin {
     /// <summary>
     /// The co-op zip's version (make_release.py builds no other), sent as BossRule's add-on version at login: SSMP's
     /// server refuses a friend whose version differs, since synced values travel as positions in a list built into
     /// the mod.
     /// </summary>
-    internal const string Version = "0.3.31";
+    internal const string Version = "0.3.32";
 
     private BossRuleClientAddon? _client;
 

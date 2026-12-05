@@ -42,7 +42,8 @@ internal sealed record DetectedGameInstall
 internal sealed record ReleaseAssetInfo(
     string Name,
     string DownloadUrl,
-    long SizeBytes
+    long SizeBytes,
+    string? Sha256 = null
 );
 
 internal sealed record ReleaseInfo(
@@ -52,7 +53,8 @@ internal sealed record ReleaseInfo(
     DateTimeOffset? PublishedAt,
     string Body,
     bool IsPrerelease,
-    ReleaseAssetInfo ZipAsset
+    ReleaseAssetInfo ZipAsset,
+    ReleaseAssetInfo? LauncherAsset = null
 );
 
 internal sealed class LauncherState

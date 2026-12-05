@@ -264,6 +264,39 @@ internal sealed class LauncherBridge
         _authRequired = authReq;
         PostProgress("idle", "", null);
         EmitSnapshot();
+        await UpdateLauncherAsync();
+    }
+
+    /// <summary>
+    /// Swaps in the newest release's launcher when it differs from this one, then starts it and closes. Skipped while
+    /// something else runs (an install is never cut off: the next start updates) and for a launcher built from source.
+    /// </summary>
+    private async Task UpdateLauncherAsync()
+    {
+        var exe = Environment.ProcessPath;
+        if (_busy || exe == null || LauncherSelfUpdate.IsDevBuild(exe)) return;
+        var asset = LauncherSelfUpdate.Pick(_releases, await Task.Run(() => LauncherSelfUpdate.Sha256Of(exe)));
+        if (asset == null || _busy) return;
+
+        _busy = true;
+        try
+        {
+            var token = DpapiSecretStore.Unprotect(_state.ProtectedGitHubToken);
+            var progress = new Progress<ProgressReport>(p => PostProgress(p.Stage, "Updating the launcher...", p.Percent));
+            var downloaded = await GitHubReleaseService.DownloadAssetAsync(asset, token, progress);
+            await Task.Run(() => LauncherSelfUpdate.Install(downloaded, asset, exe));
+            Process.Start(new ProcessStartInfo(exe, $"--updated-from {Environment.ProcessId}")
+            {
+                WorkingDirectory = Path.GetDirectoryName(exe)!
+            });
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            _busy = false;
+            PostProgress("idle", "", null);
+            EmitToast("error", $"Couldn't update the launcher: {ex.Message}");
+        }
     }
 
     private void BrowseGameFolder()
