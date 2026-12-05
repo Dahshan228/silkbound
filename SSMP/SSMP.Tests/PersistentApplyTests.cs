@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SSMP.Game.Client.Save;
 using Xunit;
 
@@ -102,5 +103,30 @@ public class PersistentApplyTests {
             Assert.False(PersistentApply.ForHolder(hitsLeft, hitsLeft, true));
             Assert.False(PersistentApply.ForCache(state, state, true));
         }
+    }
+
+    // Tut_02's moss_berry_fruit: its Init tests the Activated bool once (ACTIVATE -> Activated, which hides it), then
+    // waits in Idle for a nail. The friend took the berry; the value, loaded into the host's waiting fruit, was never
+    // read again, and the host took the berry too (playtest 2026-12-05)
+    private static readonly (string, string?, IReadOnlyDictionary<string, string>)[] Berry = [
+        ("Pause", null, new Dictionary<string, string> { ["FINISHED"] = "Init" }),
+        ("Init", "ACTIVATE", new Dictionary<string, string> { ["FINISHED"] = "Idle", ["ACTIVATE"] = "Activated" }),
+        ("Idle", null, new Dictionary<string, string> { ["DAMAGED"] = "Break" }),
+        ("Activated", null, new Dictionary<string, string>()),
+        ("Break", null, new Dictionary<string, string>())
+    ];
+
+    [Theory]
+    [InlineData("Idle", "Activated")]
+    [InlineData("Break", null)] // this game's own hit is under way: it plays out
+    [InlineData("Activated", null)]
+    [InlineData("Pause", null)] // its check has yet to run, and reads the value itself
+    public void A_waiting_object_goes_where_its_check_sends_a_done_one(string current, string? done) {
+        Assert.Equal(done, PersistentApply.DoneState(current, Berry));
+    }
+
+    [Fact]
+    public void An_object_with_no_check_is_left_as_it_is() {
+        Assert.Null(PersistentApply.DoneState("Idle", [("Init", null, new Dictionary<string, string> { ["FINISHED"] = "Idle" })]));
     }
 }

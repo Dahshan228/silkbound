@@ -3,8 +3,14 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
-## Unreleased
+## 0.3.33
 
+- **Enemies a friend kills die on your screen too.** A resting Mossgrub killed by the room's host (the player who
+  got there first) could stay alive on the other player's screen, and touching it hurt. Its first hit, replayed
+  there, stopped the hits after it.
+- **A Mossberry can only be taken once.** When one player took a berry, it stayed on the vine for the other, who
+  could take it again. Now it's gone for everyone, and so is anything else that only checks whether it's been taken
+  when the room loads.
 - The launcher shows each release's patch notes in full (wrapped lines were cut off), and only the releases on
   GitHub. With the Game Pass copy picked, it says Xbox launches stay vanilla, not Steam ones.
 
