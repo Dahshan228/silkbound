@@ -242,8 +242,13 @@
         : `<span class="pill">Vanilla Ready</span>`;
 
       const heroWatermark = `<svg class="hero-watermark" viewBox="0 0 120 120" fill="none" aria-hidden="true">
-        <circle cx="60" cy="60" r="48" stroke="#f5f0ea" stroke-width="1.4"/>
-        <path d="M60 94 C42 94 31 78 31 56 C31 35 40 16 48 11 C48 28 53 40 60 40 C67 40 72 28 72 11 C80 16 89 35 89 56 C89 78 78 94 60 94 Z" fill="#f5f0ea"/>
+        <circle cx="60" cy="60" r="36" stroke="#f5f0ea" stroke-width="1.3"/>
+        <ellipse cx="60" cy="60" rx="40" ry="33" transform="rotate(14 60 60)" stroke="#f5f0ea" stroke-width="1"/>
+        <ellipse cx="60" cy="60" rx="40" ry="33" transform="rotate(-14 60 60)" stroke="#f5f0ea" stroke-width="1"/>
+        <path d="M18 18 L102 102 M102 18 L18 102" stroke="#f5f0ea" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="16" cy="16" r="4.2" stroke="#f5f0ea" stroke-width="1.6"/>
+        <circle cx="104" cy="16" r="4.2" stroke="#f5f0ea" stroke-width="1.6"/>
+        <path d="M60 91 C44 91 34 76 34 56 C34 36 42 19 49 14 C49 29 54 40 60 40 C66 40 71 29 71 14 C78 19 86 36 86 56 C86 76 76 91 60 91 Z" fill="#f5f0ea"/>
       </svg>`;
 
       els.content.innerHTML = `<div class="view-fade">
