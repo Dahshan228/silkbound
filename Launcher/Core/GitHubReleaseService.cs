@@ -121,19 +121,14 @@ internal static class GitHubReleaseService
         IProgress<ProgressReport>? progress = null,
         CancellationToken ct = default)
     {
-        using var client = CreateClient(token, acceptJson: false);
-        if (!string.IsNullOrWhiteSpace(token) && asset.DownloadUrl.Contains("api.github.com", StringComparison.OrdinalIgnoreCase))
-        {
-            client.DefaultRequestHeaders.Accept.Clear();
-            client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
-        }
-
+        using var client = CreateClient(null, acceptJson: false);
         var cacheDir = Path.Combine(LauncherStateStore.AppDataDir, "downloads");
         Directory.CreateDirectory(cacheDir);
         var destPath = Path.Combine(cacheDir, asset.Name);
         var tempPath = destPath + ".part";
 
-        using var resp = await client.GetAsync(asset.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var request = DownloadRequest(asset, token);
+        using var resp = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         resp.EnsureSuccessStatusCode();
 
         var total = resp.Content.Headers.ContentLength ?? asset.SizeBytes;
@@ -154,6 +149,21 @@ internal static class GitHubReleaseService
 
         File.Move(tempPath, destPath, overwrite: true);
         return destPath;
+    }
+
+    /// <summary>
+    /// The request for an asset's file. Its API url answers with the asset's JSON details unless asked for the file
+    /// (octet-stream), with or without a token; GitHub then redirects to the file.
+    /// </summary>
+    public static HttpRequestMessage DownloadRequest(ReleaseAssetInfo asset, string? token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, asset.DownloadUrl);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Trim());
+        }
+        return request;
     }
 
     public static IReadOnlyList<string> FindLocalReleaseZips(string? startDirectory = null)
