@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silkbound Launcher</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="backdrop">
+    <div class="crimson-glow"></div>
+    <canvas id="embers-canvas"></canvas>
+    <div class="vignette"></div>
+
+    <!-- Subtle Hornet needle artwork on right backdrop -->
+    <svg class="needle-art" viewBox="0 0 260 640" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="needleMetal" x1="0" y1="0" x2="1" y2="0.2">
+          <stop offset="0%" stop-color="#dfe3ec" stop-opacity="0.58" />
+          <stop offset="32%" stop-color="#878fa1" stop-opacity="0.46" />
+          <stop offset="68%" stop-color="#363a47" stop-opacity="0.65" />
+          <stop offset="100%" stop-color="#121218" stop-opacity="0.82" />
+        </linearGradient>
+        <linearGradient id="needleRing" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#e5deda" stop-opacity="0.64" />
+          <stop offset="100%" stop-color="#4e5260" stop-opacity="0.58" />
+        </linearGradient>
+      </defs>
+      <g transform="translate(154 24) rotate(7)">
+        <path d="M0 4 A23 23 0 1 0 0.1 4 Z M0 12 A15 15 0 1 1 -0.1 12 Z" fill="url(#needleRing)" fill-rule="evenodd" />
+        <path d="M-7 48 L7 48 L12 248 L28 256 L22 260 L5 628 L-5 628 L-22 260 L-28 256 L-12 248 Z" fill="url(#needleMetal)" />
+        <path d="M-1 50 L-1 620 L-5 620 L-11 254 L-7 248 L-5 50 Z" fill="rgba(255,244,238,0.16)" />
+      </g>
+    </svg>
+  </div>
+
+  <!-- Minimal top bar: drag area + window buttons -->
+  <header class="titlebar" id="drag-handle">
+    <div></div>
+    <div class="titlebar-actions">
+      <button class="win-btn" id="btn-min" title="Minimize" aria-label="Minimize">
+        <svg viewBox="0 0 12 12"><line x1="2" y1="6.5" x2="10" y2="6.5" stroke="currentColor" stroke-width="1.2"/></svg>
+      </button>
+      <button class="win-btn" id="btn-max" title="Maximize" aria-label="Maximize">
+        <svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+      </button>
+      <button class="win-btn win-btn-close" id="btn-close" title="Close" aria-label="Close">
+        <svg viewBox="0 0 12 12"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5" stroke="currentColor" stroke-width="1.2"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5" stroke="currentColor" stroke-width="1.2"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- LEFT NAVIGATION RAIL -->
+    <aside class="nav-rail" aria-label="Launcher Navigation">
+      <div class="rail-brand">
+        <svg class="rail-mask" viewBox="0 0 64 58" fill="none" aria-hidden="true">
+          <path d="M32 54 C21 54 14 44 14 31 C14 17 19 6 24 3 C24 14 27 21 32 21 C37 21 40 14 40 3 C45 6 50 17 50 31 C50 44 43 54 32 54 Z" fill="#f6f1eb"/>
+          <ellipse cx="25.5" cy="38" rx="3.4" ry="5.1" transform="rotate(-12 25.5 38)" fill="#070505"/>
+          <ellipse cx="38.5" cy="38" rx="3.4" ry="5.1" transform="rotate(12 38.5 38)" fill="#070505"/>
+        </svg>
+        <div class="rail-title">Silkbound</div>
+        <div class="rail-sub">Silksong Co-op</div>
+        <svg class="rail-divider" viewBox="0 0 180 18" fill="none" aria-hidden="true">
+          <line x1="8" y1="9" x2="78" y2="9" stroke="#f5f0ea" stroke-opacity="0.38" stroke-width="1"/>
+          <line x1="102" y1="9" x2="172" y2="9" stroke="#f5f0ea" stroke-opacity="0.38" stroke-width="1"/>
+          <path d="M90 3 L95 9 L90 15 L85 9 Z" stroke="#f5f0ea" stroke-opacity="0.8" fill="rgba(245,240,234,0.16)"/>
+        </svg>
+      </div>
+
+      <nav class="rail-nav" id="rail-nav"></nav>
+
+      <div class="rail-bottom">
+        <div class="rail-quick-label">Quick Access</div>
+        <div class="rail-quick-links">
+          <button class="rail-link" id="btn-backup-saves">Backup Saves</button>
+          <button class="rail-link" data-open="backups">Save Backups</button>
+          <button class="rail-link" data-open="game">Game Folder</button>
+          <button class="rail-link" data-open="log">Latest Log</button>
+          <button class="rail-link" data-open="marks">F9 Bug Marks</button>
+        </div>
+        <div class="rail-version" id="rail-version">Launcher v0.3.29</div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT + PERSISTENT LAUNCH DOCK -->
+    <div class="workspace">
+      <main class="content-scroll" id="content-scroll"></main>
+
+      <!-- PERSISTENT BOTTOM LAUNCH DOCK -->
+      <footer class="launch-dock" aria-label="Game Launch Controls">
+        <div class="dock-weaver-seal" aria-hidden="true">
+          <svg viewBox="0 0 28 16" fill="none">
+            <path d="M14 2 L24 8 L14 14 L4 8 Z" fill="#0d0708" stroke="rgba(245,240,234,0.45)" stroke-width="1"/>
+            <circle cx="14" cy="8" r="2.2" fill="#f5f0ea" opacity="0.85"/>
+          </svg>
+        </div>
+
+        <div class="dock-left">
+          <div class="edition-tabs" id="edition-tabs"></div>
+          <div class="dock-status" id="dock-status"></div>
+        </div>
+
+        <div class="dock-center">
+          <div class="progress-wrap hidden" id="progress-wrap">
+            <div class="progress-head">
+              <span class="progress-label" id="progress-label">Working...</span>
+              <span class="progress-pct" id="progress-pct"></span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="dock-actions">
+          <button type="button" class="btn-vanilla" id="btn-vanilla">Play Vanilla</button>
+          <button type="button" class="btn-play" id="btn-play"></button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL PROMPT -->
+  <div class="modal-backdrop hidden" id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 class="modal-title" id="modal-title"></h3>
+      <svg class="winged-divider modal-div" viewBox="0 0 560 40" fill="none" aria-hidden="true">
+        <line x1="40" y1="20" x2="236" y2="20" stroke="#f5f0ea" stroke-opacity="0.65" stroke-width="1.3"/>
+        <line x1="324" y1="20" x2="520" y2="20" stroke="#f5f0ea" stroke-opacity="0.65" stroke-width="1.3"/>
+        <ellipse cx="280" cy="18" rx="7.5" ry="9" stroke="#f5f0ea" stroke-width="1.6"/>
+        <path d="M274 16 Q280 13 286 16 M274 20 Q280 23 286 20" stroke="#f5f0ea" stroke-width="1.2"/>
+      </svg>
+      <p class="modal-body" id="modal-body"></p>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <!-- DROP OVERLAY -->
+  <div class="drop-overlay hidden" id="drop-overlay">
+    <div class="drop-frame">
+      <div class="drop-title">Drop Silkbound Archive</div>
+      <div class="drop-sub">Release to install or update from this .zip</div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="audio.js"></script>
+  <script src="embers.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
