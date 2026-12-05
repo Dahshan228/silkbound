@@ -211,12 +211,7 @@ internal static class ArchiveInstaller
             {
                 CopyDirectory(marks, Path.Combine(preservedBackup, "marks"), overwrite: false);
             }
-
-            var realLogs = Path.Combine(srcBase, "real-logs");
-            if (Directory.Exists(realLogs))
-            {
-                CopyDirectory(realLogs, Path.Combine(preservedBackup, "real-logs"), overwrite: false);
-            }
+            // real-logs is the tester's own (tools\mode.ps1, in the old BepInEx, which stays): never copied, it can be GBs
         }
     }
 
@@ -233,12 +228,6 @@ internal static class ArchiveInstaller
         if (Directory.Exists(marks))
         {
             CopyDirectory(marks, Path.Combine(dstBepInEx, "plugins", "BossRule", "marks"), overwrite: true);
-        }
-
-        var realLogs = Path.Combine(preservedBackup, "real-logs");
-        if (Directory.Exists(realLogs))
-        {
-            CopyDirectory(realLogs, Path.Combine(dstBepInEx, "real-logs"), overwrite: true);
         }
     }
 

@@ -107,6 +107,24 @@ public class ArchiveInstallerTests : IDisposable
     }
 
     [Fact]
+    public void InstallFromZip_LeavesTheTestersKeptLogsWhereTheyAre()
+    {
+        // tools\mode.ps1 keeps old logs in <game>\BepInEx\real-logs (30 GB on the dev PC): copying them into
+        // Silkbound\ and through the staging folder held the install at 75% for minutes
+        var gameDir = Path.Combine(_tempRoot, "KeptLogs");
+        Directory.CreateDirectory(gameDir);
+        File.WriteAllText(Path.Combine(gameDir, GameLocator.SilksongExeName), "exe");
+        var keptLogs = Path.Combine(gameDir, "BepInEx", "real-logs");
+        Directory.CreateDirectory(keptLogs);
+        File.WriteAllText(Path.Combine(keptLogs, "20261204-195849.log"), "log");
+
+        ArchiveInstaller.InstallFromZip(CreateMockReleaseZip("0.3.33"), gameDir);
+
+        Assert.True(File.Exists(Path.Combine(keptLogs, "20261204-195849.log")));
+        Assert.False(Directory.Exists(Path.Combine(gameDir, "Silkbound", "BepInEx", "real-logs")));
+    }
+
+    [Fact]
     public void InstallFromZip_BlocksTestModeUnlessConfirmed()
     {
         var gameDir = Path.Combine(_tempRoot, "TestCopy");
