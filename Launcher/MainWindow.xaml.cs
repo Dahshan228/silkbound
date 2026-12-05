@@ -34,7 +34,9 @@ public partial class MainWindow : Window
     {
         try
         {
-            var userDataFolder = Path.Combine(LauncherStateStore.AppDataDir, "webview2");
+            var userDataFolder = Path.Combine(
+                LauncherStateStore.AppDataDir,
+                string.IsNullOrEmpty(App.VerifyRenderOutputPath) ? "webview2" : "webview2-verify");
             Directory.CreateDirectory(userDataFolder);
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: userDataFolder);
             await WebView.EnsureCoreWebView2Async(env);

@@ -1,6 +1,10 @@
-# Silkbound
+<p align="center">
+  <img src="Launcher/Assets/silkbound-icon.png" alt="Silkbound" width="136" />
+</p>
 
-**Play all of Hollow Knight: Silksong together, from the opening to the credits.**
+<h1 align="center">Silkbound</h1>
+
+<p align="center"><strong>Play all of Hollow Knight: Silksong together, from the opening to the credits.</strong></p>
 
 Silkbound is a co-op mod for Hollow Knight: Silksong. Two to four players share one save and one world: the
 story, the map, the money, the bosses and the cutscenes. It runs on Windows, for the Steam and Xbox app (Game Pass)
