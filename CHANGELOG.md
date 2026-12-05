@@ -3,6 +3,11 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## Unreleased
+
+- The launcher shows each release's patch notes in full (wrapped lines were cut off), and only the releases on
+  GitHub. With the Game Pass copy picked, it says Xbox launches stay vanilla, not Steam ones.
+
 ## 0.3.32
 
 - **The launcher updates itself.** When a release brings a new launcher, it downloads it, checks it, and restarts
