@@ -44,8 +44,8 @@ internal static class GrabHandover {
     /// <summary>
     /// What a runner says of its hero for <see cref="StartsOver"/>: held when its control is taken. Leaving (a door or
     /// warp also takes control, and is no grab) or dying says nothing new (null), so the word before stands: one who
-    /// leaves or dies held is still held.
+    /// leaves or dies held is still held. A spent or hidden enemy (<paramref name="enemyGone"/>) holds no one.
     /// </summary>
-    public static bool? HeldWord(bool controlTaken, bool leaving, bool dead) =>
-        leaving || dead ? null : controlTaken;
+    public static bool? HeldWord(bool controlTaken, bool leaving, bool dead, bool enemyGone) =>
+        leaving || dead ? null : controlTaken && !enemyGone;
 }

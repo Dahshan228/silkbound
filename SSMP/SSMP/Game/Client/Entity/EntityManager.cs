@@ -173,28 +173,35 @@ internal class EntityManager {
         _nextGrabCheck = now + GrabHandover.CheckEvery;
         var hero = HeroController.instance.gameObject;
 
+        // a barnacle's hold takes input without relinquishing control: either one is held
+        var controller = HeroController.instance;
+        var held = controller.controlReqlinquished || !controller.acceptingInput;
+        var leaving = controller.cState.transitioning || global::GameManager.instance.IsInSceneTransition;
         foreach (var entity in _entities.Values.ToList()) {
-            // a dead one stays where it died: handed on, its corpse showed as a live copy in the other game (grab Kill)
-            if (!entity.IsGrabCapable || entity.Object.Host == null || !entity.Object.Host.activeInHierarchy ||
-                !Runs(entity) ||
-                entity.Object.Host.TryGetComponent<HealthManager>(out var health) &&
-                GrabHandover.Done(health.GetIsDead(), health.hp)) {
+            if (!entity.IsGrabCapable || entity.Object.Host == null || !Runs(entity)) {
                 _picked.Remove(entity.Id);
                 _pickedMe.Remove(entity.Id);
                 continue;
             }
 
-            // a barnacle's hold takes input without relinquishing control: either one is held
-            var controller = HeroController.instance;
-            var held = controller.controlReqlinquished || !controller.acceptingInput;
-            var heldWord = GrabHandover.HeldWord(held,
-                controller.cState.transitioning || global::GameManager.instance.IsInSceneTransition,
-                controller.cState.dead);
+            // a dead one stays where it died: handed on, its corpse showed as a live copy in the other game (grab Kill);
+            // its word still goes out first, or a spent one's last "held" stood and a takeover revived it
+            var gone = !entity.Object.Host.activeInHierarchy ||
+                       entity.Object.Host.TryGetComponent<HealthManager>(out var health) &&
+                       GrabHandover.Done(health.GetIsDead(), health.hp);
+            var heldWord = GrabHandover.HeldWord(held, leaving, controller.cState.dead, gone);
             if (heldWord is { } saying && (!_sentHeld.TryGetValue(entity.Id, out var said) || said != saying)) {
                 _sentHeld[entity.Id] = saying;
                 var word = new EntityNetworkData { Type = EntityComponentType.RunnerHeld };
                 word.Packet.Write(saying);
                 _netClient.UpdateManager.AddEntityData(entity.Id, word);
+                Logger.Info($"(coop) held: {entity.Id} {entity.Type} says {saying}");
+            }
+
+            if (gone) {
+                _picked.Remove(entity.Id);
+                _pickedMe.Remove(entity.Id);
+                continue;
             }
 
             var target = PlayerTargetRegistry.GetTrackedPlayerRoot(GamePatcher.PickOf(entity.Object.Host));
@@ -518,6 +525,7 @@ internal class EntityManager {
             // applied after the data that came with them
             foreach (var word in update.GenericData.Where(data => data.Type == EntityComponentType.RunnerHeld)) {
                 _runnerHeld[entity.Id] = new Packet(word.Packet.ToArray()).ReadBool();
+                Logger.Info($"(coop) held: {entity.Id} {entity.Type} runner says {_runnerHeld[entity.Id]}");
             }
 
             var answers = update.GenericData.FindAll(data => data.Type == EntityComponentType.Runner);
