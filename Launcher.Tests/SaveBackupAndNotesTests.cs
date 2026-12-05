@@ -59,7 +59,17 @@ public class SaveBackupAndNotesTests : IDisposable
         Assert.Equal("0.3.30", merged[0].Version);
         Assert.Equal("GitHub", merged[0].Source);
         Assert.Equal(["Added standalone Silkbound Launcher.", "Fixed bell_eater sync."], merged[0].Highlights);
-        Assert.Contains(merged, m => m.Version == "0.3.29" && m.Source == "Built-in");
+        Assert.Single(merged);
+    }
+
+    // release notes wrap their bullets: the launcher showed "with both installed, the" and dropped the rest
+    [Fact]
+    public void ParseGitHubHighlights_KeepsAWrappedBulletWhole()
+    {
+        var body = "## What's new\n\n- **Own plugin id.** With both installed, the\n  official one runs.\n- Paths use `/`.\n\n---\nfooter\n";
+
+        Assert.Equal(["Own plugin id. With both installed, the official one runs.", "Paths use /."],
+            PatchNotesCatalog.ParseGitHubHighlights(body));
     }
 
     [Fact]

@@ -89,6 +89,9 @@
     toastTimer = setTimeout(() => els.toast.classList.add("hidden"), 4200);
   }
 
+  // the store whose own launches stay vanilla: the selected copy's, not always Steam
+  const storeName = inst => ({ steam: "Steam", gamePass: "Xbox" })[inst?.edition] || "Normal";
+
   function updateProgress(stage, message, percent) {
     const active = stage && stage !== "idle" && stage !== "done";
     els.progressWrap.classList.toggle("hidden", !active);
@@ -169,11 +172,11 @@
     } else if (inst.isRunning) {
       els.dockStatus.textContent = `${inst.displayName} · Silksong is currently running`;
     } else if (inst.installKind === "isolated") {
-      els.dockStatus.textContent = `Silkbound ${inst.installedVersion || ""} ready · Steam launches stay vanilla`;
+      els.dockStatus.textContent = `Silkbound ${inst.installedVersion || ""} ready · ${storeName(inst)} launches stay vanilla`;
     } else if (inst.installKind === "testMode") {
       els.dockStatus.textContent = `Test Mode (${inst.installedVersion || "Local build"}) · CoopProbe active`;
     } else if (inst.installKind === "legacy") {
-      els.dockStatus.textContent = `Legacy BepInEx ${inst.installedVersion || ""} · Migrate to keep Steam vanilla`;
+      els.dockStatus.textContent = `Legacy BepInEx ${inst.installedVersion || ""} · Migrate to keep ${storeName(inst)} vanilla`;
     } else {
       els.dockStatus.textContent = `${inst.displayName} · Vanilla (Silkbound not installed yet)`;
     }
@@ -252,7 +255,7 @@
             <h1 class="hero-title">Silkbound</h1>
             <div class="hero-pills">
               ${statusPill}
-              <span class="pill pill-ember">Steam Launches Vanilla</span>
+              ${inst?.installKind === "isolated" ? `<span class="pill pill-ember">${storeName(inst)} Launches Vanilla</span>` : ""}
               ${snap?.updateAvailable ? `<span class="pill pill-warn">Update Ready: ${escapeHtml(snap.latestRelease.version)}</span>` : ""}
             </div>
           </div>
@@ -689,7 +692,7 @@
         const { zipPath, fileName } = msg.payload;
         const body = inst?.isTestMode
           ? `Install ${fileName} over your Test-mode copy (${inst.displayName})?`
-          : `Install or update Silkbound using ${fileName}? Steam launches remain vanilla.`;
+          : `Install or update Silkbound using ${fileName}? ${storeName(inst)} launches stay vanilla.`;
         openModal("Install Archive", body, [
           { label: "Install", onConfirm: () => post("installLocalZip", { zipPath, allowOverwriteTestMode: !!inst?.isTestMode }) },
           { label: "Cancel", onConfirm: () => {} }
