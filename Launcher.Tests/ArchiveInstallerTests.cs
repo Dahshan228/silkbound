@@ -49,6 +49,7 @@ public class ArchiveInstallerTests : IDisposable
         Directory.CreateDirectory(legacyMarks);
         Directory.CreateDirectory(otherPlugin);
         File.WriteAllText(Path.Combine(legacyCfg, "BepInEx.cfg"), "custom-cfg");
+        File.WriteAllText(Path.Combine(legacyCfg, "bossrule.cfg"), "player-settings");
         File.WriteAllText(Path.Combine(legacyMarks, "shot.png"), "png");
         File.WriteAllText(Path.Combine(otherPlugin, "Other.dll"), "other");
         Directory.CreateDirectory(Path.Combine(gameDir, "BepInEx", "plugins", "SSMP"));
@@ -68,7 +69,10 @@ public class ArchiveInstallerTests : IDisposable
         Assert.True(File.Exists(Path.Combine(gameDir, "winhttp.dll")));
         Assert.True(File.Exists(Path.Combine(gameDir, "Silkbound", "BepInEx", "plugins", "BossRule", "BossRule.dll")));
         Assert.True(File.Exists(Path.Combine(gameDir, "Silkbound", "BepInEx", "plugins", "SSMP", "SSMP.dll")));
-        Assert.Equal("custom-cfg", File.ReadAllText(Path.Combine(gameDir, "Silkbound", "BepInEx", "config", "BepInEx.cfg")));
+        // the mods' settings are the player's; BepInEx.cfg is the release's (0.3.33 and older shipped AppendLog = true,
+        // a log that grew every session: an update must be able to fix it)
+        Assert.Equal("player-settings", File.ReadAllText(Path.Combine(gameDir, "Silkbound", "BepInEx", "config", "bossrule.cfg")));
+        Assert.Equal("default-cfg", File.ReadAllText(Path.Combine(gameDir, "Silkbound", "BepInEx", "config", "BepInEx.cfg")));
         Assert.Equal("png", File.ReadAllText(Path.Combine(gameDir, "Silkbound", "BepInEx", "plugins", "BossRule", "marks", "m1", "shot.png")));
 
         // Legacy Silkbound files cleaned while unrelated plugin stays untouched

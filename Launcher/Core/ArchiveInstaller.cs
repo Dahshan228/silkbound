@@ -221,6 +221,9 @@ internal static class ArchiveInstaller
         var cfg = Path.Combine(preservedBackup, "config");
         if (Directory.Exists(cfg))
         {
+            // BepInEx.cfg is the release's (0.3.33 and older shipped AppendLog = true, a log that never reset): the
+            // mods' settings files are the player's
+            File.Delete(Path.Combine(cfg, "BepInEx.cfg"));
             CopyDirectory(cfg, Path.Combine(dstBepInEx, "config"), overwrite: true);
         }
 
