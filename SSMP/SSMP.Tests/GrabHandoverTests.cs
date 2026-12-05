@@ -42,15 +42,17 @@ public class GrabHandoverTests {
         Assert.Equal(done, GrabHandover.Done(dead, hp));
 
     // what the runner says of its hero: a door or warp out also takes control, and is no grab; while leaving or dying
-    // the word said before stands, so one who leaves or dies held is still held (null: say nothing new)
+    // the word said before stands, so one who leaves or dies held is still held (null: say nothing new). A spent or
+    // hidden enemy holds no one: a Gloomfly struck out of dies by its FSM, and its last word stayed held
     [Theory]
-    [InlineData(false, false, false, false)]
-    [InlineData(true, false, false, true)]
-    [InlineData(true, true, false, null)]
-    [InlineData(false, true, false, null)]
-    [InlineData(true, false, true, null)]
-    public void Says_held_only_when_settled(bool controlTaken, bool leaving, bool dead, bool? said) =>
-        Assert.Equal(said, GrabHandover.HeldWord(controlTaken, leaving, dead));
+    [InlineData(false, false, false, false, false)]
+    [InlineData(true, false, false, false, true)]
+    [InlineData(true, true, false, false, null)]
+    [InlineData(false, true, false, false, null)]
+    [InlineData(true, false, true, false, null)]
+    [InlineData(true, false, false, true, false)]
+    public void Says_held_only_when_settled(bool controlTaken, bool leaving, bool dead, bool enemyGone, bool? said) =>
+        Assert.Equal(said, GrabHandover.HeldWord(controlTaken, leaving, dead, enemyGone));
 
     [Theory]
     [InlineData(1.9f, false, false)]
