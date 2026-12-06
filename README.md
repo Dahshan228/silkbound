@@ -22,9 +22,14 @@ for Silksong, and continues [Silksong Together](https://github.com/Ceplargo/Silk
 |---|---|
 | ![Waiting for everyone to reach the boss arena](docs/images/boss-arena-wait.png) | ![Binding at a downed teammate's cocoon to revive them](docs/images/rebind-rescue.png) |
 
-| Native multiplayer menus | Silkbound Launcher (Windows) |
+| Explore Pharloom together | Native multiplayer menus |
 |---|---|
-| ![In-game Multiplayer menu with name and dress colour](docs/images/multiplayer-menu.png) | ![Silkbound Launcher with one-click updates and dress colour picker](docs/images/launcher.png) |
+| ![Two players exploring Bellhart together on a shared save](docs/images/coop-bellhart.png) | ![In-game Multiplayer menu with name and dress colour](docs/images/multiplayer-menu.png) |
+
+<p align="center">
+  <strong>Silkbound Launcher (Windows)</strong><br />
+  <img src="docs/images/launcher.png" alt="Silkbound Launcher with one-click updates and dress colour picker" width="680" />
+</p>
 
 ## Features
 
