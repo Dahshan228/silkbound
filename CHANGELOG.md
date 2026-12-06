@@ -3,6 +3,15 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.35
+
+- **Invite codes use Silkbound's own matchmaking server.** Until now they went through the official SSMP's server,
+  which its author asked Silkbound to stop using. Nothing changes for you: hosting and joining with a code work as
+  before, with no router settings. Everyone in a game needs 0.3.35 for codes to work.
+- When the host presses Start, the menu no longer flashes "Disconnected from the host" on Host a Game and Join a
+  Game for the few seconds the game takes to load. Nobody was ever disconnected; the menu misread the waiting room
+  closing.
+
 ## 0.3.34
 
 - **The game's log starts fresh each time you play.** It used to keep every session, so it grew by megabytes each
