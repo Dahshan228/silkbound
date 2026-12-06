@@ -168,5 +168,7 @@ What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 - [SSMP](https://github.com/Extremelyd1/SSMP) by Extremelyd1 and its contributors: the multiplayer mod underneath,
   including its enemy and world sync (LGPL-2.1, `SSMP/LICENSE`; our changes are in `SSMP/CHANGES-COOP.md`).
 - [BepInEx](https://github.com/BepInEx/BepInEx): the mod loader.
+- Everything else the downloads include (HarmonyX, MonoMod, Mono.Cecil, Unity Doorstop, BouncyCastle, and the
+  launcher's libraries and fonts), with each one's license, is listed in `THIRD-PARTY-NOTICES.txt`.
 
 Silkbound is not made by or affiliated with Team Cherry, SSMP's authors or Silksong Together's author.
