@@ -16,6 +16,16 @@ update as soon as it's out.
 Silkbound is an unofficial fan project. It builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod
 for Silksong, and continues [Silksong Together](https://github.com/Ceplargo/SilksongTogether) by Ceplargo.
 
+## Screenshots
+
+| Boss fights wait for everyone | Rebind: save a downed friend |
+|---|---|
+| ![Waiting for everyone to reach the boss arena](docs/images/boss-arena-wait.png) | ![Binding at a downed teammate's cocoon to revive them](docs/images/rebind-rescue.png) |
+
+| Native multiplayer menus | Silkbound Launcher (Windows) |
+|---|---|
+| ![In-game Multiplayer menu with name and dress colour](docs/images/multiplayer-menu.png) | ![Silkbound Launcher with one-click updates and dress colour picker](docs/images/launcher.png) |
+
 ## Features
 
 **Start together**
