@@ -33,8 +33,11 @@ internal static class HttpsCertificateConfigurator {
         if (!TryCreateCertificate(pem, key, out var certificate))
             return false;
 
+        // IPv4 only, like the UDP discovery socket: on a dual-stack [::] socket a client's HTTPS address reads as
+        // ::ffff:a.b.c.d, which never equals the a.b.c.d its discovery packet came from, so every join failed with
+        // "Client path mismatch" (Silkbound 0.3.35, live on Silkbound's own server).
         builder.WebHost.ConfigureKestrel(server =>
-            server.ListenAnyIP(5000, listen => listen.UseHttps(certificate!))
+            server.Listen(System.Net.IPAddress.Any, 5000, listen => listen.UseHttps(certificate!))
         );
 
         return true;

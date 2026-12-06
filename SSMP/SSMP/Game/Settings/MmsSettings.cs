@@ -7,10 +7,11 @@ namespace SSMP.Game.Settings;
 /// </summary>
 internal class MmsSettings {
     /// <summary>
-    /// The URL of the MatchMaking Server (MMS).
-    /// Default points to a domain name for the standard MMS.
+    /// The URL of Silkbound's own MatchMaking Server (MMS): SSMP's MMS program on Silkbound's Hetzner server
+    /// (SSMP's mms.ssmp.gg is not ours to use). Not saved, so an old mms.ssmp.gg in modsettings.json is ignored.
     /// </summary>
-    public string MmsUrl { get; set; } = "https://mms.ssmp.gg";
+    [JsonIgnore]
+    public string MmsUrl { get; set; } = "https://77-42-45-245.sslip.io:5000";
 
     /// <summary>The UDP port used for NAT discovery.</summary>
     public int UdpDiscoveryPort { get; set; } = 5001;

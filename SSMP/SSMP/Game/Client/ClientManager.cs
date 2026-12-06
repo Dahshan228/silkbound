@@ -829,16 +829,18 @@ internal class ClientManager : IClientManager {
     private void OnGameStart() {
         if (!_waiting) return;
         _waiting = false;
-        _uiManager.HideWaitingRoom();
 
         if (_autoConnect) {
             _uiManager.EnterHeldGame();
-            return;
+        } else {
+            var save = _waitingSave!;
+            _waitingSave = null;
+            EnterJoinedGame(save);
         }
 
-        var save = _waitingSave!;
-        _waitingSave = null;
-        EnterJoinedGame(save);
+        // (Silkbound 0.3.35) the room hidden after the menu is: hidden first, the menu read the room closing as a drop
+        // and showed Join a Game (Host a Game) with "Disconnected from the host" for the seconds the save took to load
+        _uiManager.HideWaitingRoom();
     }
 
     /// <summary>
