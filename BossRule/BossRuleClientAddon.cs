@@ -73,7 +73,9 @@ internal class BossRuleClientAddon : ClientAddon {
         _sendReady = scene => sender.SendSingleData(BossPacketId.BossReady, new BossReady { Scene = scene });
         receiver.RegisterPacketHandler<Outcome>(BossPacketId.Outcome, packet => {
             _spectate.OnOutcome(packet);
-            if ((OutcomeKind) packet.Kind == OutcomeKind.Won) _gate?.EndFollowed(packet.Scene);
+            var kind = (OutcomeKind) packet.Kind;
+            if (kind is OutcomeKind.Won or OutcomeKind.Wiped) _gate?.CancelFollowStart(packet.Scene);
+            if (kind == OutcomeKind.Won) _gate?.EndFollowed(packet.Scene);
         });
 
         // print only (a gate's friend's ground bell up 0.69 s after the host's): each arena follow message with its
