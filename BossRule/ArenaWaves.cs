@@ -17,7 +17,7 @@ namespace BossRule;
 /// shut there, and its waves counted SSMP's hidden originals of the enemies, so they stopped (Bone_01's waves 3 and 4,
 /// Dock_08's 6 and 7, Room_Forge's 5, both ways round; the Act 1 sweep's arena rows, 0.3.21 Part C). The scene host's
 /// game sends each arena's start and each wave as it starts (and the wave it is on every second while it runs, for a
-/// player who comes into the room later); a following game starts its own arena (its gates shut, its music) and each
+/// player who comes into the room later); a following game starts its own arena when its hero reaches the trigger and each
 /// wave the host's reached, and its own count no longer moves its waves on. Its end stays ArenaWins'.
 /// </summary>
 internal static class ArenaWaves {
@@ -35,8 +35,17 @@ internal static class ArenaWaves {
     private static string? _room;
     private static float _nextSend, _nextLook;
 
-    /// <summary>Prefix on <c>BattleScene.StartBattle</c>: the scene host's game sends the arena's start (wave 0).</summary>
-    public static void StartBattlePrefix(BattleScene __instance) => SendWave(__instance, 0);
+    /// <summary>Announce the host's start and record a guest's own start before the game's start delay.</summary>
+    public static void StartBattlePrefix(BattleScene __instance) {
+        var room = GameManager.SilentInstance?.sceneName;
+        if (room != null && ArenaWins.NotSceneHost?.Invoke() == true &&
+            ArenaWins.CatalogRoom?.Invoke(room) == false && Follows() && !StartGate.BattleCompleted(__instance)) {
+            NewRoom(room);
+            Kicked.TryAdd(PathOf(__instance.transform), 0);
+        }
+
+        SendWave(__instance, 0);
+    }
 
     /// <summary>Prefix on <c>BattleScene.StartWave</c>: the scene host's game sends each wave as it starts.</summary>
     public static void StartWavePrefix(BattleScene __instance, int waveNumber) {
@@ -87,7 +96,8 @@ internal static class ArenaWaves {
             if (!battle.isActiveAndEnabled || !HostWave.TryGetValue(path, out var hostWave)) continue;
             var started = StartGate.BattleStarted(battle);
             var kicked = Math.Max(Kicked.TryGetValue(path, out var k) ? k : -1, started ? battle.currentWave : -1);
-            var step = ArenaWave.For(started, StartGate.BattleCompleted(battle), kicked, hostWave);
+            var step = ArenaWave.For(started, StartGate.BattleCompleted(battle), kicked, hostWave,
+                started || kicked >= 0 || LocalHeroCanStart(battle));
             if (step == WaveStep.Start) {
                 Kicked[path] = 0;
                 battle.StartBattle();
@@ -98,6 +108,28 @@ internal static class ArenaWaves {
 
             if (step != WaveStep.None) Debug.Log($"[BossRule] The arena {path} follows the room's: {step} {Kicked[path]}");
         }
+    }
+
+    // Starting a BattleScene closes its gates immediately. Use the same trigger shapes as the vanilla entry check,
+    // while preserving scripted starts in arenas with no enabled entry trigger.
+    private static bool LocalHeroCanStart(BattleScene battle) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !hero.isHeroInPosition) return false;
+
+        var box = battle.GetComponent<BoxCollider2D>();
+        var polygon = battle.GetComponent<PolygonCollider2D>();
+        bool EnabledTrigger(Collider2D? collider) => collider != null && collider.enabled && collider.isTrigger;
+        var hasBox = EnabledTrigger(box);
+        var hasPolygon = EnabledTrigger(polygon);
+        if (!hasBox && !hasPolygon) return true;
+
+        foreach (var collider in hero.GetComponents<Collider2D>()) {
+            if (!collider.enabled) continue;
+            if (hasBox && box.Distance(collider).isOverlapped ||
+                hasPolygon && polygon.Distance(collider).isOverlapped) return true;
+        }
+
+        return false;
     }
 
     /// <summary>
