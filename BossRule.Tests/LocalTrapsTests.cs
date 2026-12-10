@@ -35,6 +35,16 @@ public class LocalTrapsTests {
         Assert.False(LocalTraps.Echoes("Control", "bone_plat_02_crumble (6)", "Break", "CRUMBLE"));
     }
 
+    // Clover_02c: the trap's lilypad snapped at the friend in the friend's game only (each game runs its own lilypads)
+    [Fact]
+    public void A_lilypad_trap_snapping_tells_the_room() {
+        Assert.Equal("ENEMY", LocalTraps.Sets("Control", "Lilypad Plat (6)", "Land", "Trap Antic 1"));
+        Assert.Equal("ENEMY", LocalTraps.Sets("Control", "Lilypad Plat (6)", "Drift L", "Trap Antic 1"));
+        Assert.True(LocalTraps.Echoes("Control", "Lilypad Plat (6)", "Drift R", "ENEMY"));
+        Assert.False(LocalTraps.Echoes("Control", "Lilypad Plat (6)", "Inactive", "ENEMY"));
+        Assert.Null(LocalTraps.Sets("Control", "Lilypad Plat Trap 1", "State 1", "State 2"));
+    }
+
     [Fact]
     public void Other_objects_and_moves_tell_nobody() {
         Assert.Null(LocalTraps.Sets("Control", "Bone Beast", "Idle", "Strike"));

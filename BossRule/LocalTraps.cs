@@ -35,6 +35,10 @@ internal static class LocalTraps {
         // (0.3.21) Bone_10's Caravan Lech, wounded when its own hero comes back by the Spa Door: its Wounded State puts
         // the Lech away and its Wounded child out. No event leads there from Idle: "@" tells the state, set directly
         ("Dialogue", "Caravan Lech", ["Idle"], [("Wounded State", "@Wounded State")]),
+        // Clover's lilypad traps: the lilypad the trap picked (Is Enemy) snaps at a hero who lands on it (Land) or plays
+        // the Needolin by it (Drift L/R). Each game runs its own lilypads (under SSMP's copy of the trap in a friend's
+        // game), so a friend's snap showed in their game only
+        ("Control", "Lilypad Plat", ["Drift L", "Drift R", "Land"], [("Trap Antic 1", "ENEMY")]),
     ];
 
     /// <summary>(0.3.21) The word a state-told kind ("@") going off in its set state tells the room: the Lech's Wounded
