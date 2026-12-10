@@ -48,7 +48,7 @@ internal class BossRuleServerAddon : ServerAddon {
         receiver.RegisterPacketHandler<RebindMessage>(BossPacketId.Rebind, (id, message) => Send((RebindKind) message.Kind switch {
             RebindKind.Down => _rebinds.Down(id, message.Scene, UpInRoom(message.Scene)),
             RebindKind.Begun => _rebinds.Begun(id, message.Player),
-            RebindKind.Done => _rebinds.Done(id, message.Player, message.Heal),
+            RebindKind.Done => _rebinds.Done(id, message.Player, message.Heal, message.Scene),
             RebindKind.Failed => _rebinds.Failed(id, message.Player),
             RebindKind.Expired => _rebinds.Expired(id),
             RebindKind.Risen => _rebinds.Risen(id),
@@ -144,7 +144,11 @@ internal class BossRuleServerAddon : ServerAddon {
         // A player who leaves the room or the game stops fighting. SSMP does not report every room change as a leave,
         // so entering another room counts too
         serverApi.ServerManager.PlayerLeaveSceneEvent += player => Left(player.Id);
-        serverApi.ServerManager.PlayerEnterSceneEvent += player => Left(player.Id, player.CurrentScene);
+        serverApi.ServerManager.PlayerEnterSceneEvent += player => {
+            Left(player.Id, player.CurrentScene);
+            // (Rebind) the room's downs, for the one who came in (the others had them as they happened)
+            Send(_rebinds.DownsFor(player.CurrentScene), player.Id);
+        };
         serverApi.ServerManager.PlayerDisconnectEvent += player => Left(player.Id);
 
         Logger.Info("BossRule server add-on registered");
@@ -184,15 +188,22 @@ internal class BossRuleServerAddon : ServerAddon {
     /// <summary>(Rebind) A room's players who can still free a friend: not downed, not watching its fight.</summary>
     private ushort[] UpInRoom(string scene) => InRoom(scene).Except(_rebinds.DownedIn(scene)).Except(_fights.Watchers(scene)).ToArray();
 
-    /// <summary>(Rebind) Each piece of news to the players in its room and to the player it is about, one copy each.</summary>
-    private void Send(List<RebindNews> news) {
+    /// <summary>
+    /// (Rebind) Each piece of news to the players in its room and to the player it is about, one copy each; a rescuer's
+    /// Failed to them alone; with -only, to that player alone (a room's downs for one who came in).
+    /// </summary>
+    private void Send(List<RebindNews> news, ushort? only = null) {
         if (news.Count == 0) return;
 
         var connected = _api!.ServerManager.Players.Select(p => p.Id).ToHashSet();
         foreach (var item in news) {
-            foreach (var player in InRoom(item.Scene).Append(item.Player).Distinct().Where(connected.Contains)) {
+            var to = only is { } one ? [one]
+                : item.Kind == RebindKind.Failed ? [item.Player]
+                : InRoom(item.Scene).Append(item.Player).Distinct();
+            foreach (var player in to.Where(connected.Contains)) {
                 _sender!.SendCollectionData(BossPacketId.Rebind, new RebindMessage {
-                    Kind = (byte) item.Kind, Scene = item.Scene, Player = item.Player, Heal = item.Heal, Yours = player == item.Player
+                    Kind = (byte) item.Kind, Scene = item.Scene, Player = item.Player, Heal = item.Heal,
+                    Yours = player == item.Player, Passed = item.Passed
                 }, player);
             }
         }

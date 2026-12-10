@@ -49,6 +49,8 @@ internal sealed class Rebind {
     private bool _wasBinding;
     private ushort? _rescuing;
     private int _heal;
+    // the heal the last Bind's Done gave a friend: back to this player if the server found no one to free
+    private int _doneHeal;
     private bool _bindDone;
 
     /// <summary>The kind of the hero's last damage and its frame: a hazard's down sits on its last safe ground.</summary>
@@ -173,6 +175,7 @@ internal sealed class Rebind {
             Debug.Log($"[BossRule] Rebind: Binding at player {friend}'s cocoon");
         } else if (!binding && _wasBinding && _rescuing is { } target) {
             var freed = _bindDone || _heal > 0;
+            _doneHeal = freed ? _heal : 0;
             _send(new RebindMessage {
                 Kind = (byte) (freed ? RebindKind.Done : RebindKind.Failed), Scene = scene ?? "", Player = target,
                 Heal = (byte) Math.Min(byte.MaxValue, Math.Max(1, _heal))
@@ -199,12 +202,21 @@ internal sealed class Rebind {
     /// <summary>The server's news (Yours: about this game's player).</summary>
     public void Received(RebindMessage m) {
         var kind = (RebindKind) m.Kind;
+        if (m.Yours && kind == RebindKind.Failed) {
+            // this player's Bind's Done found no one to free (their window ended first, or another's Bind freed them):
+            // the heal it gave went to no one, so it is this player's again
+            if (_doneHeal > 0 && HeroController.SilentInstance is { } own) own.AddHealth(_doneHeal);
+            Debug.Log($"[BossRule] Rebind: the Bind freed no one after all: {_doneHeal} back");
+            _doneHeal = 0;
+            return;
+        }
+
         if (!m.Yours) {
             if (kind == RebindKind.Down) {
                 if (!_client.TryGetPlayer(m.Player, out var p) || p?.PlayerObject is not { } obj) return;
                 _downed.Add(m.Player);
                 Spectate.SetShown(_client, m.Player, false);
-                RebindLook.Show(m.Player, obj.transform, Settings.RebindWindowSeconds, p.Username);
+                RebindLook.Show(m.Player, obj.transform, Settings.RebindWindowSeconds, p.Username, m.Passed);
             } else if (kind is RebindKind.Freed or RebindKind.Ended) {
                 Forget(m.Player);
             }
