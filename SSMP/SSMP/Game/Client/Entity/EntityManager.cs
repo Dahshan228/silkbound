@@ -467,6 +467,10 @@ internal class EntityManager {
             );
         }
 
+        if (update.UpdateTypes.Contains(EntityUpdateType.Depth)) {
+            entity.UpdateDepth(update.Depth);
+        }
+
         return true;
     }
 
@@ -877,6 +881,11 @@ internal class EntityManager {
             pending.UpdateTypes.Add(EntityUpdateType.Animation);
             pending.AnimationId = update.AnimationId;
             pending.AnimationWrapMode = update.AnimationWrapMode;
+        }
+
+        if (update.UpdateTypes.Contains(EntityUpdateType.Depth)) {
+            pending.UpdateTypes.Add(EntityUpdateType.Depth);
+            pending.Depth = update.Depth;
         }
 
         ReleaseUpdate(update);

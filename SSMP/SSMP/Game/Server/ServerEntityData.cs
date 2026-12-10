@@ -38,6 +38,9 @@ internal class ServerEntityData {
     /// The wrap mode of the last played animation.
     /// </summary>
     public byte AnimationWrapMode { get; set; }
+
+    /// <summary>(coop) The last depth (z) of the entity.</summary>
+    public float? Depth { get; set; }
     /// <summary>
     /// Whether the entity is active.
     /// </summary>

@@ -28,6 +28,13 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **The Clover Dancers and the Cogwork Dancers dance the same routine for everyone.** Each game picked their next
   moves on its own, so a friend saw the dancers dive while their own game fired no blades, or blades came out of
   nowhere. The host's game now picks and every game follows, and the fight goes on the same way if the host leaves.
+- **Enemies stand at the same depth for everyone.** Only their place across the screen was shared, so an enemy that
+  steps back into the scenery and forward again stayed where the other players' game first had it: the Cogwork
+  Dancers fought from far in the background, blurred and dark, on everyone's screen but the host's.
+- **What an enemy's move switches on only for the move now switches off for everyone when it ends.** In the other
+  players' games a boss's slash hitbox stayed on after its attack (Lace, Lost Lace, Seth, the Splinter Queen), so an
+  unseen blade could still hit them, and the Cogwork Dancers' second roar left its white rays on for the rest of the
+  fight.
 - **Rebind with three or more players:** a player who walks into a room after a friend went down there now sees
   their cocoon (and how much time is left) and can free them. A Bind that ends just as a friend's time runs out, or
   after another player already freed them, gives you back your heal instead of wasting it.

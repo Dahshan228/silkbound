@@ -75,6 +75,13 @@ internal class EntityUpdate : BaseEntityUpdate, IPoolable {
     public byte AnimationWrapMode { get; set; }
 
     /// <summary>
+    /// (coop) The entity's depth (z): how far back it is drawn. Positions are sent without it, so a copy took its own
+    /// original's, which stands still in the other games: the Cogwork Dancers' copies stayed far back, blurred and dark,
+    /// while the scene host's came forward to fight.
+    /// </summary>
+    public float Depth { get; set; }
+
+    /// <summary>
     /// Construct the entity update data.
     /// </summary>
     public EntityUpdate() {
@@ -90,6 +97,7 @@ internal class EntityUpdate : BaseEntityUpdate, IPoolable {
         Scale.Reset();
         AnimationId = 0;
         AnimationWrapMode = 0;
+        Depth = 0;
     }
 
     /// <inheritdoc />
@@ -127,6 +135,10 @@ internal class EntityUpdate : BaseEntityUpdate, IPoolable {
             packet.Write(AnimationId);
             packet.Write(AnimationWrapMode);
         }
+
+        if (UpdateTypes.Contains(EntityUpdateType.Depth)) {
+            packet.Write(Depth);
+        }
     }
 
     /// <inheritdoc />
@@ -160,6 +172,10 @@ internal class EntityUpdate : BaseEntityUpdate, IPoolable {
         if (UpdateTypes.Contains(EntityUpdateType.Animation)) {
             AnimationId = packet.ReadByte();
             AnimationWrapMode = packet.ReadByte();
+        }
+
+        if (UpdateTypes.Contains(EntityUpdateType.Depth)) {
+            Depth = packet.ReadFloat();
         }
     }
 
@@ -1025,5 +1041,7 @@ internal enum EntityUpdateType {
     Animation,
     Active,
     Data,
-    HostFsm
+    HostFsm,
+    /// <summary>(coop) The entity's depth (z), as the game that runs it has it.</summary>
+    Depth
 }
