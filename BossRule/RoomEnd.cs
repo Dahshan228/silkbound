@@ -1,3 +1,4 @@
+using SSMP.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -50,7 +51,7 @@ internal sealed class RoomEnd {
             return;
         }
 
-        fsm.SetState(state);
+        fsm.SetStateAsUpdate(state);
         Debug.Log($"[BossRule] The room of {entry.Boss} ends here as in another player's game ({state})");
     }
 

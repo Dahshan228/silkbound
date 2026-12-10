@@ -1,3 +1,4 @@
+using SSMP.Util;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -68,7 +69,7 @@ internal static class FightFollow {
 
             if (_skipped) {
                 _skipped = false;
-                if (_fight.ActiveStateName == "Idle") _fight.SetState("Idle");
+                if (_fight.ActiveStateName == "Idle") _fight.SetStateAsUpdate("Idle");
             }
 
             if (Send != null && _fight.ActiveStateName != "Idle") SendLook("", false);

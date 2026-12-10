@@ -1289,7 +1289,7 @@ internal class ThrownComponent : EntityComponent {
 
             copy.Given[i] = state;
             if (fsm.Fsm.ActiveState != fsm.FsmStates[state]) {
-                fsm.SetState(fsm.FsmStates[state].Name);
+                fsm.SetStateAsUpdate(fsm.FsmStates[state].Name);
             }
         }
     }
@@ -1710,7 +1710,7 @@ internal class ThrownComponent : EntityComponent {
 
                 if (gameObject.activeInHierarchy && _states[i] is { Length: > 0 } state &&
                     copy.Fsms[i].ActiveStateName != state) {
-                    copy.Fsms[i].SetState(state);
+                    copy.Fsms[i].SetStateAsUpdate(state);
                 }
             }
 

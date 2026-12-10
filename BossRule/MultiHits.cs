@@ -1,3 +1,4 @@
+using SSMP.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -96,7 +97,7 @@ internal static class MultiHits {
             foreach (var (fsm, state) in moves) {
                 if (fsm == null || !fsm.isActiveAndEnabled) continue;
                 Aim(fsm, state, StandIn(at));
-                fsm.SetState(state);
+                fsm.SetStateAsUpdate(state);
                 done.Add($"{fsm.FsmName} to {state}");
             }
 

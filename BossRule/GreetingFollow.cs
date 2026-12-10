@@ -1,3 +1,4 @@
+using SSMP.Util;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -80,7 +81,7 @@ internal static class GreetingFollow {
                 // Sing to Idle), unless her own Rest Animation moved on
                 if (fsm.ActiveStateName != "Idle") return;
                 if (fsm.FsmVariables.GetFsmBool("Resting") is { } resting) resting.Value = true;
-                else fsm.SetState(packet.State);
+                else fsm.SetStateAsUpdate(packet.State);
                 return;
             }
 

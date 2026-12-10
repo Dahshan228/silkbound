@@ -114,16 +114,24 @@ internal static class Conductors {
         return true;
     }
 
-    /// <summary>Enters a state: a told one under its seed (null: this game's own, which picks and tells its own).</summary>
+    /// <summary>
+    /// Enters a state: a told one under its seed (null: this game's own, which picks and tells its own). The FSM is
+    /// entered as running, as its own update runs it: an event its state's actions send on entering (the Cogwork
+    /// Dancers' Light Open: Refight -> FINISHED) only marks the step, so the state's later actions are skipped as in
+    /// the host's game. Entered from outside, PlayMaker's Fsm.Event took the step at once, the held one too, and the
+    /// actions ran on: the friend's game played the first meeting's light and fader eases, cut off and stuck.
+    /// </summary>
     private static void Enter(Fsm fsm, string state, ushort? seed) {
         _telling = seed != null;
         _toldSeed = seed ?? 0;
         Held.Remove(fsm);
         Stepped.Remove(fsm);
         SwitchTo(fsm) = null;
+        FsmExecutionStack.PushFsm(fsm);
         try {
             fsm.SetState(state);
         } finally {
+            FsmExecutionStack.PopFsm();
             _telling = false;
         }
     }

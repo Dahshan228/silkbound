@@ -1,3 +1,4 @@
+using SSMP.Util;
 using System.Collections.Generic;
 using System.Linq;
 using HutongGames.PlayMaker.Actions;
@@ -53,7 +54,7 @@ internal static class CorpseFuse {
 
         var active = hold.Fsm.ActiveStateName;
         if (CorpseFuses.ReleaseTo(hold.Fuse, hostsWent, active) is { } next) {
-            hold.Fsm.SetState(next);
+            hold.Fsm.SetStateAsUpdate(next);
         }
 
         if (HealthManagerComponent.LogsHealth) {

@@ -1,3 +1,4 @@
+using SSMP.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -127,7 +128,7 @@ internal sealed class CutsceneFollower {
         if (!fsm.isActiveAndEnabled || MidRoomChange() || !CutscenePress.Moves(step, fsm.ActiveStateName)) return;
         _following = true;
         try {
-            fsm.SetState(step.To);
+            fsm.SetStateAsUpdate(step.To);
         } finally {
             _following = false;
         }
@@ -174,7 +175,7 @@ internal sealed class CutsceneFollower {
             // game's hero stops with it; the cutscene's end gives both back (the shrine's Set Finished)
             if (starting && !keepsHero && HeroController.SilentInstance is { } hero) hero.RelinquishControl();
             if (!keepsHero) CloseMessages();
-            fsm.SetState(state);
+            fsm.SetStateAsUpdate(state);
         } finally {
             _following = false;
         }
