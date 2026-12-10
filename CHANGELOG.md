@@ -14,7 +14,11 @@ What changed in each Silkbound release, newest first. Silkbound continues
   Arborium's cocoons opened or broken by one player are opened or broken for all.
 - **The Scrollkeeper's Lightbearer is the same enemy for both players.** Each game used to make its own, so a
   friend fought a light the host never saw.
-- **Clover's lilypad traps snap in every game.** A trap that bit one player only showed in their own game.
+- **Clover's lilypad traps are in the same place for everyone and snap in every game.** Each game picked its own
+  layout, so the trap lilypad sat somewhere else for each player, and a trap that bit one player only showed in their
+  own game.
+- **Black-threaded enemies warn everyone before they attack.** In Act 3 they fade to black before their void attack;
+  only the host saw it, so a friend got hit with no warning.
 - Enemies look the same on both screens when hit or killed: the right hit sparks and death effects (the Coral
   enemies change theirs mid-fight), no extra corpse where the host's game left none, and sprite colours, stopped
   animations and particles as the host's game shows them.
