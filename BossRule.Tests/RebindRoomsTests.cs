@@ -70,11 +70,35 @@ public class RebindRoomsTests {
         Assert.Equal([new RebindNews(RebindKind.Ended, 1, "R", 0)], r.Expired(1));
     }
 
+    // the window ended before the Bind's start reached the server: the rescuer alone hears Failed, with its heal back
     [Fact]
-    public void Done_after_ended_is_ignored() {
+    public void Done_after_ended_gives_the_rescuer_their_heal_back() {
         var r = Downed();
         r.Expired(1);
-        Assert.Empty(r.Done(2, 1, 3));
+        var news = Assert.Single(r.Done(2, 1, 3, "R"));
+        Assert.Equal(new RebindNews(RebindKind.Failed, 2, "R", 3), news);
+    }
+
+    // 3+ players: two Binds at one cocoon, the second's Done after the first freed them
+    [Fact]
+    public void A_second_rescuers_done_gets_its_heal_back() {
+        var r = Downed(1, 2, 3);
+        Assert.Equal(RebindKind.Freed, Assert.Single(r.Done(2, 1, 3, "R")).Kind);
+        Assert.Equal(new RebindNews(RebindKind.Failed, 3, "R", 2), Assert.Single(r.Done(3, 1, 2, "R")));
+    }
+
+    // 3+ players: one who comes in after a down hears it, with the seconds gone, and only that room's
+    [Fact]
+    public void A_player_coming_in_hears_the_rooms_downs_with_their_time_gone() {
+        var now = 100.0;
+        var r = new RebindRooms(() => now);
+        r.Down(1, "R", [2]);
+        r.Down(4, "Other", [5]);
+        now = 107.6;
+        Assert.Equal(new RebindNews(RebindKind.Down, 1, "R", 0, 7), Assert.Single(r.DownsFor("R")));
+        Assert.Empty(r.DownsFor("Empty"));
+        r.Done(2, 1, 3, "R");
+        Assert.Empty(r.DownsFor("R"));
     }
 
     [Fact]

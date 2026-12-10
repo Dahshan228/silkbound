@@ -479,7 +479,7 @@ internal class CoinFling : BossPacket {
 /// (Silkbound) A Rebind message (<see cref="RebindRooms"/>): from a game, what happened to its player (Kind a
 /// <see cref="RebindKind"/>; Player the downed friend for Begun / Done / Failed, Heal the Bind's heal for Done); from the
 /// server, news for the room's players (Down / Freed / Ended about Player), Yours when the news is about the receiver
-/// (SSMP's client API does not tell a player their id).
+/// (SSMP's client API does not tell a player their id); Passed, a Down's seconds gone already (one who comes in later).
 /// </summary>
 internal class RebindMessage : BossPacket {
     public byte Kind;
@@ -487,6 +487,7 @@ internal class RebindMessage : BossPacket {
     public ushort Player;
     public byte Heal;
     public bool Yours;
+    public byte Passed;
 
     public override void WriteData(IPacket packet) {
         packet.Write(Kind);
@@ -494,6 +495,7 @@ internal class RebindMessage : BossPacket {
         packet.Write(Player);
         packet.Write(Heal);
         packet.Write(Yours);
+        packet.Write(Passed);
     }
 
     public override void ReadData(IPacket packet) {
@@ -502,5 +504,6 @@ internal class RebindMessage : BossPacket {
         Player = packet.ReadUShort();
         Heal = packet.ReadByte();
         Yours = packet.ReadBool();
+        Passed = packet.ReadByte();
     }
 }

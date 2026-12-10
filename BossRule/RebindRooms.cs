@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 
 namespace BossRule;
@@ -7,12 +9,14 @@ namespace BossRule;
 /// (Silkbound) What a Rebind message says. From a game: Down (this player went down), Begun / Done / Failed (this
 /// player's Bind at a downed friend's cocoon started, freed them with its heal, or freed no one), Expired (this
 /// player's window ran out), Risen (this player is up again without a rescue: a boss won). From the server, as news
-/// for a room: Down, Freed (with the heal; 0 for Risen), Ended (the down is a death after all).
+/// for a room: Down, Freed (with the heal; 0 for Risen), Ended (the down is a death after all); to a rescuer
+/// alone, Failed (their Bind's Done found no one to free: the heal is theirs again).
 /// </summary>
 internal enum RebindKind : byte { Down, Begun, Done, Failed, Expired, Risen, Freed, Ended }
 
-/// <summary>(Silkbound) One piece of the server's Rebind news for a room's players.</summary>
-internal sealed record RebindNews(RebindKind Kind, ushort Player, string Scene, byte Heal);
+/// <summary>(Silkbound) One piece of the server's Rebind news for a room's players (Passed: a Down's seconds gone
+/// already, for a player who comes in after it).</summary>
+internal sealed record RebindNews(RebindKind Kind, ushort Player, string Scene, byte Heal, byte Passed = 0);
 
 /// <summary>
 /// (Silkbound) Downed players as the server sees them: in which room, whether a friend's Bind at their cocoon is under
@@ -22,16 +26,22 @@ internal sealed record RebindNews(RebindKind Kind, ushort Player, string Scene, 
 internal sealed class RebindRooms {
     private sealed class DownState {
         public string Scene = "";
+        public double Since;
         public ushort? Rescuer;
         public bool Expired;
     }
 
     private readonly Dictionary<ushort, DownState> _downed = new();
+    private readonly Func<double> _clock;
+
+    /// <param name="clock">Seconds, for how long a down has lasted (a test's own; else the machine's).</param>
+    public RebindRooms(Func<double>? clock = null) =>
+        _clock = clock ?? (() => Stopwatch.GetTimestamp() / (double) Stopwatch.Frequency);
 
     /// <summary>A player went down with these players up in the room (the room's players, less downed and watchers).</summary>
     public List<RebindNews> Down(ushort id, string scene, IReadOnlyCollection<ushort> upInRoom) {
         lock (_downed) {
-            _downed[id] = new DownState { Scene = scene };
+            _downed[id] = new DownState { Scene = scene, Since = _clock() };
             return upInRoom.Any(p => !_downed.ContainsKey(p))
                 ? [new RebindNews(RebindKind.Down, id, scene, 0)]
                 : EndRoom(scene);
@@ -46,10 +56,15 @@ internal sealed class RebindRooms {
         }
     }
 
-    /// <summary>A rescuer's Bind freed a downed friend with this heal.</summary>
-    public List<RebindNews> Done(ushort rescuer, ushort target, byte heal) {
+    /// <summary>
+    /// A rescuer's Bind freed a downed friend with this heal. A friend no longer downed here (their window ended before
+    /// the Bind's start reached the server, or another player's Bind freed them first): the rescuer alone hears Failed,
+    /// and their game gives the heal back (it went to no one; a 3+ player or a late-message edge).
+    /// </summary>
+    public List<RebindNews> Done(ushort rescuer, ushort target, byte heal, string scene = "") {
         lock (_downed) {
-            if (!_downed.TryGetValue(target, out var down) || _downed.ContainsKey(rescuer)) return [];
+            if (_downed.ContainsKey(rescuer)) return [];
+            if (!_downed.TryGetValue(target, out var down)) return [new RebindNews(RebindKind.Failed, rescuer, scene, heal)];
             _downed.Remove(target);
             return [new RebindNews(RebindKind.Freed, target, down.Scene, heal)];
         }
@@ -97,6 +112,19 @@ internal sealed class RebindRooms {
             if (_downed.Remove(id)) return [];
             return _downed.Where(d => d.Value.Rescuer == id).Select(d => d.Key).ToList()
                 .SelectMany(target => Unpend(target, id)).ToList();
+        }
+    }
+
+    /// <summary>
+    /// A player came into a room: its downs as news for them alone, each with its seconds gone (a third player who came
+    /// in after a down saw no cocoon and could not free them).
+    /// </summary>
+    public List<RebindNews> DownsFor(string scene) {
+        lock (_downed) {
+            var now = _clock();
+            return _downed.Where(d => d.Value.Scene == scene).OrderBy(d => d.Key)
+                .Select(d => new RebindNews(RebindKind.Down, d.Key, scene, 0,
+                    (byte) Math.Min(byte.MaxValue, Math.Max(0, now - d.Value.Since)))).ToList();
         }
     }
 

@@ -37,11 +37,12 @@ internal static class RebindLook {
     private static int _hintsShown;
 
     /// <summary>A player's cocoon at <paramref name="follow"/>; <paramref name="name"/> (another player's) for the hint.</summary>
-    public static void Show(ushort player, Transform follow, float window, string? name = null) {
+    /// <param name="passed">Seconds of the window gone already (a player who came in after the down).</param>
+    public static void Show(ushort player, Transform follow, float window, string? name = null, float passed = 0f) {
         Hide(player);
         if (Copy() is not { } cocoon) return;
 
-        var look = new Look { Cocoon = cocoon, Follow = follow, Start = Time.unscaledTime, Window = window, Z = cocoon.transform.position.z };
+        var look = new Look { Cocoon = cocoon, Follow = follow, Start = Time.unscaledTime - passed, Window = window, Z = cocoon.transform.position.z };
         if (player != Self) {
             look.Marker = Copy();
             if (look.Marker != null) {
