@@ -13,9 +13,9 @@ internal static class ArenaWave {
     /// next wave) while the waves this game started are behind the host's. Nothing once it ended here, or with no host
     /// wave yet (-1). kicked: the last wave this game started, or its own current wave, whichever is later.
     /// </summary>
-    public static WaveStep For(bool started, bool completed, int kicked, int hostWave) =>
+    public static WaveStep For(bool started, bool completed, int kicked, int hostWave, bool canStart) =>
         completed || hostWave < 0 ? WaveStep.None
-        : !started ? kicked < 0 ? WaveStep.Start : WaveStep.None
+        : !started ? kicked < 0 && canStart ? WaveStep.Start : WaveStep.None
         : kicked < hostWave ? WaveStep.Wave : WaveStep.None;
 
     /// <summary>A wave message's text: the arena's path and the wave.</summary>
