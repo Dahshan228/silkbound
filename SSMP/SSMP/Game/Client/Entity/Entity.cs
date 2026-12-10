@@ -187,6 +187,11 @@ internal class Entity {
     /// </summary>
     private Vector3 _lastPosition;
 
+    /// <summary>(coop) The depth (z) last sent, NaN before any, and when; and the one the runner sent, for a copy.</summary>
+    private float _sentDepth = float.NaN;
+    private float _sentDepthAt;
+    private float? _depth;
+
     /// <summary>
     /// The last scale of the entity.
     /// </summary>
@@ -1022,6 +1027,12 @@ internal class Entity {
                 );
             }
 
+            if (DepthSync.Due(newPosition.z, _sentDepth, Time.unscaledTime, _sentDepthAt)) {
+                _netClient.UpdateManager.UpdateEntityDepth(Id, newPosition.z);
+                _sentDepth = newPosition.z;
+                _sentDepthAt = Time.unscaledTime;
+            }
+
             var newScale = _hasParent ? transform.localScale : transform.lossyScale;
             if (newScale != _lastScale || refreshScale) {
                 // Complete values survive a missed earlier size or turn, and later changes in the same packet.
@@ -1304,6 +1315,7 @@ internal class Entity {
     /// Initializes the entity when the client user is the scene host.
     /// </summary>
     public void InitializeHost(uint sceneHostEpoch = 0) {
+        _sentDepth = float.NaN;  // (coop) this game runs it now: its depth goes out at once
         LetGoBones();
         ResetChildAnimation(sceneHostEpoch);
         if (!_uninterruptedStartup) Object.Host.SetActive(_originalIsActive);
@@ -1450,6 +1462,7 @@ internal class Entity {
     /// (<see cref="GrabHandover.StartsOver"/>).
     /// </param>
     public void MakeHost(uint sceneHostEpoch, bool fresh = false) {
+        _sentDepth = float.NaN;  // (coop) this game runs it now: its depth goes out at once
         LetGoBones();
         ResetChildAnimation(sceneHostEpoch);
         //Logger.Info($"Making entity ({Id}, {Type}) a host entity");
@@ -1639,7 +1652,7 @@ internal class Entity {
                 refused |= type == LogType.Error && TakeoverStates.RefusedCoroutine(message);
             Application.logMessageReceived += Refused;
             try {
-                fsm.SetState(snapshot.CurrentState);
+                fsm.SetStateAsUpdate(snapshot.CurrentState);
             } catch (Exception e) {
                 Logger.Debug($"Entering {snapshot.CurrentState} of {Object.Host.name} while inactive threw: {e.Message}");
                 (enterAgain ??= []).Add(fsmIndex);
@@ -1687,7 +1700,7 @@ internal class Entity {
 
         foreach (var fsmIndex in enterAgain ?? []) {
             try {
-                _fsms.Host[fsmIndex].SetState(_fsmSnapshots[fsmIndex].CurrentState);
+                _fsms.Host[fsmIndex].SetStateAsUpdate(_fsmSnapshots[fsmIndex].CurrentState);
             } catch (Exception e) {
                 Logger.Warn($"Could not enter {_fsmSnapshots[fsmIndex].CurrentState} of {Object.Host.name}: {e}");
             }
@@ -1803,7 +1816,7 @@ internal class Entity {
         var unityPos = new Vector3(
             position.X,
             position.Y,
-            _hasParent ? Object.Host.transform.localPosition.z : Object.Host.transform.position.z
+            _depth ?? (_hasParent ? Object.Host.transform.localPosition.z : Object.Host.transform.position.z)
         );
 
         // Child updates are relative to their parent; the predictor consumes world coordinates.
@@ -1818,6 +1831,28 @@ internal class Entity {
         }
 
         positionInterpolation.SetNewPosition(unityPos);
+    }
+
+    /// <summary>
+    /// (coop) Updates the depth (z) of the client entity, as the game that runs it has it (see EntityUpdate.Depth).
+    /// </summary>
+    public void UpdateDepth(float depth) {
+        _depth = depth;
+        if (Object.Client == null) return;
+
+        var transform = Object.Client.transform;
+        if (_hasParent) {
+            var local = transform.localPosition;
+            transform.localPosition = new Vector3(local.x, local.y, depth);
+            return;
+        }
+
+        if (Object.Client.GetComponent<PredictiveInterpolation>() is { } interpolation) {
+            interpolation.SetDepth(depth);
+        } else {
+            var position = transform.position;
+            transform.position = new Vector3(position.x, position.y, depth);
+        }
     }
 
     /// <summary>

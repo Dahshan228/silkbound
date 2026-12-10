@@ -235,6 +235,20 @@ internal class PredictiveInterpolation : MonoBehaviour {
     }
 
     /// <summary>
+    /// (coop) The depth (z) as the game that runs the entity has it: set at once, x and y left to the prediction.
+    /// </summary>
+    public void SetDepth(float depth) {
+        EnsureTransformCached();
+        _lastServerPosition.z = depth;
+        _logicalPosition.z = depth;
+        _velocity.z = 0f;
+        _visualOffset.z = 0f;
+        _visualOffsetVelocity.z = 0f;
+        var position = _cachedTransform.position;
+        _cachedTransform.position = new Vector3(position.x, position.y, depth);
+    }
+
+    /// <summary>
     /// Updates the entity's position using the latest prediction state.
     /// </summary>
     public void SetNewPosition(Vector3 newPos) {

@@ -696,6 +696,11 @@ internal abstract class ServerManager : IServerManager {
                     entityUpdate.Scale = entityData.Scale;
                 }
 
+                if (entityData.Depth is { } depth) {
+                    entityUpdate.UpdateTypes.Add(EntityUpdateType.Depth);
+                    entityUpdate.Depth = depth;
+                }
+
                 if (entityData.AnimationId.HasValue) {
                     entityUpdate.UpdateTypes.Add(EntityUpdateType.Animation);
 
@@ -1071,6 +1076,18 @@ internal abstract class ServerManager : IServerManager {
 
             entityData.AnimationId = entityUpdate.AnimationId;
             entityData.AnimationWrapMode = entityUpdate.AnimationWrapMode;
+        }
+
+        if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Depth)) {
+            SendDataInSameScene(
+                id,
+                playerData.CurrentScene,
+                otherId => {
+                    _netServer.GetUpdateManagerForClient(otherId)?.UpdateEntityDepth(entityUpdate.Id, entityUpdate.Depth);
+                }
+            );
+
+            entityData.Depth = entityUpdate.Depth;
         }
     }
 

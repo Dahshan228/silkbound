@@ -370,6 +370,15 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
         }
     }
 
+    /// <summary>(coop) Update an entity's depth (z) in the packet.</summary>
+    public void UpdateEntityDepth(ushort entityId, float depth) {
+        lock (Lock) {
+            var entityUpdate = FindOrCreateEntityUpdate<EntityUpdate>(entityId, ClientUpdatePacketId.EntityUpdate);
+            entityUpdate!.UpdateTypes.Add(EntityUpdateType.Depth);
+            entityUpdate.Depth = depth;
+        }
+    }
+
     /// <summary>
     /// Update an entity's scale in the packet.
     /// </summary>
