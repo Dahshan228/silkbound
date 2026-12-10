@@ -3,6 +3,26 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## Next (the Sea of Sorrow release)
+
+- **Invite codes work behind VPNs and mobile or apartment internet.** Joining could be refused when a player's
+  connection hid their real address (a VPN, carrier-grade NAT); the matchmaking server now connects you through the
+  address your game actually comes from.
+- **A friend who arrives late no longer misses a boss start or gets locked out of a wave arena** (thanks
+  Jacobious52).
+- **19 more things in the world stay the same for everyone:** shortcut walls and gates, grave markers, caravans and
+  Arborium's cocoons opened or broken by one player are opened or broken for all.
+- **The Scrollkeeper's Lightbearer is the same enemy for both players.** Each game used to make its own, so a
+  friend fought a light the host never saw.
+- **Clover's lilypad traps snap in every game.** A trap that bit one player only showed in their own game.
+- Enemies look the same on both screens when hit or killed: the right hit sparks and death effects (the Coral
+  enemies change theirs mid-fight), no extra corpse where the host's game left none, and sprite colours, stopped
+  animations and particles as the host's game shows them.
+- **Rebind with three or more players:** a player who walks into a room after a friend went down there now sees
+  their cocoon (and how much time is left) and can free them. A Bind that ends just as a friend's time runs out, or
+  after another player already freed them, gives you back your heal instead of wasting it.
+- Everyone in a game needs this version.
+
 ## 0.3.35
 
 - **Invite codes use Silkbound's own matchmaking server.** Until now they went through the official SSMP's server,
