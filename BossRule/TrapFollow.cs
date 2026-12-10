@@ -1,3 +1,4 @@
+using SSMP.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -121,7 +122,7 @@ internal static class TrapFollow {
         Held.Remove(fsm);
         if (LocalTraps.NextOf(fsm.FsmName, fsm.gameObject.name, h.State) is not { } next) return;
         Debug.Log($"[BossRule] Trap step not told in time, taken here: {path} {next}");
-        fsm.SetState(next);
+        fsm.SetStateAsUpdate(next);
         Watched[path] = (fsm, fsm.ActiveStateName);
         Track(path, fsm, fsm.ActiveStateName);
     }
@@ -174,7 +175,7 @@ internal static class TrapFollow {
 
             _echoing = true;
             try {
-                w.Fsm.SetState(ev.Substring(1));
+                w.Fsm.SetStateAsUpdate(ev.Substring(1));
             } finally {
                 _echoing = false;
             }
@@ -197,7 +198,7 @@ internal static class TrapFollow {
         Debug.Log($"[BossRule] Trap set off by the room: {path} {ev}");
         _echoing = true;
         try {
-            if (LocalTraps.StateOf(ev) is { } state) w.Fsm.SetState(state);
+            if (LocalTraps.StateOf(ev) is { } state) w.Fsm.SetStateAsUpdate(state);
             else w.Fsm.SendEvent(ev);
         } finally {
             _echoing = false;

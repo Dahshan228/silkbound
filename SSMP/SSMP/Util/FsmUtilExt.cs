@@ -10,6 +10,26 @@ namespace SSMP.Util;
 /// </summary>
 public static class FsmUtilExt {
     /// <summary>
+    /// (coop) Sets an FSM's state from outside it (a packet, a tick) as its own update would: on PlayMaker's execution
+    /// stack, so an event the state's actions send on entering (a BoolTest's FINISHED) stops its later actions and the
+    /// step is taken at once after. Set from outside, Fsm.Event took the step inside the first action and the state's
+    /// later actions ran anyway, after the next state was in: the actions the game skips there (the Cogwork Dancers'
+    /// refight skips its first meeting's light and fader eases) all played.
+    /// </summary>
+    public static void SetStateAsUpdate(this HutongGames.PlayMaker.Fsm fsm, string stateName) {
+        FsmExecutionStack.PushFsm(fsm);
+        try {
+            fsm.SetState(stateName);
+            fsm.UpdateStateChanges();
+        } finally {
+            FsmExecutionStack.PopFsm();
+        }
+    }
+
+    /// <inheritdoc cref="SetStateAsUpdate(HutongGames.PlayMaker.Fsm, string)"/>
+    public static void SetStateAsUpdate(this PlayMakerFSM fsm, string stateName) => fsm.Fsm.SetStateAsUpdate(stateName);
+
+    /// <summary>
     /// Get a FSM action by state name and index.
     /// </summary>
     /// <param name="fsm">The FSM instance.</param>

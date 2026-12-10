@@ -1,3 +1,4 @@
+using SSMP.Util;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -118,7 +119,7 @@ internal static class TollFollow {
                 var animator = r.Fsm.GetComponent<Animator>();
                 r.Due = Time.time + (animator ? animator.GetCurrentAnimatorStateInfo(0).length : 0f);
             } else if (Time.time >= r.Due) {
-                r.Fsm.SetState("After Retract Pause");
+                r.Fsm.SetStateAsUpdate("After Retract Pause");
                 Retracts.RemoveAt(i);
             }
         }

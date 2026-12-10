@@ -1,3 +1,4 @@
+using SSMP.Util;
 using System;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -68,7 +69,7 @@ internal sealed class ArenaFollower {
         if (entry.Follow == null || entry.Follow.State != state) return;
         if (StartGate.FindFsm(entry.Start) is not { } arena || !entry.Follow.From.Split('|').Contains(arena.ActiveStateName)) return;
 
-        arena.SetState(state);
+        arena.SetStateAsUpdate(state);
         Debug.Log($"[BossRule] The arena of {entry.Boss} follows the scene host's to {state}");
     }
 

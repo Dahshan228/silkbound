@@ -601,7 +601,7 @@ internal class SaveManager {
                         var done = PersistentApply.DoneState(fsm.ActiveStateName, checks);
                         if (doneHold.Due(Time.unscaledTime, done == null)) {
                             Logger.Info($"Arrived done sent {fsm.gameObject.name}'s {fsm.FsmName} from {fsm.ActiveStateName} to {done}");
-                            fsm.SetState(done);
+                            fsm.SetStateAsUpdate(done);
                         }
                     };
                 }
@@ -618,7 +618,7 @@ internal class SaveManager {
                     if (arrived is { } how) {
                         Logger.Info($"Arrived break sent to {fsm.gameObject.name}'s {fsm.FsmName} in {state!.Name}: {how.Event ?? how.State}");
                         if (how.Event != null) fsm.SendEvent(how.Event);
-                        else fsm.SetState(how.State);
+                        else fsm.SetStateAsUpdate(how.State);
                     } else if (value && !before) {
                         doneHold.Left(Time.unscaledTime);
                     }
