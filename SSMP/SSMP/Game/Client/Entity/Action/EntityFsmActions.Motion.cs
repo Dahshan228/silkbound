@@ -850,12 +850,21 @@ internal static partial class EntityFsmActions {
             return;
         }
 
-        var collider = gameObject.GetComponent<Collider2D>();
-        if (collider == null) {
-            return;
+        // (coop) every collider of the object, as the game's own, and put back when the scene host leaves the state if the
+        // action says so (resetOnExit): a boss's slash box switched on for its attack stayed on in the other games (an
+        // unseen blade hit them after it), and a body box switched off for a move left the copy unhittable
+        var active = data == null ? action.active.Value : data.Packet.ReadBool();
+        SetColliders(gameObject.GetComponents<Collider2D>(), active);
+        if (action.resetOnExit) {
+            new ActionInState {
+                Fsm = action.Fsm, StateName = action.State.Name,
+                ExitAction = () => { if (gameObject != null) SetColliders(gameObject.GetComponents<Collider2D>(), !active); }
+            }.Register();
         }
+    }
 
-        collider.enabled = data == null ? action.active.Value : data.Packet.ReadBool();
+    private static void SetColliders(Collider2D[] colliders, bool enabled) {
+        foreach (var collider in colliders) collider.enabled = enabled;
     }
 
     #endregion
@@ -907,8 +916,16 @@ internal static partial class EntityFsmActions {
         }
 
         var collider = gameObject.GetComponent<PolygonCollider2D>();
-        if (collider != null) {
-            collider.enabled = data == null ? action.active.Value : data.Packet.ReadBool();
+        var active = data == null ? action.active.Value : data.Packet.ReadBool();
+        if (collider == null) return;
+
+        collider.enabled = active;
+        // (coop) put back when the scene host leaves the state, as the game's own (see SetCollider's)
+        if (action.resetOnExit) {
+            new ActionInState {
+                Fsm = action.Fsm, StateName = action.State.Name,
+                ExitAction = () => { if (collider != null) collider.enabled = !active; }
+            }.Register();
         }
     }
 
