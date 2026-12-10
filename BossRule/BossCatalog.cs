@@ -74,7 +74,8 @@ internal record BossFollow(string State, string From, IReadOnlyList<string> Echo
 /// the hero held until the boss's own FSM gives it back, so a game that does not run it gives its hero back once the fight
 /// is on (StartGate.Release). <c>Won</c>: (coop) for a boss whose win sets no save flag (Lost Lace, Abyss Mass, the Bell
 /// Eater, Grand Mother Silk: endings and quests), its <c>Flag</c> is only the entry's name and the fight is won once this FSM
-/// reaches one of its end states (Spectate).
+/// reaches one of its end states (Spectate). <c>Conductor</c>: (Silkbound) "object|fsm" of a room FSM that picks the
+/// boss's moves and is no enemy (Dancer Control): the scene host's runs, the others follow it (Conductors).
 /// </summary>
 internal record BossEntry(
     string Flag,
@@ -91,7 +92,8 @@ internal record BossEntry(
     IReadOnlyList<BossOnward>? Onward = null,
     BossEnd? End = null,
     bool Release = false,
-    BossWon? Won = null
+    BossWon? Won = null,
+    string? Conductor = null
 ) {
     /// <summary>
     /// A body's base health, which the boss's health settings multiply.
@@ -169,7 +171,8 @@ internal static class BossCatalog {
             (bool?) e["release"] ?? false,
             e["won"] is JObject won
                 ? new BossWon((string) won["object"]!, (string) won["fsm"]!, ((string) won["state"]!).Split('|'))
-                : null
+                : null,
+            (string?) e["conductor"]
         );
     }
 }

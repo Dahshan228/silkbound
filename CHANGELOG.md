@@ -25,6 +25,9 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **Enemies' moving parts move the same for everyone:** barnacle tendrils, swaying cocoons and parts that turn or
   flip now match the host's game, and enemies drawn by a separate sprite (Clover's large dragonflies) play the same
   animation, turning and flying instead of hovering in one pose.
+- **The Clover Dancers and the Cogwork Dancers dance the same routine for everyone.** Each game picked their next
+  moves on its own, so a friend saw the dancers dive while their own game fired no blades, or blades came out of
+  nowhere. The host's game now picks and every game follows, and the fight goes on the same way if the host leaves.
 - **Rebind with three or more players:** a player who walks into a room after a friend went down there now sees
   their cocoon (and how much time is left) and can free them. A Bind that ends just as a friend's time runs out, or
   after another player already freed them, gives you back your heal instead of wasting it.

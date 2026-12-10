@@ -103,8 +103,17 @@ internal class BossRuleClientAddon : ClientAddon {
             }
         }, () => clientApi.ClientManager.IsSceneHost);
         // SSMP hands a collection's items to the handler one by one, in their order
-        receiver.RegisterPacketHandler<CutsceneState>(BossPacketId.CutsceneState,
-            s => _cutscenes?.Received(s.Scene, s.Name, s.State, s.Seq));
+        receiver.RegisterPacketHandler<CutsceneState>(BossPacketId.CutsceneState, s => {
+            if (!Conductors.Received(s.Scene, s.Name, s.State, s.Seq)) _cutscenes?.Received(s.Scene, s.Name, s.State, s.Seq);
+        });
+        // (Silkbound) a fight's conductor: its states go as a cutscene's do, its seed in the number
+        Conductors.Send = (scene, name, state, seed) => {
+            if (_connected) {
+                sender.SendCollectionData(BossPacketId.CutsceneState,
+                    new CutsceneState { Scene = scene, Name = name, State = state, Seq = seed });
+            }
+        };
+        Conductors.SceneHost = () => !_connected || clientApi.ClientManager.IsSceneHost;
         GroundBells.Send = DoorBells.Send;
         GroundBells.NotSceneHost = () => _connected && !clientApi.ClientManager.IsSceneHost;
         // (coop, 0.3.23) stamped as it goes: how long this game was frozen just before (FrameGaps)
@@ -339,6 +348,7 @@ internal class BossRuleClientAddon : ClientAddon {
         _gate.Tick();
         _follower!.Tick();
         if (_connected) _cutscenes!.Tick();
+        Conductors.Tick(_bosses);
         if (_connected) _roomEnd!.Tick(_bosses, GameManager.SilentInstance?.sceneName);
         _spectate!.Tick();
         _rebind!.Tick();

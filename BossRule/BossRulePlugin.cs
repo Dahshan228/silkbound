@@ -91,6 +91,13 @@ public class BossRulePlugin : BaseUnityPlugin {
             prefix: new HarmonyMethod(typeof(FightFollow), nameof(FightFollow.EnterPrefix)));
         harmony.Patch(AccessTools.Method(typeof(FsmState), nameof(FsmState.OnEnter)),
             prefix: new HarmonyMethod(typeof(Spectate), nameof(Spectate.EnterPrefix)));
+        harmony.Patch(AccessTools.Method(typeof(FsmState), nameof(FsmState.OnEnter)),
+            prefix: new HarmonyMethod(typeof(Conductors), nameof(Conductors.EnterPrefix)),
+            postfix: new HarmonyMethod(typeof(Conductors), nameof(Conductors.EnterPostfix)));
+        harmony.Patch(AccessTools.Method(typeof(Fsm), "DoTransition"),
+            prefix: new HarmonyMethod(typeof(Conductors), nameof(Conductors.TransitionPrefix)));
+        harmony.Patch(AccessTools.Method(typeof(Fsm), nameof(Fsm.SwitchState)),
+            prefix: new HarmonyMethod(typeof(Conductors), nameof(Conductors.SwitchPrefix)));
         foreach (var onEnter in FightFollow.Watched()) {
             harmony.Patch(onEnter, prefix: new HarmonyMethod(typeof(FightFollow), nameof(FightFollow.ActionPrefix)));
         }
