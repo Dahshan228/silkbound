@@ -734,6 +734,14 @@ internal class Entity {
             }
         }
 
+        // (coop) An enemy whose own ActivateRandomChild picks which of its children are on shows the scene host's pick:
+        // Clover's lilypad traps pick one of two lilypad sets, each with its trap lilypad in another place, so each game
+        // had its trap elsewhere (lilypad.ps1's Picked)
+        if (!_components.ContainsKey(EntityComponentType.ChildrenActivation) && Object.Host.GetComponent<ActivateRandomChild>() != null) {
+            _components[EntityComponentType.ChildrenActivation] =
+                ComponentFactory.InstantiateByType(EntityComponentType.ChildrenActivation, _netClient, Id, Object);
+        }
+
         // What an enemy spawns from the pool, and its stage objects, fly where the scene host's do (see ThrownComponent)
         if (ThrownComponent.HasStage(Object.Host.name) || FlungThrows.DropsFollowed(Object.Host.name) ||
             _fsms.Host.Any(fsm => fsm.FsmStates.Any(state => state.Actions.Any(action => action is SpawnObjectFromGlobalPool)))) {
