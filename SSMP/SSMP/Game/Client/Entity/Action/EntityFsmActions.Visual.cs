@@ -775,6 +775,32 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region Tk2dPlayAnimationWait
+
+    // (Silkbound, DLC prep) a part's clip played to its end (the room scan: Clover_18's Dragonfly Large plays its Sprite's
+    // antic so): the copy's part plays it from its start, as Tk2dPlayAnimation's does; the root's clips come by the
+    // animator hook, which keeps a copy's root from playing its own
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dPlayAnimationWait action) {
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.Target);
+        return gameObject != null && !IsObjectInRegistry(gameObject);
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, Tk2dPlayAnimationWait action) {
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.Target);
+        if (gameObject == null || gameObject.GetComponent<tk2dSpriteAnimator>() is not { } animator ||
+            animator.GetClipByName(action.ClipName.Value) == null) {
+            return;
+        }
+
+        animator.Play(action.ClipName.Value);
+        animator.PlayFromFrame(0);
+    }
+
+    #endregion
+
     #region Tk2dPlayFrame
 
     /// <summary>Builds network data from the FSM action.</summary>

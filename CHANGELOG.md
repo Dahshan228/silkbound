@@ -22,6 +22,9 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - Enemies look the same on both screens when hit or killed: the right hit sparks and death effects (the Coral
   enemies change theirs mid-fight), no extra corpse where the host's game left none, and sprite colours, stopped
   animations and particles as the host's game shows them.
+- **Enemies' moving parts move the same for everyone:** barnacle tendrils, swaying cocoons and parts that turn or
+  flip now match the host's game, and enemies drawn by a separate sprite (Clover's large dragonflies) play the same
+  animation, turning and flying instead of hovering in one pose.
 - **Rebind with three or more players:** a player who walks into a room after a friend went down there now sees
   their cocoon (and how much time is left) and can free them. A Bind that ends just as a friend's time runs out, or
   after another player already freed them, gives you back your heal instead of wasting it.
