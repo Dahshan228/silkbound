@@ -211,7 +211,8 @@
   },
   "needs": {},
   "hp": 580,
-  "phases": []
+  "phases": [],
+  "conductor": "Dancer Control|Control"
  },
  {
   "flag": "defeatedCogworkDancers",
@@ -231,7 +232,8 @@
   },
   "needs": {},
   "hp": 190,
-  "phases": []
+  "phases": [],
+  "conductor": "Dancer Control|Control"
  },
  {
   "flag": "defeatedCoralDrillers",

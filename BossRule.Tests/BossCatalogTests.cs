@@ -52,6 +52,16 @@ public class BossCatalogTests {
         Assert.Equal("Wake Trigger", e.Area.Object);
     }
 
+    // The Dancers' Dancer Control picks their moves in the scene host's game only (Conductors); others have none
+    [Fact]
+    public void Catalog_loads_a_fights_conductor() {
+        var e = BossCatalog.Load(SampleJson.Replace("\"hp\":", "\"conductor\": \"Dancer Control|Control\", \"hp\":"))[0];
+        Assert.Equal("Dancer Control|Control", e.Conductor);
+        Assert.Null(BossCatalog.Load(SampleJson)[0].Conductor);
+        var shipped = BossCatalog.Load(File.ReadAllText(Path.Combine("..", "..", "..", "..", "BossRule", "bosses.json")));
+        Assert.Contains(shipped, b => b.Flag == "defeatedCloverDancers" && b.Conductor == "Dancer Control|Control");
+    }
+
     // The Last Judge's refight: her room's own FSM switches Gate L on at her start, the way onward from right1, so the
     // catalog names it for a held fight to shut (round three's walk-past sweep)
     [Fact]
