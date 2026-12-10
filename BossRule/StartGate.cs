@@ -60,6 +60,9 @@ internal sealed class StartGate {
     private string _followedScene = "";
     private bool _shutOnward;
     private bool _loadHeld;
+    private (string Scene, string Flag)? _followStartPending;
+
+    private bool HasFollowStart => _entry != null && _followStartPending == (_entry.Scene, _entry.Flag);
 
     /// <param name="client">SSMP's client manager.</param>
     /// <param name="sendStatus">Sends the waiting line for a scene to the server ("" once nobody is missing).</param>
@@ -77,7 +80,9 @@ internal sealed class StartGate {
     /// Hold this entry's fight start: its FSM events (fsm entries) or its battle (battleScene entries).
     /// </summary>
     public void Arm(BossEntry entry, PlayMakerFSM? fsm, BattleScene? battle) {
+        var followStartPending = _followStartPending;
         Disarm();
+        if (followStartPending == (entry.Scene, entry.Flag)) _followStartPending = followStartPending;
         _entry = entry;
         _fsm = fsm;
         _battle = battle;
@@ -100,19 +105,38 @@ internal sealed class StartGate {
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)] // a check's twin switches it off with a patch
     public void FollowStart(string scene, string flag) {
-        if (_entry == null || _entry.Scene != scene || _entry.Flag != flag) return;
+        if (_client.IsSceneHost) return;
+        if (_entry == null) {
+            // Loading the boss can take longer than receiving the host's start packet.
+            if (Unarmed is { } unarmed && unarmed.Gate == this &&
+                unarmed.Entries.Any(entry => entry.Scene == scene && entry.Flag == flag)) {
+                _followStartPending = (scene, flag);
+            }
+            return;
+        }
+
+        if (_entry.Scene != scene || _entry.Flag != flag) return;
+        _followStartPending = (scene, flag);
+        TryFollowStart();
+    }
+
+    public void CancelFollowStart(string scene) {
+        if (_followStartPending is { } pending && pending.Scene == scene) _followStartPending = null;
+    }
+
+    // The start packet can arrive before this player crosses the arena trigger or its FSM reaches a start state.
+    // Keep the notification until we can apply it, so the local gate stays open and the fight can still start here.
+    private void TryFollowStart() {
         if (LocalOutside()) return;
 
         if (_battle != null) {
             _followedBattle = _battle;
-            _followedScene = scene;
+            _followedScene = _scene;
             _battle.StartBattle();
         } else if (_fsm != null && _states.Contains(_fsm.ActiveStateName) &&
-                   (_entry.Start.Event ?? "").Split('|')[0] is { Length: > 0 } start) {
+                   (_pendingEvent ?? (_entry!.Start.Event ?? "").Split('|')[0]) is { Length: > 0 } start) {
             _fsm.SendEvent(start);
         }
-
-        Debug.Log($"[BossRule] The fight with {_entry?.Boss ?? flag} is on in the scene host's game: this arena follows");
     }
 
     /// <summary>
@@ -216,6 +240,7 @@ internal sealed class StartGate {
         _battle = null;
         _pendingEvent = null;
         _pendingBattle = false;
+        _followStartPending = null;
         _loadHeld = false;
         Loaded.Restart();
         if (Armed == this) Armed = null;
@@ -226,6 +251,16 @@ internal sealed class StartGate {
     /// </summary>
     public void Tick() {
         if (_entry == null) return;
+
+        if (HasFollowStart) {
+            if (!_client.IsSceneHost) {
+                TryFollowStart();
+                return;
+            }
+
+            // If authority moved here while we were waiting, use the normal scene-host start rules.
+            _followStartPending = null;
+        }
 
         var result = Evaluate();
         // One line per held start, from the game that runs the boss (the other games hold their own arenas quietly)
@@ -254,6 +289,9 @@ internal sealed class StartGate {
     private bool MayStart() => MayStart(Evaluate());
 
     private bool MayStart(WaitResult result) {
+        // The scene host already authorized this start. The local hero still needs to be inside.
+        if (HasFollowStart && !_client.IsSceneHost) return !LocalOutside();
+
         if (!(WaitRuleOn ? result.Allowed : !KeepsOutsideOpen())) {
             Loaded.Restart();
             return false;
