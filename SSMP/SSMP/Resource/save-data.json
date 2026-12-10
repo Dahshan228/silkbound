@@ -55714,6 +55714,240 @@
         "VarType": "System.Boolean",
         "Additive": false
       }
+    },
+    {
+      "Key": {
+        "id": "Abyss_Collapse_Wall_bot",
+        "sceneName": "Abyss_11"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troup Member Short Pot",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troupe Leader Fleatopia NPC",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "MossBone Cocoon(Clone)",
+        "sceneName": "Arborium_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "MossBone Cocoon (1)(Clone)",
+        "sceneName": "Arborium_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "MossBone Cocoon (2)(Clone)",
+        "sceneName": "Arborium_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "Bone Thumper(Clone)",
+        "sceneName": "Arborium_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "MossBone Cocoon (3)(Clone)",
+        "sceneName": "Arborium_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "Act3_Bellway_01_Breakable_wall",
+        "sceneName": "Bellway_01"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "grave_marker_break_grey",
+        "sceneName": "Bone_09"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "grave_marker_break_grey (2)",
+        "sceneName": "Bonegrave"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "Coral10rightsidegate",
+        "sceneName": "Coral_10"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "Dust_02Gate",
+        "sceneName": "Dust_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troup Member Short Greymoor",
+        "sceneName": "Greymoor_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "Top Shortcut",
+        "sceneName": "Library_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "Lightbearer(Clone)",
+        "sceneName": "Library_06"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "BreakableWallSwampBenchShortcut",
+        "sceneName": "Shadow_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "grave_marker_break_grey",
+        "sceneName": "Shellwood_11"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
     }
   ],
   "persistentIntItems": [
@@ -61740,6 +61974,19 @@
       "Key": {
         "id": "Shell Shard Fossil Tiny Egg (3)",
         "sceneName": "Wisp_09"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Int32",
+        "Additive": false
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troup Member Tall - Act 3",
+        "sceneName": "Aqueduct_05"
       },
       "Value": {
         "Sync": true,
