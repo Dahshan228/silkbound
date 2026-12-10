@@ -274,10 +274,17 @@ internal class Entity {
         // Register an update event to send position updates and check for certain value changes
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
-        _animator = new HostClientPair<tk2dSpriteAnimator> {
-            Host = Object.Host.GetComponent<tk2dSpriteAnimator>(),
-            Client = Object.Client.GetComponent<tk2dSpriteAnimator>()
-        };
+        // (Silkbound, DLC prep) an enemy drawn by one part, its root having no animator (Clover_18's Dragonfly Large: its
+        // Sprite), has that part's clips sent as a root's are: no clip of it reached a copy, which flew in one clip
+        var hostAnimator = Object.Host.GetComponent<tk2dSpriteAnimator>();
+        var clientAnimator = Object.Client.GetComponent<tk2dSpriteAnimator>();
+        if (hostAnimator == null && SpritePart(Object.Host) is { } spritePart) {
+            hostAnimator = spritePart;
+            var clientPart = Object.Client.transform.Find(spritePart.name);
+            clientAnimator = clientPart != null ? clientPart.GetComponent<tk2dSpriteAnimator>() : null;
+        }
+
+        _animator = new HostClientPair<tk2dSpriteAnimator> { Host = hostAnimator!, Client = clientAnimator! };
         ListenToWalker();
         CopyPresses.Listen(Object.Host, SendBonePress);
         if (_animator.Host != null) {
@@ -391,6 +398,25 @@ internal class Entity {
     /// <summary>
     /// The scene object a client object stands in for, or null for any other object.
     /// </summary>
+    /// <summary>
+    /// The one part that draws an enemy whose root has no animator: its only direct child with a tk2d animator, not a
+    /// corpse (made to show at death) nor another enemy; none when there are more.
+    /// </summary>
+    private static tk2dSpriteAnimator? SpritePart(GameObject root) {
+        tk2dSpriteAnimator? found = null;
+        foreach (Transform child in root.transform) {
+            if (child.name.StartsWith("Corpse") || child.GetComponent<tk2dSpriteAnimator>() is not { } animator ||
+                EntityRegistry.TryGetEntry(child.gameObject, out _)) {
+                continue;
+            }
+
+            if (found != null) return null;
+            found = animator;
+        }
+
+        return found;
+    }
+
     public static GameObject? OriginalOf(GameObject copy) => Originals.TryGetValue(copy, out var original) ? original : null;
 
     /// <summary>
@@ -740,6 +766,13 @@ internal class Entity {
         if (!_components.ContainsKey(EntityComponentType.ChildrenActivation) && Object.Host.GetComponent<ActivateRandomChild>() != null) {
             _components[EntityComponentType.ChildrenActivation] =
                 ComponentFactory.InstantiateByType(EntityComponentType.ChildrenActivation, _netClient, Id, Object);
+        }
+
+        // (Silkbound) the parts an enemy's own FSMs move, turn or flip are where the scene host's are (ChildPlaces): a
+        // copy runs no FSM, so a barnacle's tendril or a cocoon's sway stood still in the other games
+        if (!_components.ContainsKey(EntityComponentType.ChildPlaces) &&
+            ChildPlacesComponent.MovedParts(Object.Host, _fsms.Host) is { Count: > 0 } movedParts) {
+            _components[EntityComponentType.ChildPlaces] = new ChildPlacesComponent(_netClient, Id, Object, movedParts);
         }
 
         // What an enemy spawns from the pool, and its stage objects, fly where the scene host's do (see ThrownComponent)
