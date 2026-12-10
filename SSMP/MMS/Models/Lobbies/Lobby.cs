@@ -46,6 +46,15 @@ public class Lobby(
     /// <summary>Discovered external port for NAT traversal.</summary>
     public int? ExternalPort { get; internal set; }
 
+    /// <summary>
+    /// (Silkbound) The address the host's discovery packet came from: its UDP can leave by another public address than
+    /// the HTTPS request that made the lobby (carrier NAT pools, VPNs). Null until discovered.
+    /// </summary>
+    public string? ExternalIp { get; internal set; }
+
+    /// <summary>The host's address to punch to: the discovered one, else the one that made the lobby.</summary>
+    public string PunchIp => ExternalIp ?? ConnectionData.Split(':')[0];
+
     /// <summary>Token used for UDP port discovery.</summary>
     public string? HostDiscoveryToken { get; } = hostDiscoveryToken;
 
@@ -53,8 +62,7 @@ public class Lobby(
     public string AdvertisedConnectionData {
         get {
             if (ExternalPort == null || LobbyType != "matchmaking") return ConnectionData;
-            var ip = ConnectionData.Split(':')[0];
-            return $"{ip}:{ExternalPort}";
+            return $"{PunchIp}:{ExternalPort}";
         }
     }
 

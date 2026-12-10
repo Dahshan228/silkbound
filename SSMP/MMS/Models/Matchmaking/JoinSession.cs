@@ -19,7 +19,7 @@ public sealed class JoinSession {
     /// <summary>
     /// Public IP address of the joining client.
     /// </summary>
-    public required string ClientIp { get; init; }
+    public required string ClientIp { get; set; }
 
     /// <summary>
     /// Client discovery token used to map the external port.

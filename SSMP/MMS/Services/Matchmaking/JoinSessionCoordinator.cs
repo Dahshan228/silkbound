@@ -139,41 +139,48 @@ public sealed class JoinSessionCoordinator {
     }
 
     /// <summary>
-    /// Validates that a client discovery packet arrived from the same IP address that created the join session.
-    /// Host discovery packets are ignored by this check.
+    /// Records the IP address a discovery packet came from as the one to punch to. (Silkbound) A game's UDP can leave
+    /// its network by another public address than its HTTPS requests (carrier NAT pools, VPNs such as Cloudflare WARP):
+    /// the join used to fail then ("client_path_mismatch", real players on 0.3.35), as the punch paired the HTTPS
+    /// address with the UDP port. The UDP packet came from the game's own socket, so its address is the right one, for
+    /// the joining client and for the host alike.
     /// </summary>
     /// <param name="token">The discovery token included in the UDP packet.</param>
     /// <param name="clientIp">The IP address observed for the UDP packet.</param>
-    /// <param name="cancellationToken">Propagates notification that the operation should be cancelled.</param>
+    /// <param name="cancellationToken">Unused.</param>
     /// <returns>
     /// <see langword="true"/> when discovery processing may continue; otherwise <see langword="false"/>.
     /// </returns>
-    public async Task<bool> ValidateDiscoveredClientIpAsync(
+    public Task<bool> ValidateDiscoveredClientIpAsync(
         string token,
         string clientIp,
         CancellationToken cancellationToken = default
     ) {
         if (!_store.TryGetDiscoveryMetadata(token, out var metadata))
-            return false;
+            return Task.FromResult(false);
+
+        if (metadata.HostConnectionData != null) {
+            var lobby = _lobbyService.GetLobby(metadata.HostConnectionData);
+            if (lobby != null) lobby.ExternalIp = clientIp;
+            return Task.FromResult(true);
+        }
 
         if (metadata.JoinId == null)
-            return true;
+            return Task.FromResult(true);
 
         var session = GetJoinSession(metadata.JoinId);
         if (session == null)
-            return false;
+            return Task.FromResult(false);
 
-        if (string.Equals(session.ClientIp, clientIp, StringComparison.Ordinal))
-            return true;
+        if (!string.Equals(session.ClientIp, clientIp, StringComparison.Ordinal)) {
+            _logger.LogInformation(
+                "Join {JoinId}: UDP left by another address than the HTTPS join (VPN or carrier NAT), punching to the UDP one",
+                metadata.JoinId
+            );
+            session.ClientIp = clientIp;
+        }
 
-        _logger.LogWarning(
-            "Client path mismatch for join {JoinId}: HTTPS join used {JoinIp}, UDP discovery used {DiscoveryIp}",
-            metadata.JoinId,
-            session.ClientIp,
-            clientIp
-        );
-        await FailJoinSessionAsync(metadata.JoinId, "client_path_mismatch", cancellationToken);
-        return false;
+        return Task.FromResult(true);
     }
 
     /// <summary>
@@ -389,7 +396,7 @@ public sealed class JoinSessionCoordinator {
 
         // Matchmaking lobbies store ConnectionData as "IP:Port".
         // Steam lobbies are filtered out at session creation.
-        var hostIp = lobby.ConnectionData.Split(':')[0];
+        var hostIp = lobby.PunchIp;
         var serverTimeMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var startTimeMs = serverTimeMs + MatchmakingProtocol.PunchTimingOffsetMs;
 
