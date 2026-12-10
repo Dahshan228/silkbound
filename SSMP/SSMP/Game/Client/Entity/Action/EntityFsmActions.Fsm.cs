@@ -290,6 +290,34 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region SendEventByNameOnExit
+
+    /// <summary>
+    /// (coop) Builds network data from the FSM action, on its state's first update in the scene host's game (it has no
+    /// OnEnter): the pick of its target, as SendEventByName's.
+    /// </summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventByNameOnExit action) {
+        if (action.eventTarget.gameObject.GameObject.Value == action.Fsm.GameObject.gameObject) return false;
+        WritePickedTarget(data, action.eventTarget);
+        return true;
+    }
+
+    /// <summary>
+    /// (coop) Applies network data to the FSM action: its event sent when the scene host's FSM leaves the state, as the
+    /// game's own OnExit sends it. A copy's FSM is off, so the send was lost: the Cogwork Dancers' second roar made its
+    /// Roar Wave Emitter Extra in the other games and its ROAR WAVE END never came, so its rays stayed on all fight.
+    /// </summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventByNameOnExit action) {
+        ReadPickedTarget(data, action.eventTarget);
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            ExitAction = () => SendCopiedEvent(action.Fsm, action.eventTarget, action.sendEvent.Value)
+        }.Register();
+    }
+
+    #endregion
+
     #region SendEventByNameV2
 
     /// <summary>Builds network data from the FSM action.</summary>

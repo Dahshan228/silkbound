@@ -45,6 +45,16 @@ internal static partial class EntityFsmActions {
 #pragma warning disable CS0618
         particleSystem.enableEmission = action.emission.Value;
 #pragma warning restore CS0618
+        // (coop) put back when the scene host leaves the state, as the game's own: Lace's dust stayed on or off
+        if (action.resetOnExit) {
+            var emission = action.emission.Value;
+            new ActionInState {
+                Fsm = action.Fsm, StateName = action.State.Name,
+#pragma warning disable CS0618
+                ExitAction = () => { if (particleSystem != null) particleSystem.enableEmission = !emission; }
+#pragma warning restore CS0618
+            }.Register();
+        }
     }
 
     #endregion
