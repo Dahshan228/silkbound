@@ -743,7 +743,7 @@ internal class EntityManager {
         // see it. A projectile whose name contains its enemy's ("Trobbio Bomb") matches the enemy's registry entry,
         // and as an entity spawn it failed in their games, so they saw nothing
         if (EntityRegistry.TryGetEntry(details.GameObject, out var spawnedEntry)) {
-            if (!EntitySpawner.CanSpawn(spawnedEntry.Type)) return false;
+            if (!EntitySpawnRules.Builds(spawnedEntry.Type, details.GameObject.name)) return false;
             if (EntitySpawnRules.WaitsForSceneRole(spawnedEntry.Type, _sceneRoleDetermined)) {
                 _startupSpawns.Add(details);
                 Logger.Debug($"Holding native startup spawn: {details.GameObject.name}");

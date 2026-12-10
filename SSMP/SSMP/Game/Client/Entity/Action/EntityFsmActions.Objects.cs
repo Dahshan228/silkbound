@@ -115,7 +115,8 @@ internal static partial class EntityFsmActions {
 
         // (coop) a copy's start-up made its own minion of a kind the scene host shares as an entity spawn (a Maestro's
         // Tinies, a cocoon's Gloomflies, a hive's wasps): it ran free in every game beside the host's
-        if (data == null && EntityRegistry.TryGetEntry(original, out var minion) && EntitySpawner.CanSpawn(minion.Type)) {
+        if (data == null && EntityRegistry.TryGetEntry(original, out var minion) &&
+            EntitySpawnRules.Builds(minion.Type, original.name)) {
             return;
         }
 
