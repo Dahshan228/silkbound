@@ -30,6 +30,10 @@ internal static class TrapFollow {
     private static float _nextLook;
     private static bool _echoing;
     private static readonly Dictionary<string, (PlayMakerFSM Fsm, string? Last)> Watched = new();
+    // the same object twice under one path: a room object inside an SSMP entity (Clover's lilypads in their trap) is in
+    // the original and in SSMP's "(Clone)" copy, and only one of them is on in each game (the host's original, a
+    // friend's copy)
+    private static readonly Dictionary<string, List<PlayMakerFSM>> Twins = new();
     // (0.3.21) platforms this game's own player set off (it tells their steps), those another game's word set off,
     // steps told before this game's platform got there ("path|@state"), and the platforms now holding a timed state's
     // wait for the step (that state, when it began, its own wait)
@@ -46,6 +50,7 @@ internal static class TrapFollow {
             _sceneAt = Time.unscaledTime;
             _nextLook = 0f;
             Watched.Clear();
+            Twins.Clear();
             Owned.Clear();
             Followed.Clear();
             Told.Clear();
@@ -62,6 +67,11 @@ internal static class TrapFollow {
             var (fsm, last) = Watched[path];
             if (fsm == null) {
                 Watched.Remove(path);
+                continue;
+            }
+
+            if (LiveTwin(path, fsm) is { } live) {
+                Watched[path] = (live, live.ActiveStateName);
                 continue;
             }
 
@@ -151,6 +161,8 @@ internal static class TrapFollow {
             if (!Watched.TryGetValue(path, out w) || w.Fsm == null) return;
         }
 
+        if (LiveTwin(path, w.Fsm) is { } live) Watched[path] = w = (live, live.ActiveStateName);
+
         // (0.3.21) the setting-off game's step: a platform it set off here takes it from the state it leads out of, or
         // keeps it for when it gets there (its own clock behind)
         if (LocalTraps.StepFrom(w.Fsm.FsmName, w.Fsm.gameObject.name, ev) is { } from) {
@@ -233,6 +245,8 @@ internal static class TrapFollow {
                 if (!LocalTraps.Kinds.Any(k => k.Fsm == fsm.FsmName &&
                                                fsm.gameObject.name.StartsWith(k.Name, StringComparison.Ordinal))) continue;
                 var path = PathOf(fsm.transform);
+                if (!Twins.TryGetValue(path, out var twins)) Twins[path] = twins = new List<PlayMakerFSM>();
+                if (!twins.Contains(fsm)) twins.Add(fsm);
                 if (Watched.ContainsKey(path)) continue;
                 Watched[path] = (fsm, fsm.ActiveStateName);
                 if (LocalTraps.Kinds.Any(k => k.Fsm == fsm.FsmName && fsm.gameObject.name.StartsWith(k.Name,
@@ -243,5 +257,13 @@ internal static class TrapFollow {
         }
     }
 
-    private static string PathOf(Transform t) => t.parent == null ? t.name : PathOf(t.parent) + "/" + t.name;
+    /// <summary>The object's path less SSMP's "(Clone)": a friend's copy of an entity's part is the host's original.</summary>
+    private static string PathOf(Transform t) =>
+        (t.parent == null ? "" : PathOf(t.parent) + "/") + t.name.Replace("(Clone)", "");
+
+    /// <summary>The watched FSM's twin that is on in this game, when the watched one is off; else null.</summary>
+    private static PlayMakerFSM? LiveTwin(string path, PlayMakerFSM watched) =>
+        watched.gameObject.activeInHierarchy || !Twins.TryGetValue(path, out var twins)
+            ? null
+            : twins.FirstOrDefault(t => t != null && t != watched && t.gameObject.activeInHierarchy);
 }
