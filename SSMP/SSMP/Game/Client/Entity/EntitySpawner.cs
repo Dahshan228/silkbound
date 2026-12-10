@@ -10,13 +10,6 @@ namespace SSMP.Game.Client.Entity;
 /// </summary>
 internal static class EntitySpawner {
     /// <summary>
-    /// Whether <see cref="SpawnEntityGameObject"/> can build an entity of this type in the other players' games.
-    /// </summary>
-    /// <param name="spawnedType">The type of the spawned entity.</param>
-    /// <returns>true for the types it has an implementation for; otherwise false.</returns>
-    public static bool CanSpawn(EntityType spawnedType) => EntitySpawnRules.PrefabName(spawnedType) != null;
-
-    /// <summary>
     /// Spawn the game object for an entity with the given type that is spawned from the other given type.
     /// </summary>
     /// <param name="spawningType">The type of the entity that spawns the new entity.</param>
@@ -49,7 +42,8 @@ internal static class EntitySpawner {
                         };
 
                         if (prefab != null && prefab.name.Equals(prefabName, StringComparison.OrdinalIgnoreCase)) {
-                            return spawnedType is EntityType.WoodWasp or EntityType.Gloomsac or EntityType.SongAutomatonTiny
+                            return spawnedType is EntityType.WoodWasp or EntityType.Gloomsac or EntityType.SongAutomatonTiny or
+                                EntityType.Lampbearer
                                 ? UnityEngine.Object.Instantiate(prefab, Vector3.zero, Quaternion.identity)
                                 : prefab.Spawn(Vector3.zero, Quaternion.identity);
                         }
@@ -62,7 +56,8 @@ internal static class EntitySpawner {
                     continue;
                 }
 
-                return spawnedType is EntityType.WoodWasp or EntityType.Gloomsac or EntityType.SongAutomatonTiny
+                return spawnedType is EntityType.WoodWasp or EntityType.Gloomsac or EntityType.SongAutomatonTiny or
+                    EntityType.Lampbearer
                     ? UnityEngine.Object.Instantiate(prefab, Vector3.zero, Quaternion.identity)
                     : prefab.Spawn(Vector3.zero, Quaternion.identity);
             }
