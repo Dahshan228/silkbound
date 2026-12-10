@@ -63,7 +63,7 @@ internal class BlackThreadAttackComponent : EntityComponent {
     public static void StartAttackTest(BlackThreadState state) {
         if (!RunsOwnAttacks(state) || !ChosenOf(state)) return;
         if (AttackTestOf(state) is { } running) state.StopCoroutine(running);
-        AttackTestOf(state) = state.StartCoroutine(Aimed(ThreadAttackTest(state), state));
+        AttackTestOf(state) = state.StartCoroutine(Aimed(ThreadAttackTest(state), state, tells: true));
     }
 
     /// <summary>After the game's <c>SetupThreaded</c>: its range wait, if it started one, restarted aimed.</summary>
@@ -81,7 +81,12 @@ internal class BlackThreadAttackComponent : EntityComponent {
     /// step takes it (both use it only after a yield, the range wait at most once before). Patching the coroutines' own
     /// code did not take: their MoveNext ran unpatched (live, 2026-11-27: a step by hand kept this game's hero).
     /// </summary>
-    private static System.Collections.IEnumerator Aimed(System.Collections.IEnumerator inner, BlackThreadState state) {
+    /// <remarks>
+    /// (Silkbound) <paramref name="tells"/>: the attack loop's, whose tell (the enemy faded to black before its attack
+    /// and back after) is sent as it starts and as it turns back (<see cref="Told"/>).
+    /// </remarks>
+    private static System.Collections.IEnumerator Aimed(System.Collections.IEnumerator inner, BlackThreadState state,
+        bool tells = false) {
         if (!inner.MoveNext()) yield break;
         var type = inner.GetType();
         if (!HeroFields.TryGetValue(type, out var field)) {
@@ -92,7 +97,81 @@ internal class BlackThreadAttackComponent : EntityComponent {
 
         field?.SetValue(inner, Target(state));
         yield return inner.Current;
-        while (inner.MoveNext()) yield return inner.Current;
+        var black = false;
+        while (inner.MoveNext()) {
+            if (tells) black = Told(state, black);
+            yield return inner.Current;
+        }
+    }
+
+    // ---- (Silkbound) the attack's tell ----
+    // The game's attack loop fades the enemy to black (its pulse stopped) once it sings, attacks, and fades it back after
+    // (pulse restarted): from C#, not its FSM, so a copy (which runs no loop) never darkened, and a friend got the void
+    // attack out of an enemy that gave no warning. The scene host's fades are sent; a copy runs the game's own fade.
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, Coroutine?> PulseOf =
+        AccessTools.FieldRefAccess<BlackThreadState, Coroutine?>("pulseRoutine");
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, tk2dSprite[]> SpritesOf =
+        AccessTools.FieldRefAccess<BlackThreadState, tk2dSprite[]>("tk2dSprites");
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, Color[]> InitialColoursOf =
+        AccessTools.FieldRefAccess<BlackThreadState, Color[]>("initialColors");
+
+    private static readonly Action<BlackThreadState> StopPulse =
+        AccessTools.MethodDelegate<Action<BlackThreadState>>(AccessTools.Method(typeof(BlackThreadState), "StopPulseRoutine"));
+
+    private static readonly Action<BlackThreadState> StartPulse =
+        AccessTools.MethodDelegate<Action<BlackThreadState>>(AccessTools.Method(typeof(BlackThreadState), "StartPulseRoutine"));
+
+    /// <summary>The sent "which" of the tell: faded to black (the attack is coming), faded back (it is over).</summary>
+    private const byte TintIn = byte.MaxValue - 1, TintOut = byte.MaxValue - 2;
+
+    /// <summary>
+    /// After a step of the scene host's attack loop: black (forced to sing, its pulse stopped: only between the fade's
+    /// start and the fade back's end) begun or ended is sent. The fade back starts as the sing ends.
+    /// </summary>
+    private static bool Told(BlackThreadState state, bool was) {
+        var black = state.IsInForcedSing && PulseOf(state) == null;
+        if (black != was && ByHost.TryGetValue(state, out var component) && !component.IsControlled) {
+            var data = new EntityNetworkData { Type = EntityComponentType.BlackThreadAttack };
+            data.Packet.Write(black ? TintIn : TintOut);
+            component.SendData(data);
+        }
+
+        return black;
+    }
+
+    /// <summary>The copy's fade in progress, and whether it last faded to black (a fade back follows only one).</summary>
+    private Coroutine? _fade;
+    private bool _black;
+
+    /// <summary>On a copy: the scene host's fade, run as the game's attack loop runs it.</summary>
+    private void Fade(bool toBlack) {
+        // a fade back after this copy's own reset or death (its colours put back already) is not run
+        if (_client == null || !_client.isActiveAndEnabled || !_client.IsVisiblyThreaded || (!toBlack && !_black)) return;
+        _black = toBlack;
+        if (_fade != null) _client.StopCoroutine(_fade);
+        _fade = _client.StartCoroutine(Fading(_client, toBlack));
+    }
+
+    private static System.Collections.IEnumerator Fading(BlackThreadState copy, bool toBlack) {
+        StopPulse(copy);
+        var sprites = SpritesOf(copy);
+        var initial = InitialColoursOf(copy);
+        var from = sprites.Select(sprite => sprite ? sprite.color : Color.black).ToArray();
+        var duration = GlobalSettings.Effects.BlackThreadEnemyAttackTintDuration;
+        var curve = GlobalSettings.Effects.BlackThreadEnemyAttackTintCurve;
+        for (var elapsed = 0f; elapsed <= duration; elapsed += Time.deltaTime) {
+            var t = curve.Evaluate(elapsed / duration);
+            for (var i = 0; i < sprites.Length; i++) {
+                if (sprites[i]) sprites[i].color = toBlack ? Color.Lerp(from[i], Color.black, t) : Color.Lerp(Color.black, initial[i], t);
+            }
+
+            yield return null;
+        }
+
+        if (!toBlack) StartPulse(copy);
     }
 
     /// <summary>This game followed the enemy on its copy (InitializeClient) until a takeover.</summary>
@@ -325,7 +404,7 @@ internal class BlackThreadAttackComponent : EntityComponent {
         if (!ByHost.TryGetValue(state, out var component) || component.IsControlled) return;
         if (ActiveOf(state) is not { } active || !active || !active.activeSelf) return;
         var index = Array.IndexOf(Attacks(state), attack);
-        if (index < 0 || index + 1 >= State) return;
+        if (index < 0 || index + 1 >= TintOut) return;
 
         var t = active.transform;
         var data = new EntityNetworkData { Type = EntityComponentType.BlackThreadAttack };
@@ -358,6 +437,12 @@ internal class BlackThreadAttackComponent : EntityComponent {
             var flags = data.Packet.ReadByte();
             _seen = new Threading((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, data.Packet.ReadByte());
             if (IsControlled && _client != null) Show(_client, _seen.Value, !alreadyInSceneUpdate);
+            return;
+        }
+
+        if (which is TintIn or TintOut) {
+            // a late entrant does not replay a fade long over
+            if (IsControlled && !alreadyInSceneUpdate) Fade(which == TintIn);
             return;
         }
 
