@@ -27,7 +27,7 @@ internal static partial class EntityFsmActions {
     internal static bool ReplaysLooks() => true;
 
     /// <param name="exits">Whether the copy's action also exits as the host's state does (a repeating sprite flash ends
-    /// in its OnExit: without it the copy flashed on for good).</param>
+    /// in its OnExit: without it the copy flashed on for good), also when it finished on entering.</param>
     private static void Replay(FsmStateAction action, bool exits = false) {
         if (!ReplaysLooks() || action.Fsm == null || ActsBeyondOwner(action)) return;
         try {
@@ -38,14 +38,24 @@ internal static partial class EntityFsmActions {
             return;
         }
 
-        if (action.Finished) return;
+        // one done on entering still waits for the host's leaving when it undoes something then (a sprite colour put
+        // back, particles stopped): those finish in OnEnter, and their exit was lost
+        if (action.Finished && !exits) return;
         new ActionInState {
             Fsm = action.Fsm,
             StateName = action.State.Name,
-            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Run()),
-            ExitAction = exits ? action.OnExit : null
+            Coroutine = action.Finished ? null! : MonoBehaviourUtil.Instance.StartCoroutine(Run()),
+            ExitAction = exits ? Exit : null
         }.Register();
         return;
+
+        void Exit() {
+            try {
+                action.OnExit();
+            } catch (Exception e) {
+                Logger.Debug($"(coop) a copy's {action.GetType().Name} did not exit: {e.GetBaseException().Message}");
+            }
+        }
 
         IEnumerator Run() {
             for (var frame = 0; frame < ReplayFramesCap && !action.Finished; frame++) {
@@ -156,6 +166,39 @@ internal static partial class EntityFsmActions {
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SetRendererSortingLayer action) => true;
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetRendererSortingLayer action) => Replay(action);
+
+    // (DLC prep, the room scan's leftovers) how the enemy's own hits and death look: its hit effects (the Coral rooms'
+    // enemies change theirs mid-fight) and where they come from, its death effects, its corpse (none, or where). A copy
+    // the friend hit or killed showed the starting ones: the wrong sparks, or a corpse the host's game never left
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetEnemyHitEffectsProfile action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetEnemyHitEffectsProfile action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetEnemyDeathEffectsProfile action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetEnemyDeathEffectsProfile action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetHitEffectOrigin action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetHitEffectOrigin action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, DoNotSpawnCorpse action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, DoNotSpawnCorpse action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetCorpseSpawnPoint action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetCorpseSpawnPoint action) => Replay(action);
+
+    // its sprite's colour (put back on leaving when it says so), its animation stopped (the copy kept looping the last
+    // clip), its particles played (stopped on leaving when it says so) or stopped on leaving. A ParticleSystemPlay that
+    // destroys its object once the particles end is not replayed: the copy's object is the host's to take away
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetSpriteColor action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetSpriteColor action) => Replay(action, exits: true);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dStopAnimation action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, Tk2dStopAnimation action) => Replay(action);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, ParticleSystemPlay action) => !action.destroyOnFinish.Value;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, ParticleSystemPlay action) => Replay(action, exits: true);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StopParticleEmitterOnExit action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopParticleEmitterOnExit action) => Replay(action, exits: true);
 
     #endregion
 }
