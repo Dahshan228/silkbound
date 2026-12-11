@@ -3,7 +3,7 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
-## Next
+## 0.3.37
 
 - **Rebind has no time limit any more.** A downed player stays in their cocoon until a friend frees them, or until they
   hold Jump to let go (the cocoon says so). Hosts can still set a limit (Rebind Window); a saved 12 seconds, the old
