@@ -252,6 +252,18 @@ internal sealed class StartGate {
     public void Tick() {
         if (_entry == null) return;
 
+        // (coop) the fight was won in another game after this room loaded (its flag arrived late: the Bell Beast's comes
+        // after its silk heart memory), so the room still had the boss and its start: a friend back from a bench fought
+        // it again. No start here: the room loads again, as won, by the door the hero came in by.
+        if (!_entry.Flag.Contains(":") && PlayerData.instance is { } pd && pd.GetBool(_entry.Flag) &&
+            GameManager.SilentInstance is { } gm &&
+            gm.sceneName == _scene && !string.IsNullOrEmpty(gm.entryGateName)) {
+            Debug.Log($"[BossRule] {_entry.Boss} ({_entry.Flag}) was won in another game: {_scene} loads again, as won");
+            Disarm();
+            gm.BeginSceneTransition(new GameManager.SceneLoadInfo { SceneName = gm.sceneName, EntryGateName = gm.entryGateName });
+            return;
+        }
+
         if (HasFollowStart) {
             if (!_client.IsSceneHost) {
                 TryFollowStart();

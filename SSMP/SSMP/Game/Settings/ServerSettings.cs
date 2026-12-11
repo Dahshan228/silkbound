@@ -380,7 +380,7 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
 
     /// <inheritdoc />
     [SettingAlias("rebindtime")]
-    [ModMenuSetting("Rebind Window", "Seconds a downed player waits to be freed")]
+    [ModMenuSetting("Rebind Window", "Seconds a downed player waits to be freed (0: until freed, or they hold Jump to let go)")]
     public byte RebindWindowSeconds {
         get;
         set {
@@ -388,7 +388,7 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
             field = value;
             ChangeEvent?.Invoke(nameof(RebindWindowSeconds));
         }
-    } = 12;
+    } = 0;
 
     /// <inheritdoc />
     [SettingAlias("rebinds")]
