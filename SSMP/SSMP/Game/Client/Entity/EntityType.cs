@@ -265,5 +265,10 @@ internal enum EntityType {
     /// (Silkbound 0.3.31) The three minions a Song Pilgrim Maestro creates in its start-up (Hang_02, the Song Knight's
     /// rooms): each game created and ran its own.
     /// </summary>
-    SongAutomatonTiny
+    SongAutomatonTiny,
+    /// <summary>
+    /// (Silkbound, before Sea of Sorrow) An enemy the registry doesn't name (a game update's new one), shared the way
+    /// most entries are: EntityRegistry.TryGetUnlisted.
+    /// </summary>
+    Unlisted
 }

@@ -116,7 +116,9 @@ internal class EntityProcessor {
         // If the given entries are null, query the entity registry for all top-level entries
         // Otherwise only use the given entries (used for child entities)
         if (entries == null) {
-            if (!EntityRegistry.TryGetEntry(gameObject, out foundEntry)) {
+            // a room's own enemy the registry doesn't name (a game update's) is shared too: TryGetUnlisted
+            if (!EntityRegistry.TryGetEntry(gameObject, out foundEntry) &&
+                !(UseStableSceneId && EntityRegistry.TryGetUnlisted(gameObject, out foundEntry))) {
                 return;
             }
         } else {
