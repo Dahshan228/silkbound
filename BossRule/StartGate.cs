@@ -460,6 +460,34 @@ internal sealed class StartGate {
         return null;
     }
 
+    private static float _exitToldAt = -10f;
+
+    /// <summary>
+    /// (coop) Prefix on <c>TransitionPoint.TryDoTransition</c> (every walk-through exit): while this room's fight start is
+    /// held, a hero inside leaves only by the door it came in by, as the fight's own start would shut it in. The hold
+    /// keeps the arena's gates open for the players still coming, so the first one in could walk out the far side and
+    /// skip the boss (a friend past the Moss Mother, 2026-12-10); the catalog's onward gates (Onward) named only six
+    /// rooms' ways out. A hero whose way in is not one of the room's exits (a bench, a respawn) is not held back.
+    /// ponytail: walk-through exits only; a door's exit (TransitionPoint.isADoor) is not held.
+    /// </summary>
+    public static bool TryDoTransitionPrefix(TransitionPoint __instance) {
+        var gate = Armed;
+        if (gate == null || (gate._pendingEvent == null && !gate._pendingBattle) || !gate.WaitRuleOn) return true;
+        if (!InRoom(__instance, gate._scene)) return true;
+        var entry = GameManager.SilentInstance is { } gm ? gm.entryGateName : null;
+        if (string.IsNullOrEmpty(entry) || __instance.gameObject.name == entry ||
+            !TransitionPoint.TransitionPoints.Exists(t => t && t.gameObject.name == entry && InRoom(t, gate._scene))) {
+            return true;
+        }
+
+        if (Time.unscaledTime - _exitToldAt > 5f) {
+            _exitToldAt = Time.unscaledTime;
+            Debug.Log($"[BossRule] Holding {gate._entry?.Boss}: {__instance.gameObject.name} stays shut until the fight starts");
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Prefix on <c>Fsm.ProcessEvent(FsmEvent, FsmEventData)</c>: swallow a start event while players are missing.
     /// </summary>
