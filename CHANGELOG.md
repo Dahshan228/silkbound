@@ -36,8 +36,9 @@ What changed in each Silkbound release, newest first. Silkbound continues
   Dancers fought from far in the background, blurred and dark, on everyone's screen but the host's.
 - **What an enemy's move switches on only for the move now switches off for everyone when it ends.** In the other
   players' games a boss's slash hitbox stayed on after its attack (Lace, Lost Lace, Seth, the Splinter Queen), so an
-  unseen blade could still hit them, and the Cogwork Dancers' second roar left its white rays on for the rest of the
-  fight.
+  unseen blade could still hit them, the Cogwork Dancers' second roar left its white rays on for the rest of the
+  fight, and a rumble that ends with its move (the Watcher at the Edge digging into the sand) kept shaking their
+  screens for good.
 - **Rebind with three or more players:** a player who walks into a room after a friend went down there now sees
   their cocoon (and how much time is left) and can free them. A Bind that ends just as a friend's time runs out, or
   after another player already freed them, gives you back your heal instead of wasting it.
