@@ -48,6 +48,11 @@ internal static class ClaimHooks {
     private static Hook? _itemPickupHook;
     private static Hook? _blockerHook;
     private static Hook? _silkHeartHook;
+    private static Hook? _createHook;
+    private static Hook? _collectHook;
+
+    /// <summary>(coop) The pickups saved world objects made (a moss berry's fruit), by the object that made each.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameObject, GameObject> MadeBy = new();
 
     private static (string Marker, string? Own, string Room, float Opened, float BusyUntil)? _open;
 
@@ -112,6 +117,10 @@ internal static class ClaimHooks {
             _silkHeartHook ??= new Hook(
                 typeof(HeroController).GetMethod(nameof(HeroController.AddToMaxSilkRegen))!, AddToMaxSilkRegen
             );
+            _createHook ??= new Hook(typeof(CreateObject).GetMethod(nameof(CreateObject.OnEnter))!, CreateObjectOnEnter);
+            _collectHook ??= new Hook(
+                typeof(CollectableItemCollect).GetMethod(nameof(CollectableItemCollect.OnEnter))!, CollectOnEnter
+            );
         } catch (Exception e) {
             Logger.Error($"Could not hook the one-of-a-kind actions, each player's counts as before:\n{e}");
         }
@@ -128,8 +137,10 @@ internal static class ClaimHooks {
         _itemPickupHook?.Dispose();
         _blockerHook?.Dispose();
         _silkHeartHook?.Dispose();
+        _createHook?.Dispose();
+        _collectHook?.Dispose();
         _endQuestHook = _consumeHook = _purchaseHook = _pickupHook = _cocoonHook = _deathHook = null;
-        _itemPickupHook = _blockerHook = _silkHeartHook = null;
+        _itemPickupHook = _blockerHook = _silkHeartHook = _createHook = _collectHook = null;
         _open = null;
     }
 
@@ -265,6 +276,25 @@ internal static class ClaimHooks {
     private static void AddToMaxSilkRegen(Action<HeroController, int> orig, HeroController self, int amount) {
         Open($"heart:{Room()}", nameof(PlayerData.silkRegenMax));
         orig(self, amount);
+    }
+
+    /// <summary>(coop) An object a saved world object makes (its pickup) remembers its maker.</summary>
+    private static void CreateObjectOnEnter(Action<CreateObject> orig, CreateObject self) {
+        orig(self);
+        if (self.Fsm?.GameObject is { } maker && maker.GetComponent<PersistentBoolItem>() != null &&
+            self.storeObject?.Value is { } made) {
+            MadeBy.AddOrUpdate(made, maker);
+        }
+    }
+
+    /// <summary>
+    /// (coop) An item collected by a pickup a saved world object made (a moss berry's Mossberry Pickup, collected by its
+    /// FSM's CollectableItemCollect, not CollectableItemPickup), marked by that object as its placed pickups are: the
+    /// host's hit dropped the berry in both games and both players took it, two berries from one.
+    /// </summary>
+    private static void CollectOnEnter(Action<CollectableItemCollect> orig, CollectableItemCollect self) {
+        if (self.Fsm?.GameObject is { } pickup && MadeBy.TryGetValue(pickup, out var maker) && maker) OpenPickup(maker);
+        orig(self);
     }
 
     /// <summary>A world object's pickup, marked by its room and object (its saved value's key).</summary>

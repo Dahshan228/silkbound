@@ -125,7 +125,8 @@ internal class ModServerManager : ServerManager {
 
             // A mod save of an earlier game in this slot: the host's save has less play time than it recorded
             if (modSaveFile != null &&
-                ModSaveLifecycle.ShouldArchive(modSaveFile.HostPlayTime, PlayerData.instance.playTime)) {
+                ModSaveLifecycle.ShouldArchive(modSaveFile.HostPlayTime, PlayerData.instance.playTime,
+                    WaitingRoom.StartsNewGame(_uiManager.HeldNewGame, gameStarted: false))) {
                 MoveAside(modSavePath, "old");
                 modSaveFile = null;
             }

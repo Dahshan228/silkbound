@@ -26,10 +26,13 @@ internal static class ModSaveLifecycle {
     /// <param name="recordedPlayTimeSeconds">The host's play time the mod save recorded when it was written; null in
     /// mod saves written before it was recorded.</param>
     /// <param name="hostPlayTimeSeconds">The play time of the host's loaded save.</param>
-    public static bool ShouldArchive(float? recordedPlayTimeSeconds, float hostPlayTimeSeconds) =>
-        recordedPlayTimeSeconds is { } recorded
+    /// <param name="newGame">(coop) Whether the host starts a new game in the slot: its mod save is the overwritten game's,
+    /// however short that was. Kept by the play time rule (within 10 minutes of a new game's 0), a short earlier co-op
+    /// game in the slot gave its joiner their old player data: they continued, past the opening the host played.</param>
+    public static bool ShouldArchive(float? recordedPlayTimeSeconds, float hostPlayTimeSeconds, bool newGame = false) =>
+        newGame || (recordedPlayTimeSeconds is { } recorded
             ? hostPlayTimeSeconds + AheadOfSlotSeconds < recorded
-            : hostPlayTimeSeconds < NewGamePlayTimeSeconds;
+            : hostPlayTimeSeconds < NewGamePlayTimeSeconds);
 
     /// <summary>
     /// The path to move a mod save to: "[path].[reason]-[yyyyMMddHHmmss]", with a counter when that is taken.
