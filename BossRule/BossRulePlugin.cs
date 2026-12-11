@@ -32,6 +32,8 @@ public class BossRulePlugin : BaseUnityPlugin {
         _client = new BossRuleClientAddon(bosses, cutscenes);
         ClientAddon.RegisterAddon(_client);
         ServerAddon.RegisterAddon(new BossRuleServerAddon());
+        ClientAddon.RegisterAddon(new GameVersionClientAddon());
+        ServerAddon.RegisterAddon(new GameVersionServerAddon());
         Marks.Init(Config, Logger, folder);
 
         var harmony = new Harmony("bossrule");

@@ -2049,8 +2049,11 @@ internal class ConnectInterface {
     /// <param name="result">Details about why the connection failed.</param>
     /// <param name="fallbackAddress">Optional fallback address (IP:Port) to attempt on failure.</param>
     public void OnFailedConnect(ConnectionFailedResult result, string? fallbackAddress = null) {
-        // If we have a fallback connection to try, we do so now
-        if (!string.IsNullOrEmpty(fallbackAddress) &&
+        // If we have a fallback connection to try, we do so now. (coop) Only when the LAN address didn't connect: a host
+        // that answered with a refusal (other addons: another game or Silkbound version; a message) refuses the public
+        // one too, and the retry hid its reason behind "LAN failed"
+        if (result.Reason is not (ConnectionFailedReason.InvalidAddons or ConnectionFailedReason.Other) &&
+            !string.IsNullOrEmpty(fallbackAddress) &&
             TryParseConnectionData(fallbackAddress, out var address, out var port)) {
             ShowFeedback(Color.yellow, "LAN failed, retrying Public...");
             Logger.Info($"ConnectInterface: LAN connection failed, retrying Public at {address}:{port}");
@@ -2278,7 +2281,7 @@ internal class ConnectInterface {
     /// <returns>A formatted error message string.</returns>
     private static string GetFailureMessage(ConnectionFailedResult result) {
         return result.Reason switch {
-            ConnectionFailedReason.InvalidAddons => ErrorInvalidAddons,
+            ConnectionFailedReason.InvalidAddons => InvalidAddonsMessage((ConnectionInvalidAddonsResult) result),
             ConnectionFailedReason.SocketException or
                 ConnectionFailedReason.IOException => ErrorInternal,
             ConnectionFailedReason.TimedOut => ErrorTimeout,
@@ -2286,6 +2289,30 @@ internal class ConnectInterface {
                 $"Failed to connect:\n{((ConnectionFailedMessageResult) result).Message}",
             _ => ErrorUnknown
         };
+    }
+
+    /// <summary>
+    /// (coop) What to update when the host's networked addons differ: its game version (BossRule's "Silksong" addon: two
+    /// games on different updates) or its Silkbound version (BossRule's own), both of which every player must share.
+    /// </summary>
+    private static string InvalidAddonsMessage(ConnectionInvalidAddonsResult result) {
+        string? Host(string name) => result.AddonData.Find(a => a.Identifier == name)?.Version;
+        var game = Host("Silksong");
+        if (game != null && game != Application.version) {
+            return $"Failed to connect:\nThe host's Silksong is version {game}, yours is {Application.version}. " +
+                   "Both players need the same game version: update the older one";
+        }
+
+        var mod = Host("BossRule");
+        var own = BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("bossrule", out var plugin)
+            ? plugin.Metadata.Version.ToString()
+            : null;
+        if (mod != null && mod != own) {
+            return $"Failed to connect:\nThe host has Silkbound {mod}, you have {own ?? "none"}. " +
+                   "Both players need the same Silkbound version";
+        }
+
+        return ErrorInvalidAddons;
     }
 
     /// <summary>
