@@ -9,6 +9,9 @@ What changed in each Silkbound release, newest first. Silkbound continues
   when it was short, so a friend who joined from the waiting room continued their old character there and missed the
   opening the host saw.
 - **A moss berry knocked down in co-op is one berry.** It dropped in both games and both players could take it.
+- **No more walking past a waiting boss.** While a fight waits for everyone to arrive, its arena's other exits stay
+  shut for the players already in (the way back stays open), so nobody can slip past the Moss Mother or any other
+  boss and skip the fight.
 
 ## 0.3.36
 

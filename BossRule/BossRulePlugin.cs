@@ -94,6 +94,8 @@ public class BossRulePlugin : BaseUnityPlugin {
         harmony.Patch(AccessTools.Method(typeof(FsmState), nameof(FsmState.OnEnter)),
             prefix: new HarmonyMethod(typeof(Conductors), nameof(Conductors.EnterPrefix)),
             postfix: new HarmonyMethod(typeof(Conductors), nameof(Conductors.EnterPostfix)));
+        harmony.Patch(AccessTools.Method(typeof(TransitionPoint), "TryDoTransition"),
+            prefix: new HarmonyMethod(typeof(StartGate), nameof(StartGate.TryDoTransitionPrefix)));
         harmony.Patch(AccessTools.Method(typeof(Fsm), "DoTransition"),
             prefix: new HarmonyMethod(typeof(Conductors), nameof(Conductors.TransitionPrefix)));
         harmony.Patch(AccessTools.Method(typeof(Fsm), nameof(Fsm.SwitchState)),
