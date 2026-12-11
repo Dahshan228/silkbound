@@ -258,19 +258,10 @@ internal static partial class EntityFsmActions {
             return;
         }
 
-        if (action.Delay.Value <= 0f) {
-            Shake();
-        } else {
-            MonoBehaviourUtil.Instance.StartCoroutine(DelayShake());
-        }
-
-        IEnumerator DelayShake() {
-            yield return new WaitForSeconds(action.Delay.Value);
-
-            Shake();
-        }
-
-        void Shake() => camera.DoShake(profile, action.Owner, action.DoFreeze.Value);
+        // (coop) through ShakeLater, so a looping shake (a Small Rumble) ends when the scene host's state does, as the
+        // action's own OnExit ends it: it shook the other players' screens for good (the Watcher at the Edge's dig)
+        ShakeLater(action, action.Camera, action.Profile, null, null, action.DoFreeze, true, action.Delay,
+            action.cancelOnExit);
     }
 
     #endregion
@@ -410,20 +401,29 @@ internal static partial class EntityFsmActions {
             return;
         }
 
+        var shook = false;
+        Coroutine? routine = null;
         if (delay.Value <= 0f) {
             Shake(camera, profile, action, target, range, doFreeze.Value, vibrate);
-            return;
+            shook = true;
+        } else {
+            routine = MonoBehaviourUtil.Instance.StartCoroutine(Later());
         }
 
-        var routine = MonoBehaviourUtil.Instance.StartCoroutine(Later());
+        // (coop) on the scene host's leaving of the state: a shake still to come never comes, and one that goes on (a
+        // looping rumble) ends, as the action's own OnExit cancels it once it shook
         if (cancelOnExit) {
-            new ActionInState { Fsm = action.Fsm, StateName = action.State.Name, Coroutine = routine }.Register();
+            new ActionInState {
+                Fsm = action.Fsm, StateName = action.State.Name, Coroutine = routine!,
+                ExitAction = () => { if (shook) camera.CancelShake(profile); }
+            }.Register();
         }
 
         IEnumerator Later() {
             yield return new WaitForSeconds(delay.Value);
 
             Shake(camera, profile, action, target, range, doFreeze.Value, vibrate);
+            shook = true;
         }
     }
 
