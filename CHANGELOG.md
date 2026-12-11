@@ -3,7 +3,7 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
-## Next (the Sea of Sorrow release)
+## 0.3.36
 
 - **Invite codes work behind VPNs and mobile or apartment internet.** Joining could be refused when a player's
   connection hid their real address (a VPN, carrier-grade NAT); the matchmaking server now connects you through the
