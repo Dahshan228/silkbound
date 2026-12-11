@@ -11,6 +11,13 @@ public class ModSaveLifecycleTests {
     [Fact]
     public void Mod_save_of_a_running_game_is_kept() => Assert.False(ModSaveLifecycle.ShouldArchive(null, 4000f));
 
+    // a short co-op game in the slot (5 minutes), then a new game over it: its joiner continued their old data
+    [Fact]
+    public void A_new_game_sets_aside_any_mod_save_in_its_slot() {
+        Assert.True(ModSaveLifecycle.ShouldArchive(300f, 0f, newGame: true));
+        Assert.False(ModSaveLifecycle.ShouldArchive(300f, 0f));
+    }
+
     [Fact]
     public void Mod_save_of_an_earlier_game_with_more_play_time_is_archived() =>
         Assert.True(ModSaveLifecycle.ShouldArchive(7200f, 300f));

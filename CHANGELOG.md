@@ -3,6 +3,13 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## Next
+
+- **A new game in a slot you played co-op in before starts fresh for everyone.** The old game's co-op data was kept
+  when it was short, so a friend who joined from the waiting room continued their old character there and missed the
+  opening the host saw.
+- **A moss berry knocked down in co-op is one berry.** It dropped in both games and both players could take it.
+
 ## 0.3.36
 
 - **Invite codes work behind VPNs and mobile or apartment internet.** Joining could be refused when a player's
