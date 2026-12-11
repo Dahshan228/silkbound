@@ -5,6 +5,12 @@ What changed in each Silkbound release, newest first. Silkbound continues
 
 ## Next
 
+- **Players on different game versions can't join each other.** On an update day one game may update before the
+  other; the join screen now says which version the host has, instead of letting two different games share a world.
+- **The join screen says why a host refused you** (another game or Silkbound version) instead of "LAN failed,
+  retrying Public..." and "Invalid addons".
+- **New enemies are shared from the start.** An enemy Silkbound doesn't know yet (a new one from a game update) is
+  shared with the same rules as the rest instead of each player's game running its own.
 - **A cocoon with no time limit holds still.** It shook the whole time, as if its last seconds had come.
 - **A shut exit is a wall.** Walking into an arena exit that waits for your friends turned you back only in name: you
   could keep walking past the room's edge, out of view.
