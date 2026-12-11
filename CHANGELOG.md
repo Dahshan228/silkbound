@@ -3,6 +3,13 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## Next
+
+- **A cocoon with no time limit holds still.** It shook the whole time, as if its last seconds had come.
+- **A shut exit is a wall.** Walking into an arena exit that waits for your friends turned you back only in name: you
+  could keep walking past the room's edge, out of view.
+- **A boss beaten in another game while your room was still loading** now reloads as won too (the reload could be lost).
+
 ## 0.3.37
 
 - **Rebind has no time limit any more.** A downed player stays in their cocoon until a friend frees them, or until they

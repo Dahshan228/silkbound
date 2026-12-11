@@ -84,7 +84,7 @@ internal static class RebindLook {
             // (coop) a down with no window (0) stays lit: it ends only by a rescue or a let go
             var k = Mathf.Lerp(DimTo, 1f, look.Window > 0 ? Mathf.Clamp01(left / look.Window) : 1f);
             Tint(look.Cocoon, k);
-            if (left < TrembleS) look.Cocoon.transform.position += (Vector3) (Random.insideUnitCircle * Tremble);
+            if (look.Window > 0 && left < TrembleS) look.Cocoon.transform.position += (Vector3) (Random.insideUnitCircle * Tremble);
             if (look.Marker) {
                 Mark(look);
                 Tint(look.Marker!, k);
