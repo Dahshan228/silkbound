@@ -69,6 +69,39 @@ internal static class EntityRegistry {
     }
 
     /// <summary>
+    /// What the base game has with a HealthManager and FSMs that is left unshared on purpose (the 1.0.30000 scan of
+    /// every room, 2026-12-01; the rest it found has entries now): thread cores, music box bells, targets, the unused
+    /// Slab alarm prisoners, Clover's NPC, and the lilypad traps' mouths ("Enemy", followed by TrapFollow instead).
+    /// </summary>
+    private static readonly string[] LeftUnshared = [
+        "Black_Thread_Core", "Music Box Bell", "Pierce Dmg Receiver", "Song Pilgrim Target", "Slab Alarm Prisoner", "NPC",
+        "Enemy"
+    ];
+
+    /// <summary>
+    /// (coop, before Sea of Sorrow) A room's enemy no entry names (a game update's new one) is shared the way 256 of the
+    /// 265 entries are (its FSMs and a Rotation), so new content plays together on the day it comes out instead of each
+    /// game running its own. Not a part of an enemy or of an entity (its owner sends it), not what is left unshared on
+    /// purpose. Logged, so a scan of the new rooms lists what took this way.
+    /// ponytail: a room's own enemies only; one a spawn makes still needs an entry (spawns follow a type's rules).
+    /// </summary>
+    public static bool TryGetUnlisted(GameObject gameObject, [NotNullWhen(true)] out EntityRegistryEntry? entry) {
+        entry = null;
+        if (!gameObject.GetComponent<HealthManager>() || !gameObject.GetComponent<PlayMakerFSM>()) return false;
+        foreach (var name in LeftUnshared) {
+            if (gameObject.name.StartsWith(name, StringComparison.Ordinal)) return false;
+        }
+
+        for (var parent = gameObject.transform.parent; parent; parent = parent.parent) {
+            if (parent.GetComponent<HealthManager>() || TryGetEntry(Entries, parent.gameObject, out _)) return false;
+        }
+
+        Logger.Info($"Unlisted enemy shared: '{gameObject.name}'");
+        entry = EntityRegistryEntry.ForUnlisted(gameObject.name);
+        return true;
+    }
+
+    /// <summary>
     /// Finds the best-matching entry for <paramref name="gameObject"/> within the top-level registry.
     /// Matching prefers the entry with the longest <see cref="EntityRegistryEntry.BaseObjectName"/>
     /// that is a substring of the object's name, optionally filtered by FSM and parent name.
@@ -232,6 +265,12 @@ internal class EntityRegistryEntry {
     /// Fast-lookup set compiled from FsmNames for O(1) comparison checks.
     /// </summary>
     private HashSet<string>? _fsmNameSet;
+
+    /// <summary>An entry made for an enemy the registry doesn't name (EntityRegistry.TryGetUnlisted).</summary>
+    internal static EntityRegistryEntry ForUnlisted(string name) => new() {
+        BaseObjectName = name, TypeName = nameof(EntityType.Unlisted), Type = EntityType.Unlisted, HasValidType = true,
+        ComponentTypes = [EntityComponentType.Rotation]
+    };
 
     [OnDeserialized]
     private void OnDeserialized(StreamingContext _) {
