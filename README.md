@@ -61,7 +61,8 @@ for Silksong, and continues [Silksong Together](https://github.com/Ceplargo/Silk
 
 **Rebind: save a downed friend**
 - A player who runs out of masks while a friend is in the same room is bound in their cocoon instead of dying. The
-  friend has 12 seconds to stand at the cocoon and Bind there, and that Bind's healing goes to the downed player.
+  friend can stand at the cocoon and Bind there, and that Bind's healing goes to the downed player. The cocoon waits
+  until a friend frees it; the downed player can hold Jump to let go.
 - A ring around the cocoon shows how close to stand.
 
 **The same enemies on every screen**
@@ -125,7 +126,7 @@ The host can change these in chat (press Y, type the line, press Enter):
 | `/set bosshpfixed 150` | Fixed boss health in percent, however many play (0 = off) |
 | `/set bosswait off` | Start boss fights as soon as anyone walks in (`on` = wait for everyone) |
 | `/set rebind off` | Turn off rescues: running out of masks is a normal death |
-| `/set rebindtime 12` | Seconds a downed player waits to be freed |
+| `/set rebindtime 0` | Seconds a downed player waits to be freed (0 = no limit; hold Jump to let go) |
 | `/set rebinds 1` | Rescues per player per boss fight, or per room visit outside one |
 
 ### Good to know

@@ -254,9 +254,10 @@ internal sealed class StartGate {
 
         // (coop) the fight was won in another game after this room loaded (its flag arrived late: the Bell Beast's comes
         // after its silk heart memory), so the room still had the boss and its start: a friend back from a bench fought
-        // it again. No start here: the room loads again, as won, by the door the hero came in by.
+        // it again. No start here: the room loads again, as won, by the door the hero came in by. Only once the room is
+        // played: a transition begun while a load runs is dropped by the game, which would leave the room unarmed.
         if (!_entry.Flag.Contains(":") && PlayerData.instance is { } pd && pd.GetBool(_entry.Flag) &&
-            GameManager.SilentInstance is { } gm &&
+            GameManager.SilentInstance is { } gm && gm.GameState == GlobalEnums.GameState.PLAYING &&
             gm.sceneName == _scene && !string.IsNullOrEmpty(gm.entryGateName)) {
             Debug.Log($"[BossRule] {_entry.Boss} ({_entry.Flag}) was won in another game: {_scene} loads again, as won");
             Disarm();
@@ -480,9 +481,11 @@ internal sealed class StartGate {
     /// keeps the arena's gates open for the players still coming, so the first one in could walk out the far side and
     /// skip the boss (a friend past the Moss Mother, 2026-12-10); the catalog's onward gates (Onward) named only six
     /// rooms' ways out. A hero whose way in is not one of the room's exits (a bench, a respawn) is not held back.
+    /// A shut exit turns the hero back as the game's own turn-back does (a hero facing away): out of its trigger, stopped,
+    /// so nobody walks on past the room's edge, off screen, or down a pit with no floor.
     /// ponytail: walk-through exits only; a door's exit (TransitionPoint.isADoor) is not held.
     /// </summary>
-    public static bool TryDoTransitionPrefix(TransitionPoint __instance) {
+    public static bool TryDoTransitionPrefix(TransitionPoint __instance, Collider2D heroCollider) {
         var gate = Armed;
         if (gate == null || (gate._pendingEvent == null && !gate._pendingBattle) || !gate.WaitRuleOn) return true;
         if (!InRoom(__instance, gate._scene)) return true;
@@ -497,6 +500,21 @@ internal sealed class StartGate {
             Debug.Log($"[BossRule] Holding {gate._entry?.Boss}: {__instance.gameObject.name} stays shut until the fight starts");
         }
 
+        var exit = __instance.GetComponent<Collider2D>().bounds;
+        var hero = heroCollider.bounds;
+        var back = __instance.GetGatePosition() switch {
+            GlobalEnums.GatePosition.right => new Vector2(exit.min.x - hero.max.x, 0f),
+            GlobalEnums.GatePosition.left => new Vector2(exit.max.x - hero.min.x, 0f),
+            GlobalEnums.GatePosition.top => new Vector2(0f, exit.min.y - hero.max.y),
+            GlobalEnums.GatePosition.bottom => new Vector2(0f, exit.max.y - hero.min.y),
+            _ => Vector2.zero
+        };
+        if (heroCollider.GetComponent<Rigidbody2D>() is { } body) {
+            var v = body.linearVelocity;
+            body.linearVelocity = back.x != 0f ? new Vector2(0f, v.y) : back.y != 0f ? new Vector2(v.x, 0f) : v;
+        }
+
+        heroCollider.transform.Translate(back, Space.World);
         return false;
     }
 
