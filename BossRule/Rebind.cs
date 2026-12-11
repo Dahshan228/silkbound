@@ -41,6 +41,10 @@ internal sealed class Rebind {
     private Vector3 _downAt;
     private float _windowEnd;
     private bool _expiredSent;
+    private float _letGoHeld;
+
+    /// <summary>How long a downed player holds Jump to let go (a press in a panic does not).</summary>
+    private const float LetGoSeconds = 1.5f;
     private bool _leftWhileDown;
 
     private int _used;
@@ -113,6 +117,7 @@ internal sealed class Rebind {
             _lastHitFrame, Time.frameCount);
         _down = true;
         _expiredSent = false;
+        _letGoHeld = 0f;
         _downScene = GameManager.instance.sceneName;
         _downAt = hazard ? SafeGround(hero) : hero.transform.position;
         _windowEnd = Time.unscaledTime + Settings.RebindWindowSeconds;
@@ -157,7 +162,11 @@ internal sealed class Rebind {
                 return;
             }
 
-            if (!_expiredSent && (Time.unscaledTime >= _windowEnd || _cutsceneOn())) {
+            // (coop) with no window (0, the default) a down lasts until a friend frees them or they let go: Jump held
+            _letGoHeld = InputHandler.Instance is { } input && input.inputActions.Jump.IsPressed ? _letGoHeld + Time.unscaledDeltaTime : 0f;
+            var windowOver = Settings.RebindWindowSeconds > 0 && Time.unscaledTime >= _windowEnd;
+            if (!_expiredSent && (windowOver || _letGoHeld >= LetGoSeconds || _cutsceneOn())) {
+                if (_letGoHeld >= LetGoSeconds) Debug.Log("[BossRule] Rebind: let go");
                 _expiredSent = true;
                 _send(new RebindMessage { Kind = (byte) RebindKind.Expired, Scene = _downScene });
             }

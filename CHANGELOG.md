@@ -5,6 +5,12 @@ What changed in each Silkbound release, newest first. Silkbound continues
 
 ## Next
 
+- **Rebind has no time limit any more.** A downed player stays in their cocoon until a friend frees them, or until they
+  hold Jump to let go (the cocoon says so). Hosts can still set a limit (Rebind Window); a saved 12 seconds, the old
+  default, becomes no limit.
+- **A boss beaten while you were away stays beaten.** A player who respawned at a bench during a fight and walked back
+  after their friend won (the Bell Beast, whose win counts only after its memory) found the boss there and fought it
+  again; the room now loads as won.
 - **A new game in a slot you played co-op in before starts fresh for everyone.** The old game's co-op data was kept
   when it was short, so a friend who joined from the waiting room continued their old character there and missed the
   opening the host saw.

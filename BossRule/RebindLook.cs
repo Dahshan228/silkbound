@@ -56,6 +56,8 @@ internal static class RebindLook {
             }
 
             look.Reach = ReachGlow(cocoon);
+        } else if (window <= 0) {
+            HintFor(cocoon.transform, null, "Hold Jump to let go");
         }
 
         Looks[player] = look;
@@ -79,7 +81,8 @@ internal static class RebindLook {
 
             Place(look);
             var left = look.Window - (Time.unscaledTime - look.Start);
-            var k = Mathf.Lerp(DimTo, 1f, look.Window > 0 ? Mathf.Clamp01(left / look.Window) : 0f);
+            // (coop) a down with no window (0) stays lit: it ends only by a rescue or a let go
+            var k = Mathf.Lerp(DimTo, 1f, look.Window > 0 ? Mathf.Clamp01(left / look.Window) : 1f);
             Tint(look.Cocoon, k);
             if (left < TrembleS) look.Cocoon.transform.position += (Vector3) (Random.insideUnitCircle * Tremble);
             if (look.Marker) {
@@ -215,13 +218,13 @@ internal static class RebindLook {
     }
 
     /// <summary>"Bind to free (name)" over the cocoon, in the font and outline of SSMP's player names.</summary>
-    private static void HintFor(Transform cocoon, string? name) {
+    private static void HintFor(Transform cocoon, string? name, string? say = null) {
         var hint = new GameObject("Rebind Hint");
         hint.transform.SetParent(cocoon, false);
         hint.transform.localPosition = Vector3.up * 2.6f;   // above a rescuer's own name beside it
         hint.transform.localScale = new Vector3(0.25f, 0.25f, 1f);
         var text = hint.AddComponent<TextMeshPro>();
-        text.text = string.IsNullOrEmpty(name) ? "Bind to free" : $"Bind to free {name}";
+        text.text = say ?? (string.IsNullOrEmpty(name) ? "Bind to free" : $"Bind to free {name}");
         text.alignment = TextAlignmentOptions.Center;
         text.enableWordWrapping = false;
         text.font = SSMP.Ui.Resources.FontManager.InGameNameFont;

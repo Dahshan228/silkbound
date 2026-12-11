@@ -104,6 +104,12 @@ internal class ModSettings : IModSettings {
     public ServerSettings? ServerSettings { get; set; }
 
     /// <summary>
+    /// (coop, 0.3.37) Whether a saved Rebind window of the old default (12 s) was moved to the new one (0: a down lasts
+    /// until a friend frees the player or they let go), once: a host's saved settings kept 12 s otherwise.
+    /// </summary>
+    public bool RebindNoWindowMoved { get; set; }
+
+    /// <summary>
     /// The settings for the MatchMaking Server (MMS).
     /// </summary>
     public MmsSettings MmsSettings { get; set; } = new();
@@ -121,11 +127,16 @@ internal class ModSettings : IModSettings {
 
         // Try to load the mod settings from the file or construct a new instance if the util returns null
         var modSettings = FileUtil.LoadObjectFromJsonFile<ModSettings>(filePath);
+        if (modSettings is { RebindNoWindowMoved: false }) {
+            if (modSettings.ServerSettings is { RebindWindowSeconds: 12 } server) server.RebindWindowSeconds = 0;
+            modSettings.RebindNoWindowMoved = true;
+            modSettings.Save();
+        }
 
         return modSettings ?? New();
 
         ModSettings New() {
-            var newModSettings = new ModSettings();
+            var newModSettings = new ModSettings { RebindNoWindowMoved = true };
             newModSettings.Save();
             return newModSettings;
         }
