@@ -28,6 +28,9 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **The Clover Dancers and the Cogwork Dancers dance the same routine for everyone.** Each game picked their next
   moves on its own, so a friend saw the dancers dive while their own game fired no blades, or blades came out of
   nowhere. The host's game now picks and every game follows, and the fight goes on the same way if the host leaves.
+- **The Wisp Pyre Effigy's brazier arms and the Bell Eater's phases play the same for everyone.** In the other
+  players' games the effigy's arms stayed dark and never broke, and the Bell Eater's fight stayed in its first phase
+  with no ending (the Bell Beast never jumped in).
 - **Enemies stand at the same depth for everyone.** Only their place across the screen was shared, so an enemy that
   steps back into the scenery and forward again stayed where the other players' game first had it: the Cogwork
   Dancers fought from far in the background, blurred and dark, on everyone's screen but the host's.

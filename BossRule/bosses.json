@@ -975,7 +975,8 @@
   },
   "needs": {},
   "hp": 400,
-  "phases": []
+  "phases": [],
+  "conductor": "Brazier Arm TL|wisp_brazier_arm;Brazier Arm TR|wisp_brazier_arm;Brazier Arm BL|wisp_brazier_arm;Brazier Arm BR|wisp_brazier_arm"
  },
  {
   "flag": "defeatedZapCoreEnemy",
@@ -1377,7 +1378,8 @@
    "object": "Centipede Control",
    "fsm": "Control",
    "state": "Wait For Both Left|Death Pause"
-  }
+  },
+  "conductor": "Centipede Control|Control;BodyWall L|Control;BodyWall L|Shift;BodyWall R|Control;BodyWall R|Shift"
  },
 {
   "flag": "silkbound:grandMotherSilk",
