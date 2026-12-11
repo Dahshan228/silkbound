@@ -60,6 +60,10 @@ public class BossCatalogTests {
         Assert.Null(BossCatalog.Load(SampleJson)[0].Conductor);
         var shipped = BossCatalog.Load(File.ReadAllText(Path.Combine("..", "..", "..", "..", "BossRule", "bosses.json")));
         Assert.Contains(shipped, b => b.Flag == "defeatedCloverDancers" && b.Conductor == "Dancer Control|Control");
+        // several split by ';', each "object|fsm": the Wisp Pyre's four brazier arms
+        var arms = shipped.Single(b => b.Flag == "defeatedWispPyreEffigy").Conductor!.Split(';');
+        Assert.Equal(4, arms.Length);
+        Assert.All(arms, a => Assert.EndsWith("|wisp_brazier_arm", a));
     }
 
     // The Last Judge's refight: her room's own FSM switches Gate L on at her start, the way onward from right1, so the

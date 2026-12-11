@@ -50,8 +50,9 @@ internal static class Conductors {
         if (scene != _scene) {
             Stop();
             _scene = scene;
+            // several in one fight split by ';' (the Wisp Pyre's four brazier arms, each with an FSM of its own)
             foreach (var conductor in bosses.Where(b => b.Scene == scene && b.Conductor != null)
-                         .Select(b => b.Conductor!).Distinct()) {
+                         .SelectMany(b => b.Conductor!.Split(';')).Distinct()) {
                 var parts = conductor.Split('|');
                 if (parts.Length == 2) Wanted.Add((NameOf(conductor), parts[0], parts[1]));
             }
@@ -77,12 +78,24 @@ internal static class Conductors {
             }
         }
 
-        if (Watched.Count == Wanted.Count || Time.unscaledTime < _nextFind) return;
+        var shown = Watched.Keys.All(f => f.Owner is { gameObject.activeInHierarchy: true });
+        if ((Watched.Count == Wanted.Count && shown) || Time.unscaledTime < _nextFind) return;
         _nextFind = Time.unscaledTime + 0.5f;
-        foreach (var want in Wanted.Where(w => !Watched.ContainsValue(w.Name))) {
-            var found = UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-                .FirstOrDefault(f => f.gameObject.name == want.Object && f.FsmName == want.Fsm);
-            if (found == null) continue;
+        var fsms = UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var want in Wanted) {
+            // the shown one of its name: a part of an enemy is in the scene host's original and in the other games'
+            // copy, and the hidden one of the two takes no part (it changes at a takeover)
+            var found = fsms.Where(f => f.gameObject.name == want.Object && f.FsmName == want.Fsm)
+                .OrderBy(f => f.gameObject.activeInHierarchy ? 0 : 1).FirstOrDefault();
+            var was = Watched.FirstOrDefault(w => w.Value == want.Name).Key;
+            if (found == null || found.Fsm == was ||
+                (was != null && !found.gameObject.activeInHierarchy)) continue;
+            if (was != null) {
+                Watched.Remove(was);
+                Following.Remove(was);
+                Held.Remove(was);
+                Stepped.Remove(was);
+            }
             Watched[found.Fsm] = want.Name;
             Debug.Log($"[BossRule] The conductor {want.Name} is watched ({found.ActiveStateName})");
         }
