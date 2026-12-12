@@ -3,10 +3,28 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
-## Next
+## 0.3.38
 
-- **Players on different game versions can't join each other.** On an update day one game may update before the
-  other; the join screen now says which version the host has, instead of letting two different games share a world.
+- **Silksong 1.1 and the Sea of Sorrow DLC.** Silkbound runs on the new game version, and the DLC's areas are shared
+  like the rest of the world: their enemies, their saved objects (173 new progress values and 392 levers, breakables
+  and pickups) and their battles, pirate ambushes included. The new areas are new to co-op too: if something differs
+  between your screens, press F9 there.
+- **Crests and crest slots are shared.** A crest one player finds, and a slot either player buys with a Memory Locket,
+  is unlocked for both at once; the locket comes out of the shared balance, like every item. A friend who rejoins keeps
+  the crests and slots they had (thanks Jacobious52).
+- **F9 collects a report from every player's game** at the same moment, so a softlock can be compared side by side
+  (thanks Jacobious52).
+- **Fixes from a two-player playthrough** (thanks Jacobious52): a wave arena no longer stalls when an enemy flies off
+  out of the room; Sister Splinter's entrance spikes no longer block the way in; the Savage Beastfly's entrance stays
+  open while everyone gathers; the Skull Tyrant no longer waits in the roof with both players in the room; scenery
+  broken in one game no longer blocks the other; benches and the inventory no longer lose their controls; hidden chat
+  lets go of the keys.
+- **The name above a player reads the right way round** when they face right.
+- **Players on different game updates can't join each other.** On an update day one game may update before the
+  other; the join screen now says which version the host has, instead of letting two different games share a world. A
+  small hotfix that leaves the save the same (Steam and Game Pass can get different ones) still joins.
+- **Support on Ko-fi:** a button under Quit Game in the main menu and in the launcher, which now wears the Sea of
+  Sorrow's colours.
 - **The join screen says why a host refused you** (another game or Silkbound version) instead of "LAN failed,
   retrying Public..." and "Invalid addons".
 - **New enemies are shared from the start.** An enemy Silkbound doesn't know yet (a new one from a game update) is

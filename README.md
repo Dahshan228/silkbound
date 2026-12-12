@@ -14,8 +14,8 @@ Silkbound is a co-op mod for Hollow Knight: Silksong. Two to four players share 
 story, the map, the money, the bosses and the cutscenes. It runs on Windows, for the Steam and Xbox app (Game Pass)
 versions of the game, and Steam and Game Pass players can play together.
 
-**Silksong's DLC:** Silkbound will support it within 48 hours of its release. The launcher offers that version as an
-update as soon as it's out.
+**Sea of Sorrow:** Silkbound supports Silksong 1.1 and its DLC from 0.3.38. Both players need the same game update
+(the join screen says which one the host has). The launcher offers each Silkbound update as soon as it's out.
 
 Silkbound is an unofficial fan project. It builds on [SSMP](https://github.com/Extremelyd1/SSMP), the multiplayer mod
 for Silksong, and continues [Silksong Together](https://github.com/Ceplargo/SilksongTogether) by Ceplargo.
