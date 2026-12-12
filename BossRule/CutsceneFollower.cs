@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using UnityEngine;
 
 namespace BossRule;
@@ -29,8 +30,14 @@ internal sealed class CutsceneFollower {
     private sealed class Watched {
         public CutsceneEntry Entry = null!;
         public PlayMakerFSM? Fsm;
+        // (Silkbound) the same FSM on its enemy's copy, when it is an enemy's part (the Town Assault captain under the
+        // Pirate Boss): where SSMP shows that enemy by its copy, the copy's part is the one its player talks to
+        public PlayMakerFSM? Part;
         public CutsceneRun Run = null!;
-        public Action<FsmState>? Handler;
+        public readonly List<(PlayMakerFSM Fsm, Action<FsmState> Handler)> Hooks = new();
+
+        /// <summary>The one of the two that runs in this game: the copy's part while it is on, else the room's own.</summary>
+        public PlayMakerFSM Live => Part != null && Part.isActiveAndEnabled ? Part : Fsm!;
     }
 
     /// <param name="send">Sends that this room's cutscene (scene, name) entered a state, the run's how-manyth told.</param>
@@ -57,40 +64,91 @@ internal sealed class CutsceneFollower {
             }
         }
 
-        // a room's look for its cutscene FSMs reads every FSM loaded: at most twice a second until all are found
-        if (Time.unscaledTime < _nextFind || _watched.All(w => w.Fsm != null)) return;
+        // a room's look for its cutscene FSMs reads every FSM loaded: at most twice a second until all are found; an
+        // enemy's copy (made after the room loads, again after a takeover) is looked for on after that
+        if (Time.unscaledTime < _nextFind || _watched.Count == 0) return;
         _nextFind = Time.unscaledTime + 0.5f;
-        foreach (var w in _watched.Where(w => w.Fsm == null)) {
-            if (Find(w.Entry) is not { } fsm) continue;
-            w.Fsm = fsm;
-            Debug.Log($"[BossRule] The cutscene {w.Entry.Name} is watched ({fsm.ActiveStateName}, its run " +
-                      $"{(w.Run.Started ? w.Run.Leads ? "leading" : "following" : "not started")})");
-            w.Handler = state => {
-                // (0.3.27) a bind, parry or Needolin this game's player pressed: the others take the same step
-                if (!_following && w.Run.Started && PressLeft(w.Fsm!) is { } from) {
-                    _send(_scene!, w.Entry.Name, CutscenePress.Encode(from, state.Name), 0);
-                }
-                if (w.Run.Entered(state.Name, _following)) _send(_scene!, w.Entry.Name, state.Name, w.Run.Sent);
-                // a following game, or one that does not run the room's boss (whose own start would give it back)
-                // (a crest cancelled by a hit on its setter at the stab ends at Cancel, giving only the setter back)
-                var ends = state.Name == w.Entry.Release || state.Name == w.Entry.Cancel;
-                if (w.Run.Started && (!w.Run.Leads || !_runsBoss()) && ends) Release(w.Entry, state.Name);
-                // the cutscene is over: what its FSM does next (the Seamstress's next talk) is each game's own
-                if (w.Run.Started && ends && EndsAtRelease()) {
-                    w.Run = new CutsceneRun(w.Entry.Start, w.Entry.Skip);
-                }
-            };
-            fsm.Fsm.StateChanged += w.Handler;
+        foreach (var w in _watched) {
+            if (w.Fsm == null) {
+                if (Find(w.Entry) is not { } fsm) continue;
+                w.Fsm = fsm;
+                Debug.Log($"[BossRule] The cutscene {w.Entry.Name} is watched ({fsm.ActiveStateName}, its run " +
+                          $"{(w.Run.Started ? w.Run.Leads ? "leading" : "following" : "not started")})");
+                Hook(w, fsm);
+            }
+
+            if (w.Part == null && CopyPart(w.Fsm) is { } part) {
+                w.Part = part;
+                CopyParts.Add(part.Fsm);
+                Debug.Log($"[BossRule] The cutscene {w.Entry.Name} is watched on its enemy's copy too ({part.ActiveStateName})");
+                Hook(w, part);
+            }
         }
     }
+
+    private void Hook(Watched w, PlayMakerFSM fsm) {
+        Action<FsmState> handler = state => {
+            // (0.3.27) a bind, parry or Needolin this game's player pressed: the others take the same step
+            if (!_following && w.Run.Started && PressLeft(fsm) is { } from) {
+                _send(_scene!, w.Entry.Name, CutscenePress.Encode(from, state.Name), 0);
+            }
+            if (w.Run.Entered(state.Name, _following)) _send(_scene!, w.Entry.Name, state.Name, w.Run.Sent);
+            // a following game, or one that does not run the room's boss (whose own start would give it back)
+            // (a crest cancelled by a hit on its setter at the stab ends at Cancel, giving only the setter back)
+            var ends = state.Name == w.Entry.Release || state.Name == w.Entry.Cancel;
+            if (w.Run.Started && (!w.Run.Leads || !_runsBoss()) && ends) Release(w.Entry, state.Name);
+            // the cutscene is over: what its FSM does next (the Seamstress's next talk) is each game's own
+            if (w.Run.Started && ends && EndsAtRelease()) {
+                w.Run = new CutsceneRun(w.Entry.Start, w.Entry.Skip);
+            }
+        };
+        fsm.Fsm.StateChanged += handler;
+        w.Hooks.Add((fsm, handler));
+    }
+
+    /// <summary>The watched cutscene FSMs on an enemy's copy (<see cref="Watched.Part"/>).</summary>
+    private static readonly HashSet<Fsm> CopyParts = new();
+
+    /// <summary>
+    /// (Silkbound) Postfix on <c>Tk2dPlayAnimationWait.OnEnter</c>: a watched cutscene on an enemy's copy waits its clip's
+    /// own length. The copy's animator plays the scene host's clips, so a clip the copy's cutscene played itself never
+    /// completed there: the Town Assault captain's Jump Away stopped at the Pirate Boss's Antic Q in the friend's game, and
+    /// its SUBS DEPART (the subs leaving, the after-battle light) never came.
+    /// </summary>
+    public static void CopyClipWaitPostfix(Tk2dPlayAnimationWait __instance) {
+        if (!CopyParts.Contains(__instance.Fsm) || __instance.Finished) return;
+        var animator = __instance.Fsm.GetOwnerDefaultTarget(__instance.Target)?.GetComponent<tk2dSpriteAnimator>();
+        var clip = animator != null ? animator.GetClipByName(__instance.ClipName.Value) : null;
+        if (clip == null) return;
+        var seconds = clip.frames.Length / Mathf.Max(clip.fps, 1f);
+        var state = __instance.State;
+        var entered = state.RealStartTime;
+        MonoBehaviourUtil.Instance.StartCoroutine(End());
+
+        System.Collections.IEnumerator End() {
+            yield return new WaitForSeconds(seconds);
+            if (__instance.Finished || __instance.Fsm?.ActiveState != state || state.RealStartTime != entered) yield break;
+            __instance.Fsm.Event(__instance.AnimationCompleteEvent);
+            __instance.Finish();
+        }
+    }
+
+    /// <summary>The same FSM on the part of its enemy's copy (SSMP's), when the FSM's object is an enemy's part.</summary>
+    private static PlayMakerFSM? CopyPart(PlayMakerFSM fsm) =>
+        SSMP.Game.Client.Entity.Entity.CopyPartOf(fsm.transform, out _) is { } part
+            ? part.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == fsm.FsmName)
+            : null;
 
     /// <summary>(Rebind) Whether one of this room's followed cutscenes is playing.</summary>
     public bool Playing => _watched.Any(w => w.Run.Started);
 
     /// <summary>The room changed or the connection ended: nothing is watched.</summary>
     public void Stop() {
-        foreach (var w in _watched.Where(w => w.Fsm != null)) w.Fsm!.Fsm.StateChanged -= w.Handler;
+        foreach (var (fsm, handler) in _watched.SelectMany(w => w.Hooks).Where(h => h.Fsm != null)) {
+            fsm.Fsm.StateChanged -= handler;
+        }
         _watched.Clear();
+        CopyParts.Clear();
         _scene = null;
     }
 
@@ -100,11 +158,11 @@ internal sealed class CutsceneFollower {
         if (_watched.FirstOrDefault(w => w.Entry.Name == name && w.Fsm != null) is not { } watched) return;
         // sequence 0: another player's press (CutscenePress), not a state its run told
         if (seq == 0) {
-            if (CutscenePress.Decode(state) is { } step) Press(watched.Fsm!, step, watched.Entry);
+            if (CutscenePress.Decode(state) is { } step) Press(watched.Live, step, watched.Entry);
             return;
         }
 
-        Follow(watched.Fsm!, watched.Run, seq, state, watched.Entry);
+        Follow(watched.Live, watched.Run, seq, state, watched.Entry);
     }
 
     /// <summary>

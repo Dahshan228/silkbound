@@ -647,6 +647,29 @@
     }
   },
   {
+    "name": "bay_town_assault_outro",
+    "kind": "boss",
+    "scenes": [
+      "Bay_01"
+    ],
+    "object": "Battle Scene/Wave 4/Bay Pirate Boss/Bay Defeat NPC",
+    "fsm": "Control",
+    "release": "End",
+    "skip": [
+      "Jump Away End",
+      "End"
+    ],
+    "start": [
+      "Bay Outro 1"
+    ],
+    "values": [
+      "defeatedBayTownAssault",
+      "BayTownAssaultIsActive"
+    ],
+    "how": "interact",
+    "note": "(Silkbound 0.3.40) The Town Assault ends with a talk to the beaten Pirate Captain (his Bay Defeat NPC, a part of the Pirate Boss): its Jump Away lets the subs leave and the after-battle light come (SUBS DEPART), its End the pirates (PIRATES DEPART), sets defeatedBayTownAssault and ends the battle. It ran in the talker's game only: talked to by the host, the friend's town kept its subs, fire light and pirates; talked to by the friend, on the Pirate Boss's copy, it stopped at Jump Away (its Antic Q, a clip the copy only plays as the host's captain does) with the friend's hero held for good. Followed on the copy's part where the boss is shown by its copy (whose clip waits take the clip's length: CutsceneFollower.CopyClipWaitPostfix); each game makes its own Jump Away End and End, so a follow never cuts its Jump Away short of SUBS DEPART."
+  },
+  {
     "name": "drifters_cloak",
     "kind": "ability",
     "scenes": [
