@@ -11,8 +11,22 @@ internal static class EntitySpawnRules {
         EntityType.Gloomsac => "Gloomfly",
         EntityType.SongAutomatonTiny => "Song Automaton Tiny",
         EntityType.Lampbearer => "Lightbearer",
+        EntityType.BayJellyTinyRecycle => "Bay Jelly Tiny Recycle Variant",
+        EntityType.BayGullSmallSummon => "Bay Gull Small Summon Variant",
         _ => null
     };
+
+    /// <summary>
+    /// Spawned entities that come from an enemy's <c>PersonalObjectPool</c> or shared global enemy pool should be
+    /// instantiated directly on followers rather than consuming from the pooler's own stock.
+    /// </summary>
+    internal static bool UsesPoollessInstantiate(EntityType type) => type is
+        EntityType.WoodWasp or
+        EntityType.Gloomsac or
+        EntityType.SongAutomatonTiny or
+        EntityType.Lampbearer or
+        EntityType.BayJellyTinyRecycle or
+        EntityType.BayGullSmallSummon;
 
     /// <summary>
     /// Whether an object of this name is the prefab the other games build for the type. A projectile whose name holds

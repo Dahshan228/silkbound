@@ -3400,5 +3400,69 @@
     "components": [],
     "internal_name": "Gloomfly Cocoon",
     "fsm_names": ["Control"]
+  },
+  {
+    "base_object_name": "Bay Pirate Hulk",
+    "type": "BayPirateHulk",
+    "parent_name": null,
+    "components": ["Rotation"],
+    "internal_name": "Bay Pirate Hulk",
+    "fsm_names": ["Control", "harpoon_evade", "Climb Step"]
+  },
+  {
+    "base_object_name": "Bay Pirate Hulk Kelp Variant",
+    "type": "BayPirateHulk",
+    "parent_name": null,
+    "components": ["Rotation"],
+    "internal_name": "Bay Pirate Hulk Kelp Variant",
+    "fsm_names": ["Control", "harpoon_evade", "Spawn Bombs", "Stun Control"]
+  },
+  {
+    "base_object_name": "Bay Jelly Tiny Recycle Variant",
+    "type": "BayJellyTinyRecycle",
+    "parent_name": null,
+    "components": ["Rotation"],
+    "internal_name": "Bay Jelly Tiny Recycle Variant",
+    "fsm_names": ["Control"]
+  },
+  {
+    "base_object_name": "Bay Gull Small Summoner",
+    "type": "BayGullSmallSummoner",
+    "parent_name": null,
+    "components": [],
+    "internal_name": "Bay Gull Small Summoner",
+    "fsm_names": ["Control"]
+  },
+  {
+    "base_object_name": "Bay Gull Small Summon Variant",
+    "type": "BayGullSmallSummon",
+    "parent_name": null,
+    "components": ["Rotation"],
+    "internal_name": "Bay Gull Small Summon Variant",
+    "fsm_names": ["Control", "FSM", "Glide Motion", "Leave once it gets too high"]
+  },
+  {
+    "base_object_name": "Bay Pirate Hook Fly Variant",
+    "type": "BayPirateHookFly",
+    "parent_name": null,
+    "components": ["Rotation"],
+    "internal_name": "Bay Pirate Hook Fly Variant",
+    "fsm_names": ["Control", "Fly Anim", "flyer_go_up_response", "harpoon_evade", "Wind Control"]
+  },
+  {
+    "base_object_name": "Bay Pirate Cannon",
+    "type": "BayPirateCannon",
+    "parent_name": null,
+    "components": ["Rotation"],
+    "internal_name": "Bay Pirate Cannon",
+    "fsm_names": ["Control", "Fly Anim", "flyer_go_up_response", "harpoon_evade", "Wind Control"]
+  },
+  {
+    "base_object_name": "Bay Pirate Hookshot",
+    "type": "BayPirateHookshot",
+    "parent_name": null,
+    "components": ["Rotation"],
+    "internal_name": "Bay Pirate Hookshot",
+    "fsm_names": ["Control", "harpoon_evade"]
   }
 ]

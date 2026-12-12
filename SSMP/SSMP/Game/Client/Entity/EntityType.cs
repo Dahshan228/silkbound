@@ -270,5 +270,26 @@ internal enum EntityType {
     /// (Silkbound, before Sea of Sorrow) An enemy the registry doesn't name (a game update's new one), shared the way
     /// most entries are: EntityRegistry.TryGetUnlisted.
     /// </summary>
-    Unlisted
+    Unlisted,
+
+    /// <summary>Sea of Sorrow Pirate Hulk (spawns BayJellyTinyRecycle).</summary>
+    BayPirateHulk,
+
+    /// <summary>Sea of Sorrow Tiny Jelly Variant spawned from personal/global pool by Bay Pirate Hulk.</summary>
+    BayJellyTinyRecycle,
+
+    /// <summary>Sea of Sorrow child summoner attached to Bay Gull Huge.</summary>
+    BayGullSmallSummoner,
+
+    /// <summary>Sea of Sorrow small gull spawned from global pool by Bay Gull Small Summoner.</summary>
+    BayGullSmallSummon,
+
+    /// <summary>Sea of Sorrow Flying Hook Pirate (also nested inside barnacle hammocks).</summary>
+    BayPirateHookFly,
+
+    /// <summary>Sea of Sorrow Cannon Pirate (also nested inside barnacle hammocks).</summary>
+    BayPirateCannon,
+
+    /// <summary>Sea of Sorrow Hookshot Pirate (also nested inside barnacle hammocks).</summary>
+    BayPirateHookshot
 }
