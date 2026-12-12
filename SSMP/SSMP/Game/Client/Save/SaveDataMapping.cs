@@ -207,6 +207,15 @@ internal class SaveDataMapping {
                 varProps.InitialValue = (int) longValue;
             }
         }
+
+        // Append after the existing wire IDs so older saves retain their indices.
+        // The Bay Island lab stores its unlock separately from the consumed key.
+        var labDoor = new PersistentItemKey { SceneName = "Bay_Island", Id = "Interactable Parent" };
+        PersistentBoolIndices.Add(labDoor, index);
+        PersistentBoolVarProperties.Add(labDoor, new VarProperties {
+            Sync = true, SyncType = SyncType.Server, IgnoreSceneHost = true,
+            VarType = "System.Boolean"
+        });
     }
 
     /// <summary>
