@@ -228,11 +228,10 @@ internal class MusicComponent : EntityComponent {
 
     #region Host-side music capture
 
-    // The whale encounter uses the room's music channel. One player's death and
-    // damage effects must not silence the other player's ongoing fight.
-    private static bool IsPersonalWhaleAudio(string fsm) =>
-        fsm is "Hero Death Anim" or "Hero Damaged Effects" &&
-        global::GameManager.SilentInstance?.sceneName is "Bay_Island_Basement" or "Bay_Island_Basement_Boss";
+    // (PR #8, made general) A hero's own death and damage effects (their music cue and audio snapshot) are that
+    // player's: sent as the room's music they silenced the other player's fight (seen at the Blue Whale; the hook hears
+    // every FSM's cue in the scene host's game, in any boss room).
+    private static bool IsPersonalHeroAudio(string fsm) => fsm is "Hero Death Anim" or "Hero Damaged Effects";
 
     /// <summary>
     /// Hook that is called when the AudioManager.ApplyMusicCue is called from an ApplyMusicCue FSM action.
@@ -242,7 +241,7 @@ internal class MusicComponent : EntityComponent {
     private void OnApplyMusicCue(ApplyMusicCue action) {
         Logger.Debug($"OnApplyMusicCue: {action.Fsm.GameObject.gameObject.name}, {action.Fsm.Name}");
 
-        if (IsControlled || IsPersonalWhaleAudio(action.Fsm.Name)) return;
+        if (IsControlled || IsPersonalHeroAudio(action.Fsm.Name)) return;
 
         if (action.musicCue.Value is not MusicCue musicCue) return;
 
@@ -271,7 +270,7 @@ internal class MusicComponent : EntityComponent {
             return;
         }
 
-        if (IsControlled || IsPersonalWhaleAudio(action.Fsm.Name)) return;
+        if (IsControlled || IsPersonalHeroAudio(action.Fsm.Name)) return;
 
         if (action.snapshot.Value is not AudioMixerSnapshot snapshot) return;
 
