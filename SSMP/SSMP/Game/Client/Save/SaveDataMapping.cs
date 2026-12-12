@@ -214,6 +214,7 @@ internal class SaveDataMapping {
                 varProps.InitialValue = (int) longValue;
             }
         }
+
     }
 
     /// <summary>
