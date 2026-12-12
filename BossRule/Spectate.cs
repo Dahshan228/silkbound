@@ -232,7 +232,7 @@ internal sealed class Spectate {
         hero.transform.position = _deathPosition;
         Recover(hero);
         _bypass = true;
-        hero.StartCoroutine((IEnumerator) AccessTools.Method(typeof(HeroController), "Die").Invoke(hero, [false, false]));
+        hero.StartCoroutine(Rebind.DieCall(hero));
         Debug.Log("[BossRule] Everyone is down: a normal death");
     }
 

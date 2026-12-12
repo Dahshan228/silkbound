@@ -25,8 +25,10 @@ internal sealed class Rebind {
     /// <summary>Whether another player (by id) is downed in this game's room.</summary>
     public static bool IsDowned(ushort id) => Instance?._downed.Contains(id) == true;
 
-    private static readonly Func<HeroController, IEnumerator> DieCall = hero =>
-        (IEnumerator) AccessTools.Method(typeof(HeroController), "Die").Invoke(hero, [false, false]);
+    /// <summary>The game's own death (nonLethal false, DeathTypes.Normal).</summary>
+    internal static readonly Func<HeroController, IEnumerator> DieCall = hero =>
+        (IEnumerator) AccessTools.Method(typeof(HeroController), "Die")
+            .Invoke(hero, [false, Enum.ToObject(AccessTools.Inner(typeof(HeroController), "DeathTypes"), 0)]);
 
     private readonly IClientManager _client;
     private readonly Action<RebindMessage> _send;

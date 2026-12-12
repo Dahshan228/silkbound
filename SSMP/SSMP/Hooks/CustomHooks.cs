@@ -33,7 +33,7 @@ public static class CustomHooks {
     // IL_00c6: ldc.i4.0
     // IL_00c7: call         instance void HeroController::SendHeroInPosition(bool)
     private static readonly Func<Instruction, bool>[] HeroInPositionInstructions = [
-        i => i.MatchLdarg(0) || i.MatchLdloc(1),
+        i => i.MatchLdarg(0) || i.MatchLdloc(out _),
         i => i.MatchLdcI4(out _),
         i => i.MatchCall(typeof(HeroController), "SendHeroInPosition")
     ];
@@ -163,7 +163,7 @@ public static class CustomHooks {
             // IL_0634: ldloc.1      // V_1
             // IL_0635: callvirt     instance void HeroController::FaceRight()
             Func<Instruction, bool>[] faceDirectionInstructions = [
-                i => i.MatchLdloc(1),
+                i => i.MatchLdloc(out _),
                 i =>
                     i.MatchCall(typeof(HeroController), "FaceRight") ||
                     i.MatchCall(typeof(HeroController), "FaceLeft")

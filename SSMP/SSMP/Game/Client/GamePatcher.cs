@@ -854,9 +854,14 @@ internal partial class GamePatcher {
             c.EmitDelegate<Action<GameObject>>(source => { isLocalPlayer = IsLocalHitSource(source); });
 
             // Replace the local-hero position with the remote player's root position for spawned tink effects.
+            // Locals by meaning, not number: 1.1 added a local before this one (slot 6 -> 7)
+            var vector = -1;
             c.GotoNext(
                 MoveType.After,
-                i => i.MatchStloc(6)
+                i => i.MatchLdloc(out var hero) && il.Body.Variables[hero].VariableType.Name == nameof(HeroController),
+                i => i.MatchCallvirt<Component>("get_transform"),
+                i => i.MatchCallvirt<Transform>("get_position"),
+                i => i.MatchStloc(out vector)
             );
 
             var afterRemotePositionLabel = c.DefineLabel();
@@ -864,37 +869,30 @@ internal partial class GamePatcher {
             c.Emit(OpCodes.Brtrue, afterRemotePositionLabel);
             c.Emit(OpCodes.Ldarg_1);
             c.EmitDelegate<Func<GameObject, Vector3>>(GetHitSourcePosition);
-            c.Emit(OpCodes.Stloc, 6);
+            c.Emit(OpCodes.Stloc, vector);
             c.MarkLabel(afterRemotePositionLabel);
 
-            // Skip the camera shake block for remote hits.
+            // Skip the camera shake block for remote hits: to the block's own end (its brfalse's target)
+            ILLabel afterCameraShakeLabel = null!;
             c.GotoNext(
                 MoveType.After,
                 i => i.MatchLdarg(2),
-                i => i.MatchLdloc(1),
+                i => i.MatchLdloc(out _),
                 i => i.MatchAnd(),
-                i => i.MatchBrfalse(out _)
+                i => i.MatchBrfalse(out afterCameraShakeLabel)
             );
 
             // (coop, 0.3.21 Task 8) a remote tink's shake goes ahead while its object shows here (the owner's rule)
-            var afterCameraShakeLabel = c.DefineLabel();
             c.Emit(OpCodes.Ldarg_0);
             c.EmitDelegate<Func<TinkEffect, bool>>(tink => ShakeView.TinkShakes(
                 isLocalPlayer, KeepsLocalHeroOut(), RemoteShakes.Shows(tink), ShakeView.OnlyInView()));
             c.Emit(OpCodes.Brfalse, afterCameraShakeLabel);
 
-            c.GotoNext(
-                MoveType.Before,
-                i => i.MatchLdloca(13)
-            );
-
-            c.MarkLabel(afterCameraShakeLabel);
-
             // Skip local recoil feedback for remote hits.
             foreach (var recoilMethod in new[] { "RecoilLeft", "RecoilDown", "RecoilRight" }) {
                 c.GotoNext(
                     MoveType.Before,
-                    inst => inst.MatchLdloc(4),
+                    inst => inst.MatchLdloc(out _),
                     inst => inst.MatchCallvirt(typeof(HeroController), recoilMethod)
                 );
 
@@ -903,7 +901,7 @@ internal partial class GamePatcher {
                 c.Emit(OpCodes.Brfalse, afterRecoilLabel);
                 c.GotoNext(
                     MoveType.After,
-                    inst => inst.MatchLdloc(4),
+                    inst => inst.MatchLdloc(out _),
                     inst => inst.MatchCallvirt(typeof(HeroController), recoilMethod)
                 );
                 c.MarkLabel(afterRecoilLabel);
@@ -962,7 +960,7 @@ internal partial class GamePatcher {
                 MoveType.Before,
                 i => i.MatchLdarg(0),
                 i => i.MatchLdfld(typeof(HealthManager), "boxCollider"),
-                i => i.MatchStloc(6)
+                i => i.MatchStloc(out _)
             );
 
             c.MarkLabel(afterLocalFeedbackLabel);

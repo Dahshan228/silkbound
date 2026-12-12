@@ -660,14 +660,15 @@ public static class EventHooks {
     }
 
     private static IEnumerator OnHeroControllerDie(
-        Func<HeroController, bool, bool, IEnumerator> orig,
+        Func<HeroController, bool, int, IEnumerator> orig,
         HeroController self,
         bool nonLethal,
-        bool frostDeath
+        int deathType  // HeroController.DeathTypes (private enum): 0 Normal, 1 Frost, 2 Salt
     ) {
-        HeroControllerDie?.Invoke(nonLethal, frostDeath);
+        // ponytail: a Salt death (Sea of Sorrow) plays the normal death for others; send the type when its look is known
+        HeroControllerDie?.Invoke(nonLethal, deathType == 1);
 
-        return orig(self, nonLethal, frostDeath);
+        return orig(self, nonLethal, deathType);
     }
 
     private static void OnUseLavaBell(Action<HeroController> orig, HeroController self) {

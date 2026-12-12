@@ -36,10 +36,11 @@ internal abstract class SlashBase : ParryableEffect {
             slashEffects.Add(SlashEffect.BeastRageMode);
         }
 
-        var currentElement = HeroController.instance.NailImbuement.CurrentElement;
-        if (currentElement == NailElements.Fire) {
+        // ponytail: plain Salt (Sea of Sorrow) sends no slash effect yet; add a SlashEffect when its look is known
+        var currentElement = HeroController.instance.NailImbuement.GetCurrentElement(includeNailArt: true);
+        if (currentElement is NailElements.Fire or NailElements.FireSalt) {
             slashEffects.Add(SlashEffect.Flintslate);
-        } else if (currentElement == NailElements.Poison) {
+        } else if (currentElement is NailElements.Poison or NailElements.PoisonSalt) {
             slashEffects.Add(SlashEffect.FlintslatePollip);
         }
 

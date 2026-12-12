@@ -494,8 +494,9 @@ internal class Entity {
     private void DestroyManagedChildren(GameObject root) {
         // Only an explicitly allowed corpse of this root (pre-instantiated by EnemyDeathEffects) stays.
         var corpses = root.GetComponent<EnemyDeathEffects>() is { } effects
-            ? typeof(EnemyDeathEffects).GetField("instantiatedCorpses", BindingFlags.NonPublic | BindingFlags.Instance)
-                ?.GetValue(effects) as GameObject[] ?? []
+            ? (HarmonyLib.Traverse.Create(effects).Field("corpseSets").GetValue() as System.Collections.IDictionary)?.Values
+                .Cast<object>().SelectMany(set => HarmonyLib.Traverse.Create(set).Field("instantiatedCorpses").GetValue<GameObject[]>() ?? [])
+                .ToArray() ?? []
             : [];
         Destroy(root);
 
