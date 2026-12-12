@@ -42,10 +42,7 @@ internal static class EntitySpawner {
                         };
 
                         if (prefab != null && prefab.name.Equals(prefabName, StringComparison.OrdinalIgnoreCase)) {
-                            return spawnedType is EntityType.WoodWasp or EntityType.Gloomsac or EntityType.SongAutomatonTiny or
-                                EntityType.Lampbearer
-                                ? UnityEngine.Object.Instantiate(prefab, Vector3.zero, Quaternion.identity)
-                                : prefab.Spawn(Vector3.zero, Quaternion.identity);
+                            return InstantiateOrSpawnPrefab(prefab, spawnedType);
                         }
                     }
                 }
@@ -56,10 +53,7 @@ internal static class EntitySpawner {
                     continue;
                 }
 
-                return spawnedType is EntityType.WoodWasp or EntityType.Gloomsac or EntityType.SongAutomatonTiny or
-                    EntityType.Lampbearer
-                    ? UnityEngine.Object.Instantiate(prefab, Vector3.zero, Quaternion.identity)
-                    : prefab.Spawn(Vector3.zero, Quaternion.identity);
+                return InstantiateOrSpawnPrefab(prefab, spawnedType);
             }
         }
 
@@ -550,4 +544,9 @@ internal static class EntitySpawner {
     //
     //     return SpawnFromFlingGlobalPool(action, gameObject);
     // }
+
+    private static GameObject InstantiateOrSpawnPrefab(GameObject prefab, EntityType spawnedType) =>
+        EntitySpawnRules.UsesPoollessInstantiate(spawnedType)
+            ? UnityEngine.Object.Instantiate(prefab, Vector3.zero, Quaternion.identity)
+            : prefab.Spawn(Vector3.zero, Quaternion.identity);
 }
