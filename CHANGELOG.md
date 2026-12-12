@@ -3,6 +3,21 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.39
+
+- **The Sea of Sorrow's bosses in co-op.** Blue Angel and the Kelp Pirate Crew (first fight and rematch), the Blue
+  Whale, the Town Assault, the Pirate Boss's last fight and the Giant Gull (at the Tavern and at its nest) start
+  together, take their extra health for two and end in both games. The Giant Gull also wakes to either player's
+  Needolin.
+- **Enemies a boss calls in appear for everyone.** The Giant Gull's summoned gulls and the Kelp Pirate Hulk's jellies
+  used to show only in the host's game.
+- **Enemies keep their posts.** In the host's game, Sea of Sorrow pirates, prawns, gulls and clams kept their start
+  points and patrol ranges stuck to themselves, so they could wander off their posts and not find their way back.
+- **The Seafarer crest shrines** play in both games, and the crest is unlocked for both.
+- **The DLC enemies' new roars, sounds and effects** are shared like the old ones.
+- **What belongs to one player stays theirs:** map markers, the lure on your line and where your Boatbug or
+  Submersible ride takes you.
+
 ## 0.3.38
 
 - **Silksong 1.1 and the Sea of Sorrow DLC.** Silkbound runs on the new game version, and the DLC's areas are shared
