@@ -91,7 +91,6 @@
         <Compile Include="..\SSMP\Game\Client\Entity\DamagePairs.cs" Link="Linked\DamagePairs.cs"/>
         <Compile Include="..\SSMP\Game\Client\GrassContacts.cs" Link="Linked\GrassContacts.cs"/>
         <Compile Include="..\SSMP\Game\Client\TouchLanding.cs" Link="Linked\TouchLanding.cs"/>
-        <Compile Include="..\SSMP\Game\Client\Entity\ServitorCorpse.cs" Link="Linked\ServitorCorpse.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\FlockCopies.cs" Link="Linked\FlockCopies.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\EntityType.cs" Link="Linked\EntityType.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\NativeStartup.cs" Link="Linked\NativeStartup.cs"/>

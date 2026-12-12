@@ -471,28 +471,8 @@ internal class Entity {
     /// Recursively go through the non-registered children as well.
     /// </summary>
     /// <param name="root">The root game object to start searching for children.</param>
-    /// <summary>
-    /// The corpses a copy keeps although they match the entity registry by the enemy's own name: their FSM ends the fight
-    /// (the Last Judge's JUDGE DEFEATED, Sister Splinter's BOSS DEFEAT), so without them the friend's arena stayed shut;
-    /// (coop) or the corpse itself explodes and hurts players near it, with no drops (a Tar Slug's: the friend saw no
-    /// explosion and was never hurt by one; 0.3.21, a Rock Roller's, the same); (Silkbound 0.3.27) or the corpse is the
-    /// boss's whole death (Tormented Trobbio's: his stagger, explosions and sinking away are its FSM, and the friend saw
-    /// him vanish). Other kept corpses would run their own drops and quest pickups in the friend's game too.
-    /// </summary>
-    private static readonly HashSet<string> KeptCorpses = [
-        "Corpse Last Judge", "Corpse Splinter Queen", "Corpse Tar Slug Expl", "Corpse Tar Slug Huge Expl",
-        "Corpse Rock Roller", "Corpse Tormented Trobbio"
-    ];
-
-    /// <summary>
-    /// (coop) Whether a copy keeps a corpse of this name (KeptCorpses).
-    /// </summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static bool KeepsCorpse(string name) =>
-        KeptCorpses.Contains(name) || ServitorCorpse.KeepsServitorCorpse(name);
-
     private void DestroyManagedChildren(GameObject root) {
-        // Only an explicitly allowed corpse of this root (pre-instantiated by EnemyDeathEffects) stays.
+        // Only the corpses of this root (pre-instantiated by EnemyDeathEffects) stay.
         var corpses = root.GetComponent<EnemyDeathEffects>() is { } effects
             ? (HarmonyLib.Traverse.Create(effects).Field("corpseSets").GetValue() as System.Collections.IDictionary)?.Values
                 .Cast<object>().SelectMany(set => HarmonyLib.Traverse.Create(set).Field("instantiatedCorpses").GetValue<GameObject[]>() ?? [])
@@ -503,7 +483,10 @@ internal class Entity {
         void Destroy(GameObject parent) {
             foreach (var child in parent.GetChildren()) {
                 if (EntityRegistry.TryGetEntry(child, out _)) {
-                    if (!corpses.Contains(child) || !KeepsCorpse(child.name.Replace("(Clone)", "").Trim())) {
+                    // (coop, DLC day) every corpse of the copy's own stays: a boss whose corpse's name holds its own
+                    // (Corpse Coral Warrior Grey) vanished in the friend's game (the Grey Warrior's showed only
+                    // in the host's); its story and drops stay the scene host's (CorpseStory)
+                    if (!corpses.Contains(child)) {
                         UnityEngine.Object.Destroy(child);
                     }
                 } else {
