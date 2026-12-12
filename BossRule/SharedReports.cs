@@ -78,6 +78,10 @@ internal static class SharedReports {
             ["frame"] = Time.frameCount,
             ["hero"] = hero == null ? null : JObject.FromObject(new { hero.acceptingInput, hero.controlReqlinquished,
                 hero.cState.transitioning, hero.cState.dead, hero.cState.hazardRespawning, locks = hero.HeroLockState.ToString(),
+                health = PlayerData.instance?.health, downed = Rebind.IsDown,
+                isInvincible = PlayerData.instance?.isInvincible, invulnerable = hero.cState.Invulnerable,
+                damageMode = hero.damageMode.ToString(), canTakeDamage = hero.CanTakeDamage(),
+                hero.cState.recoiling, hero.cState.hazardDeath, transitionState = hero.transitionState.ToString(),
                 x = hero.transform.position.x, y = hero.transform.position.y }),
             ["build"] = BossRulePlugin.Version, ["mark"] = id, ["scene"] = scene, ["sceneHost"] = host,
             ["arenas"] = JArray.FromObject(UnityEngine.Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)
