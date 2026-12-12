@@ -320,6 +320,9 @@ internal partial class GamePatcher {
             OnSetParticleScaleParentChanged
         );
 
+        // (Sea of Sorrow) an FSM's SetParent while the mod hides an entity's object runs after it: DeferredParentResets
+        AddHook(typeof(HutongGames.PlayMaker.Actions.SetParent), "OnEnter", OnSetParentEnter);
+
         _walkerV2StopWalkingHook = TryCreateHook(
             typeof(WalkerV2),
             "StopWalking",
@@ -526,6 +529,7 @@ internal partial class GamePatcher {
         }
 
         _hooks.Clear();
+        DeferredParentResets.Clear();
         _suppressHeroKnockback = false;
     }
 
@@ -679,6 +683,35 @@ internal partial class GamePatcher {
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
         );
         field?.SetValue(component, value);
+    }
+
+    /// <summary>
+    /// The FSM's own SetParent, entered while the mod hides its object, runs once it is hidden: an FSM not started yet
+    /// starts on its disable event, and its Init's SetParent (an enemy's Start Pos Marker, a gull's Glide Points, set
+    /// loose in the world) was refused mid-deactivation, the marker left on the enemy (Sea of Sorrow's pirates, 2026-12-12).
+    /// </summary>
+    private static void OnSetParentEnter(Action<HutongGames.PlayMaker.Actions.SetParent> orig,
+        HutongGames.PlayMaker.Actions.SetParent self) {
+        if (!DeferredParentResets.IsDeferring) {
+            orig(self);
+            return;
+        }
+
+        // read now: the FSM goes on before the hiding ends
+        var target = self.Fsm.GetOwnerDefaultTarget(self.gameObject);
+        var parent = self.parent.Value;
+        var hadParent = parent != null;
+        var resetPosition = self.resetLocalPosition.Value;
+        var resetRotation = self.resetLocalRotation.Value;
+        if (target != null) {
+            DeferredParentResets.Enqueue(() => target != null && (!hadParent || parent != null), () => {
+                target.transform.parent = hadParent ? parent!.transform : null;
+                if (resetPosition) target.transform.localPosition = Vector3.zero;
+                if (resetRotation) target.transform.localRotation = Quaternion.identity;
+            });
+        }
+
+        self.Finish();
     }
 
     /// <summary>

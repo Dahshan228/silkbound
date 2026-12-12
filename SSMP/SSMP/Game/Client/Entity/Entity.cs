@@ -381,8 +381,8 @@ internal class Entity {
         }
 
         // Pausing here rerolls flock presence and loses the hive's next-frame startup event.
-        if (!_uninterruptedStartup) Object.Host.SetActive(false);
-        Object.Client.SetActive(false);
+        if (!_uninterruptedStartup) DeferredParentResets.SetActive(Object.Host, false);
+        DeferredParentResets.SetActive(Object.Client, false);
 
         // // Debug code that logs each action's OnEnter method call
         // foreach (var fsm in _fsms.Host) {
@@ -971,7 +971,7 @@ internal class Entity {
                     //Logger.Info($"Entity '{Object.Host.name}' host object became active, re-disabling");
                 }
 
-                Object.Host.SetActive(false);
+                DeferredParentResets.SetActive(Object.Host, false);
             }
 
             if (Object.Client != null &&
@@ -1302,7 +1302,7 @@ internal class Entity {
         _sentDepth = float.NaN;  // (coop) this game runs it now: its depth goes out at once
         LetGoBones();
         ResetChildAnimation(sceneHostEpoch);
-        if (!_uninterruptedStartup) Object.Host.SetActive(_originalIsActive);
+        if (!_uninterruptedStartup) DeferredParentResets.SetActive(Object.Host, _originalIsActive);
 
         // Also update the last active variable to account for this potential change
         // Otherwise we might trigger the update sending of activity twice
@@ -1372,7 +1372,7 @@ internal class Entity {
     public void InitializeClient(uint sceneHostEpoch = 0) {
         ResetChildAnimation(sceneHostEpoch);
         _isSceneHostDetermined = true;
-        if (_uninterruptedStartup) Object.Host.SetActive(false);
+        if (_uninterruptedStartup) DeferredParentResets.SetActive(Object.Host, false);
 
         // Deregister the hook for updating the active value of the host object
         _activateGameObjectHook?.Dispose();
@@ -1454,7 +1454,7 @@ internal class Entity {
         // If the client object is null, we don't have to care about doing anything for the host object anymore
         if (Object.Client == null) {
             if (Object.Host != null) {
-                Object.Host.SetActive(false);
+                DeferredParentResets.SetActive(Object.Host, false);
             }
 
             _isControlled = false;
@@ -1473,7 +1473,7 @@ internal class Entity {
         // stopped the whole takeover (the final plan2, 2026-11-05: Tut_03 after the host left, NOTES 347)
         if (Object.Host == null && HidesGoneOriginals()) {
             Logger.Info($"Entity {Id} ({Type}, '{Object.Client.name}'): its original is gone at the takeover; its copy hidden");
-            Object.Client.SetActive(false);
+            DeferredParentResets.SetActive(Object.Client, false);
             _isControlled = false;
             foreach (var component in _components.Values) {
                 component.IsControlled = false;
@@ -1678,9 +1678,9 @@ internal class Entity {
 
         var clientActive = Object.Client.activeSelf;
         var flockClip = _animator.Client?.CurrentClip?.name ?? "Idle";
-        Object.Client.SetActive(false);
+        DeferredParentResets.SetActive(Object.Client, false);
         if (Flock is { } flock) flock.ActivateHost(clientActive, flockClip);
-        else Object.Host.SetActive(clientActive);
+        else DeferredParentResets.SetActive(Object.Host, clientActive);
 
         foreach (var fsmIndex in enterAgain ?? []) {
             try {
@@ -1774,13 +1774,13 @@ internal class Entity {
 
         var active = Object.Host.activeSelf;
         var clip = _animator.Host != null ? _animator.Host.CurrentClip : null;
-        Object.Client.SetActive(active);
+        DeferredParentResets.SetActive(Object.Client, active);
         if (clip != null && _animator.Client != null) {
             LateUpdateAnimation(_animator.Client, clip.name, clip.wrapMode);
         }
 
         _isControlled = true;
-        Object.Host.SetActive(false);
+        DeferredParentResets.SetActive(Object.Host, false);
 
         foreach (var component in _components.Values) {
             component.MakeFollower(epoch);
@@ -2176,7 +2176,7 @@ internal class Entity {
 
         if (Object.Client != null) {
             //Logger.Info($"Entity '{Object.Client.name}' received active: {active}");
-            Object.Client.SetActive(active);
+            DeferredParentResets.SetActive(Object.Client, active);
             if (active && _isControlled && !_announced) Announce();
         } else {
             //Logger.Warn($"Entity ({Id}, {Type}) could not update active, because client object is null");
