@@ -1317,7 +1317,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Byte[]",
       "Additive": true,
-      "Kind": "Personal"
+      "Kind": "Item"
     },
     "FastTravelNPCLocation": {
       "Sync": true,
@@ -4031,7 +4031,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Byte[]",
       "Additive": true,
-      "Kind": "Personal"
+      "Kind": "Item"
     },
     "ToolKitUpgrades": {
       "Sync": true,
