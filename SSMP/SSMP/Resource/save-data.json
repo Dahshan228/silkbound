@@ -10752,7 +10752,7 @@
       "IgnoreSceneHost": true,
       "VarType": "HazardRespawnMarker",
       "Additive": false,
-      "Kind": "Shared"
+      "Kind": "Personal"
     },
     "PlacedMarkersIsolatedSceneGroups": {
       "Sync": false,
@@ -10760,7 +10760,7 @@
       "IgnoreSceneHost": true,
       "VarType": "MapMarkersData",
       "Additive": false,
-      "Kind": "Shared"
+      "Kind": "Personal"
     },
     "armadaDepartedFort": {
       "Sync": true,
@@ -11568,7 +11568,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Kind": "Shared"
+      "Kind": "Item"
     },
     "HasSeenGeoBigSmooth": {
       "Sync": true,
@@ -12048,7 +12048,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
       "Additive": false,
-      "Kind": "Shared"
+      "Kind": "Personal"
     },
     "TavernDiceGameBank": {
       "Sync": true,
@@ -12088,7 +12088,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.String",
       "Additive": false,
-      "Kind": "Shared"
+      "Kind": "Personal"
     },
     "BaySubEnteredFromScene": {
       "Sync": true,
@@ -12096,7 +12096,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.String",
       "Additive": false,
-      "Kind": "Shared"
+      "Kind": "Personal"
     },
     "ToolLiquidsOverride": {
       "Sync": false,
@@ -12104,7 +12104,7 @@
       "IgnoreSceneHost": true,
       "VarType": "ToolItemLiquidsData",
       "Additive": false,
-      "Kind": "Shared"
+      "Kind": "Personal"
     }
   },
   "geoRocks": [
