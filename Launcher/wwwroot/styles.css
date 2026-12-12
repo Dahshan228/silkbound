@@ -13,17 +13,17 @@
 }
 
 :root {
-  --bg-obsidian: #050404;
-  --panel-bg: rgba(11, 7, 8, 0.72);
-  --panel-border: rgba(245, 240, 234, 0.14);
-  --panel-border-hi: rgba(245, 240, 234, 0.34);
-  --text-silk: #f5f0ea;
-  --text-soft: rgba(245, 240, 234, 0.8);
-  --text-muted: rgba(245, 240, 234, 0.52);
-  --ember: #dd5a34;
-  --ember-soft: rgba(221, 90, 52, 0.24);
-  --glow-white: 0 0 12px rgba(255, 244, 232, 0.36), 0 0 28px rgba(255, 196, 154, 0.14);
-  --glow-strong: 0 0 16px rgba(255, 246, 238, 0.55), 0 0 38px rgba(255, 180, 130, 0.22);
+  --bg-obsidian: #020608;
+  --panel-bg: rgba(6, 15, 19, 0.78);
+  --panel-border: rgba(214, 240, 242, 0.14);
+  --panel-border-hi: rgba(214, 240, 242, 0.34);
+  --text-silk: #f2f6f7;
+  --text-soft: rgba(242, 246, 247, 0.82);
+  --text-muted: rgba(232, 242, 244, 0.54);
+  --ember: #57bcc2;
+  --ember-soft: rgba(87, 188, 194, 0.24);
+  --glow-white: 0 0 12px rgba(224, 248, 250, 0.38), 0 0 28px rgba(102, 168, 171, 0.2);
+  --glow-strong: 0 0 16px rgba(232, 250, 252, 0.55), 0 0 38px rgba(102, 188, 192, 0.28);
   --font-display: "Cinzel", "Trajan Pro", Georgia, serif;
   --font-body: "EB Garamond", Perpetua, Georgia, serif;
 }
@@ -49,7 +49,7 @@ html, body {
 .backdrop {
   position: fixed;
   inset: 0;
-  background: #050404;
+  background: #020608;
   overflow: hidden;
   z-index: 0;
 }
@@ -59,11 +59,11 @@ html, body {
   inset: 0;
   background:
     radial-gradient(ellipse 92% 72% at 56% 106%,
-      rgba(176, 48, 22, 0.54) 0%,
-      rgba(132, 32, 16, 0.34) 28%,
-      rgba(74, 16, 10, 0.14) 56%,
+      rgba(73, 158, 163, 0.48) 0%,
+      rgba(42, 108, 116, 0.32) 28%,
+      rgba(16, 54, 62, 0.14) 56%,
       transparent 94%),
-    radial-gradient(ellipse 52% 44% at 62% 16%, rgba(128, 30, 18, 0.18) 0%, transparent 72%);
+    radial-gradient(ellipse 52% 44% at 62% 16%, rgba(44, 112, 122, 0.18) 0%, transparent 72%);
   pointer-events: none;
 }
 
@@ -78,7 +78,7 @@ html, body {
 .vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 86% 84% at 55% 50%, transparent 48%, rgba(2, 1, 2, 0.72) 100%);
+  background: radial-gradient(ellipse 86% 84% at 55% 50%, transparent 48%, rgba(1, 4, 6, 0.74) 100%);
   pointer-events: none;
 }
 
@@ -154,8 +154,8 @@ html, body {
   display: flex;
   flex-direction: column;
   padding: 26px 14px 18px;
-  background: linear-gradient(180deg, rgba(10, 6, 7, 0.94), rgba(6, 4, 5, 0.96));
-  border-right: 1px solid rgba(245, 240, 234, 0.11);
+  background: linear-gradient(180deg, rgba(6, 15, 19, 0.94), rgba(3, 9, 12, 0.96));
+  border-right: 1px solid rgba(214, 240, 242, 0.12);
 }
 
 .rail-brand {
@@ -169,7 +169,8 @@ html, body {
 .rail-mask {
   width: 56px;
   height: 56px;
-  filter: drop-shadow(0 0 12px rgba(255, 244, 234, 0.28));
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px rgba(120, 214, 220, 0.36));
   margin-bottom: 6px;
 }
 
@@ -229,8 +230,8 @@ html, body {
 .rail-item.active {
   color: #fff;
   text-shadow: var(--glow-white);
-  background: radial-gradient(ellipse at 50% 50%, rgba(168, 46, 26, 0.22), rgba(245, 240, 234, 0.04));
-  border-color: rgba(245, 240, 234, 0.16);
+  background: radial-gradient(ellipse at 50% 50%, rgba(73, 158, 163, 0.24), rgba(214, 240, 242, 0.04));
+  border-color: rgba(214, 240, 242, 0.18);
 }
 
 .rail-badge {
@@ -238,8 +239,8 @@ html, body {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #f08a4b;
-  box-shadow: 0 0 8px #f08a4b;
+  background: #6ad0d6;
+  box-shadow: 0 0 8px #6ad0d6;
   margin-left: 6px;
   vertical-align: middle;
 }
@@ -282,6 +283,22 @@ html, body {
 .rail-link:hover {
   color: #fff;
   background: rgba(255, 255, 255, 0.05);
+}
+
+.rail-link.rail-support {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(214, 240, 242, 0.08);
+  color: #8ee0e5;
+}
+
+.rail-link.rail-support:hover {
+  color: #ffffff;
+  text-shadow: var(--glow-white);
+  background: rgba(73, 158, 163, 0.14);
 }
 
 .rail-version {
@@ -352,8 +369,8 @@ html, body {
 .hero-banner {
   position: relative;
   padding: 22px 26px 20px;
-  background: linear-gradient(125deg, rgba(17, 9, 10, 0.9) 0%, rgba(44, 13, 10, 0.5) 55%, rgba(12, 7, 8, 0.84) 100%);
-  border: 1px solid rgba(245, 240, 234, 0.16);
+  background: linear-gradient(125deg, rgba(7, 19, 24, 0.92) 0%, rgba(16, 52, 60, 0.5) 55%, rgba(6, 15, 19, 0.86) 100%);
+  border: 1px solid rgba(214, 240, 242, 0.17);
   margin-bottom: 18px;
   overflow: hidden;
 }
@@ -451,15 +468,48 @@ html, body {
 
 .pill.pill-ok::before { background: #74d396; box-shadow: 0 0 8px rgba(116, 211, 150, 0.7); }
 .pill.pill-warn::before { background: #f2a15e; box-shadow: 0 0 8px rgba(242, 161, 94, 0.7); }
-.pill.pill-ember::before { background: #e86b44; box-shadow: 0 0 8px rgba(232, 107, 68, 0.65); }
+.pill.pill-ember::before { background: #6ad0d6; box-shadow: 0 0 8px rgba(106, 208, 214, 0.72); }
+
+.hero-footer {
+  margin-top: 6px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
 
 .hero-copy {
-  margin: 4px 0 0;
-  max-width: 680px;
+  margin: 0;
+  max-width: 650px;
   font-family: var(--font-body);
   font-size: 17px;
   line-height: 1.42;
   color: rgba(245, 240, 234, 0.76);
+}
+
+.hero-support-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px;
+  background: rgba(73, 158, 163, 0.14);
+  border: 1px solid rgba(106, 208, 214, 0.34);
+  color: #b8eef1;
+  font-family: var(--font-display);
+  font-variant-caps: small-caps;
+  font-size: 13px;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 130ms ease, border-color 130ms ease, background 130ms ease, text-shadow 130ms ease;
+}
+
+.hero-support-btn:hover {
+  color: #ffffff;
+  border-color: rgba(214, 248, 250, 0.78);
+  background: rgba(73, 158, 163, 0.28);
+  text-shadow: var(--glow-white);
 }
 
 /* HOME GRID CARDS */
@@ -473,8 +523,8 @@ html, body {
 .silk-card {
   position: relative;
   padding: 18px 22px 20px;
-  background: rgba(11, 7, 8, 0.84);
-  border: 1px solid rgba(245, 240, 234, 0.13);
+  background: rgba(6, 15, 19, 0.84);
+  border: 1px solid rgba(214, 240, 242, 0.14);
 }
 
 .card-header {
@@ -528,9 +578,9 @@ html, body {
 }
 
 .ver-chip.active, .ver-chip:hover {
-  border-color: rgba(245, 240, 234, 0.55);
+  border-color: rgba(214, 240, 242, 0.55);
   color: #fff;
-  background: rgba(168, 46, 26, 0.22);
+  background: rgba(73, 158, 163, 0.24);
 }
 
 .notes-heading {
@@ -570,7 +620,7 @@ html, body {
   width: 4px;
   height: 4px;
   transform: rotate(45deg);
-  background: rgba(236, 128, 84, 0.78);
+  background: rgba(102, 198, 204, 0.82);
 }
 
 .notes-list li + li { margin-top: 7px; }
@@ -697,8 +747,8 @@ html, body {
   gap: 16px;
   padding: 16px 22px;
   margin-bottom: 16px;
-  border: 1px dashed rgba(245, 240, 234, 0.28);
-  background: rgba(12, 8, 9, 0.64);
+  border: 1px dashed rgba(214, 240, 242, 0.28);
+  background: rgba(6, 15, 19, 0.68);
 }
 
 .drop-zone-text {
@@ -805,8 +855,8 @@ html, body {
   align-items: center;
   gap: 20px;
   padding: 14px 28px 16px;
-  background: linear-gradient(180deg, rgba(16, 8, 9, 0.92), rgba(7, 4, 5, 0.98));
-  border-top: 1px solid rgba(245, 240, 234, 0.2);
+  background: linear-gradient(180deg, rgba(8, 20, 25, 0.92), rgba(3, 9, 12, 0.98));
+  border-top: 1px solid rgba(214, 240, 242, 0.2);
   box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.65);
 }
 
@@ -840,8 +890,8 @@ html, body {
 
 .edition-tab.active {
   color: #fff;
-  border-color: rgba(245, 240, 234, 0.48);
-  background: rgba(168, 46, 26, 0.24);
+  border-color: rgba(214, 240, 242, 0.5);
+  background: rgba(73, 158, 163, 0.26);
 }
 
 .dock-status {
@@ -872,8 +922,8 @@ html, body {
 .progress-fill {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, #dc5933, #fff4ea);
-  box-shadow: 0 0 12px rgba(255, 200, 156, 0.72);
+  background: linear-gradient(90deg, #499ea3, #e6fbfc);
+  box-shadow: 0 0 12px rgba(114, 208, 214, 0.72);
   transition: width 120ms linear;
 }
 
@@ -921,8 +971,8 @@ html, body {
   align-items: center;
   gap: 12px;
   padding: 0 22px;
-  background: radial-gradient(ellipse at 50% 100%, rgba(194, 58, 28, 0.62), rgba(76, 18, 14, 0.78));
-  border: 1px solid rgba(245, 240, 234, 0.52);
+  background: radial-gradient(ellipse at 50% 100%, rgba(73, 158, 163, 0.58), rgba(14, 46, 54, 0.84));
+  border: 1px solid rgba(214, 240, 242, 0.54);
   color: #fff;
   font-family: var(--font-display);
   font-variant-caps: small-caps;
@@ -931,7 +981,7 @@ html, body {
   letter-spacing: 0.1em;
   cursor: pointer;
   text-shadow: var(--glow-white);
-  box-shadow: 0 0 24px rgba(176, 48, 22, 0.36);
+  box-shadow: 0 0 24px rgba(58, 138, 144, 0.36);
   transition: border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
 }
 
@@ -945,7 +995,7 @@ html, body {
 
 .btn-play:hover {
   border-color: #fff;
-  box-shadow: 0 0 32px rgba(212, 68, 34, 0.56), inset 0 0 18px rgba(255, 230, 210, 0.14);
+  box-shadow: 0 0 32px rgba(92, 192, 198, 0.56), inset 0 0 18px rgba(216, 248, 250, 0.16);
 }
 
 .btn-play:active { transform: scale(0.985); }
@@ -955,7 +1005,7 @@ html, body {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(4, 3, 4, 0.84);
+  background: rgba(2, 6, 8, 0.84);
   backdrop-filter: blur(4px);
   display: grid;
   place-items: center;
@@ -965,8 +1015,8 @@ html, body {
 .modal-card {
   width: min(520px, 86vw);
   padding: 26px 32px;
-  background: radial-gradient(ellipse at 50% 100%, rgba(112, 26, 16, 0.36), rgba(9, 7, 8, 0.96) 75%);
-  border: 1px solid rgba(245, 240, 234, 0.24);
+  background: radial-gradient(ellipse at 50% 100%, rgba(32, 92, 98, 0.36), rgba(5, 12, 15, 0.96) 75%);
+  border: 1px solid rgba(214, 240, 242, 0.24);
   text-align: center;
 }
 .modal-title { margin: 0; font-variant-caps: small-caps; font-size: 25px; letter-spacing: 0.1em; }
@@ -978,7 +1028,7 @@ html, body {
   position: fixed;
   inset: 0;
   z-index: 70;
-  background: rgba(7, 4, 5, 0.86);
+  background: rgba(3, 8, 11, 0.86);
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -994,8 +1044,8 @@ html, body {
   right: 22px;
   z-index: 80;
   padding: 9px 18px;
-  background: rgba(14, 9, 9, 0.94);
-  border: 1px solid rgba(245, 240, 234, 0.26);
+  background: rgba(7, 16, 20, 0.95);
+  border: 1px solid rgba(214, 240, 242, 0.26);
   font-family: var(--font-body);
   font-size: 16px;
   color: var(--text-silk);

@@ -10,7 +10,7 @@
         MinHeight="620"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
-        Background="#050404"
+        Background="#020608"
         Icon="pack://application:,,,/Assets/silkbound.ico"
         AllowDrop="True">
 
@@ -21,8 +21,8 @@
                             ResizeBorderThickness="6" />
     </shell:WindowChrome.WindowChrome>
 
-    <Grid Background="#050404">
+    <Grid Background="#020608">
         <wv2:WebView2 x:Name="WebView"
-                      DefaultBackgroundColor="#050404" />
+                      DefaultBackgroundColor="#020608" />
     </Grid>
 </Window>
