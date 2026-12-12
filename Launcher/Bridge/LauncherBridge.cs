@@ -136,6 +136,10 @@ internal sealed class LauncherBridge
                     break;
                 }
 
+                case "openDonation":
+                    OpenDonationPage();
+                    break;
+
                 case "backupSaves":
                     await BackupSavesAsync();
                     break;
@@ -560,6 +564,12 @@ internal sealed class LauncherBridge
         {
             // Window closed cleanly.
         }
+    }
+
+    private void OpenDonationPage()
+    {
+        const string donationUrl = "https://ko-fi.com/dahshan228";
+        Process.Start(new ProcessStartInfo(donationUrl) { UseShellExecute = true });
     }
 
     private void OpenPath(string kind)

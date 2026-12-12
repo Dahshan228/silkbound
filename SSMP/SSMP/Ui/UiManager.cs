@@ -11,6 +11,7 @@ using SSMP.Ui.Chat;
 using SSMP.Ui.GameMenu;
 using SSMP.Util;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Logger = SSMP.Logging.Logger;
@@ -64,6 +65,13 @@ internal class UiManager : IUiManager {
     /// Name of the back button in save profile menu.
     /// </summary>
     private const string BackButtonName = "BackButton";
+
+    /// <summary>
+    /// Corner Main Menu donation button object name and URL.
+    /// </summary>
+    private const string SupportButtonName = "SupportKofiButton";
+
+    private const string SupportKofiUrl = "https://ko-fi.com/dahshan228";
 
 
     #endregion
@@ -786,10 +794,12 @@ internal class UiManager : IUiManager {
         var existingButton = FindMultiplayerButton();
         if (existingButton != null) {
             FixMultiplayerButtonNavigation(existingButton);
+            TryAddSupportButton();
             return;
         }
 
         CreateMultiplayerButton();
+        TryAddSupportButton();
     }
 
     /// <summary>
@@ -887,6 +897,120 @@ internal class UiManager : IUiManager {
         SetNavigation(startBtn, selectOnDown: multiplayerBtn);
         SetNavigation(optionsBtn, selectOnUp: multiplayerBtn);
         SetNavigation(multiplayerBtn, selectOnUp: startBtn);
+    }
+
+    /// <summary>
+    /// (Silkbound) Adds a native "Support on Ko-fi" button directly beneath Quit Game in the Main Menu
+    /// so controller, keyboard, and mouse users can all navigate down past Quit Game to reach it.
+    /// </summary>
+    private void TryAddSupportButton() {
+        var buttons = UM.mainMenuButtons;
+        if (buttons == null || buttons.startButton == null || buttons.quitButton == null) return;
+
+        var parent = buttons.startButton.transform.parent;
+        var existing = parent.gameObject.FindGameObjectInChildren(SupportButtonName);
+        if (existing != null) {
+            existing.transform.SetSiblingIndex(buttons.quitButton.transform.GetSiblingIndex() + 1);
+            LinkSupportNavigation(existing.GetComponent<MenuButton>(), buttons.startButton, buttons.quitButton);
+            return;
+        }
+
+        var startGameBtn = buttons.startButton.gameObject;
+        var supportGo = Object.Instantiate(startGameBtn, parent);
+        supportGo.name = SupportButtonName;
+        supportGo.transform.SetSiblingIndex(buttons.quitButton.transform.GetSiblingIndex() + 1);
+
+        foreach (var loc in supportGo.GetComponentsInChildren<AutoLocalizeTextUI>(true)) {
+            Object.DestroyImmediate(loc);
+        }
+
+        var text = supportGo.GetComponentInChildren<Text>(true);
+        if (text != null) {
+            text.text = "Support on Ko-fi";
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.color = new Color(0.84f, 0.96f, 0.97f, 0.94f);
+
+            var hitGo = new GameObject("HitArea");
+            hitGo.transform.SetParent(supportGo.transform, false);
+            var hitRt = hitGo.AddComponent<RectTransform>();
+            hitRt.anchorMin = new Vector2(0.5f, 0.5f);
+            hitRt.anchorMax = new Vector2(0.5f, 0.5f);
+            hitRt.pivot = new Vector2(0.5f, 0.5f);
+            hitRt.sizeDelta = new Vector2(420f, 52f);
+            var hitImg = hitGo.AddComponent<Image>();
+            hitImg.color = new Color(0f, 0f, 0f, 0f);
+            hitImg.raycastTarget = true;
+        }
+
+        var eventTrigger = supportGo.GetComponent<EventTrigger>();
+        if (eventTrigger != null) {
+            // Preserve PointerEnter hover behavior while clearing Submit/PointerClick/Cancel from StartButton
+            eventTrigger.triggers.RemoveAll(t =>
+                t.eventID is EventTriggerType.Submit or EventTriggerType.PointerClick or EventTriggerType.Cancel);
+        }
+
+        var menuBtn = supportGo.GetComponent<MenuButton>();
+        if (menuBtn != null) {
+            menuBtn.interactable = true;
+            menuBtn.buttonType = MenuButton.MenuButtonType.Activate;
+            menuBtn.cancelAction = buttons.startButton.cancelAction;
+            menuBtn.OnSubmitPressed = new UnityEvent();
+            menuBtn.OnSubmitPressed.AddListener(() => {
+                Logger.Info("Support on Ko-fi clicked on Main Menu");
+                Application.OpenURL(SupportKofiUrl);
+                GUIUtility.systemCopyBuffer = SupportKofiUrl;
+                if (text != null) UM.StartCoroutine(FlashSupportLabel(text));
+            });
+
+            var keeper = supportGo.GetComponent<SupportNavKeeper>() ?? supportGo.AddComponent<SupportNavKeeper>();
+            keeper.StartBtn = buttons.startButton;
+            keeper.QuitBtn = buttons.quitButton;
+            keeper.SupportBtn = menuBtn;
+            LinkSupportNavigation(menuBtn, buttons.startButton, buttons.quitButton);
+        }
+    }
+
+    private static void LinkSupportNavigation(MenuButton? supportBtn, MenuButton? startBtn, MenuButton? quitBtn) {
+        if (supportBtn == null || startBtn == null || quitBtn == null) return;
+
+        var quitNav = quitBtn.navigation;
+        if (quitNav.selectOnDown != supportBtn) {
+            quitNav.selectOnDown = supportBtn;
+            quitBtn.navigation = quitNav;
+        }
+
+        var startNav = startBtn.navigation;
+        if (startNav.selectOnUp != supportBtn) {
+            startNav.selectOnUp = supportBtn;
+            startBtn.navigation = startNav;
+        }
+
+        var supNav = supportBtn.navigation;
+        if (supNav.mode != Navigation.Mode.Explicit || supNav.selectOnUp != quitBtn || supNav.selectOnDown != startBtn) {
+            supportBtn.navigation = new Navigation {
+                mode = Navigation.Mode.Explicit,
+                selectOnUp = quitBtn,
+                selectOnDown = startBtn
+            };
+        }
+    }
+
+    private static IEnumerator FlashSupportLabel(Text label) {
+        label.text = "Opened in browser!";
+        yield return new WaitForSecondsRealtime(2.5f);
+        if (label != null) label.text = "Support on Ko-fi";
+    }
+
+    /// <summary>
+    /// Re-applies Quit Game &lt;-&gt; Support on Ko-fi &lt;-&gt; Start Game navigation after MenuButtonList.SetupActive()
+    /// runs (on startup, controller reconnect, or returning from sub-menus).
+    /// </summary>
+    private sealed class SupportNavKeeper : MonoBehaviour {
+        public MenuButton? StartBtn;
+        public MenuButton? QuitBtn;
+        public MenuButton? SupportBtn;
+
+        private void LateUpdate() => LinkSupportNavigation(SupportBtn, StartBtn, QuitBtn);
     }
 
     /// <summary>
