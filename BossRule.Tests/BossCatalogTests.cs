@@ -241,7 +241,7 @@ public class BossCatalogTests {
         Assert.Equal(["Death", "Gone"], e.Won.States);
         Assert.Null(BossCatalog.Load(SampleJson)[0].Won);
         var shipped = BossCatalog.Load(File.ReadAllText(Path.Combine("..", "..", "..", "..", "BossRule", "bosses.json")));
-        Assert.Equal(["silkbound:lostLace", "silkbound:abyssMass", "silkbound:bellEater", "silkbound:grandMotherSilk"],
+        Assert.Equal(["silkbound:lostLace", "silkbound:abyssMass", "silkbound:bellEater", "silkbound:grandMotherSilk", "silkbound:blueWhale", "silkbound:bayPirateBossFinal"],
             shipped.Where(b => b.Won != null).Select(b => b.Flag));
         Assert.DoesNotContain(shipped, b => b.Won == null && b.Flag.StartsWith("silkbound:"));
     }

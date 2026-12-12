@@ -12,6 +12,11 @@ public class PerformWakesTests {
         var wake = PerformWakes.In("Bone_15");
         Assert.NotNull(wake);
         Assert.Equal(("Skull King", "Behaviour", "State Check", "WAKE"), (wake!.Value.Boss, wake.Value.Fsm, wake.Value.Waits, wake.Value.Event));
+
+        var bayGull = PerformWakes.In("Bay_Island_Pillars");
+        Assert.NotNull(bayGull);
+        Assert.Equal(("Bay Gull Huge", "Control", "Rest", "WAKE"), (bayGull!.Value.Boss, bayGull.Value.Fsm, bayGull.Value.Waits, bayGull.Value.Event));
+
         Assert.Null(PerformWakes.In("Bone_05"));
     }
 
