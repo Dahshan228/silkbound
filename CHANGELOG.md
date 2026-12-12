@@ -3,6 +3,24 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.40
+
+- **The Town Assault ends for both players.** Talking to the beaten Pirate Captain now plays his last words in both
+  games: the subs leave, the after-battle light comes up and the town calms down on both screens. Before, the town
+  stayed under attack in the other game, and a friend who talked to him first was frozen for good.
+- **The same background for both.** Random scenery, like the cannon barrage over the town during the assault, is
+  rolled by the host and shown the same in every game.
+- **More of the Sea of Sorrow's enemies move and look the same on both screens** (their parts' moves, turns and
+  effects, water splashes and sounds).
+- **No more stuck deaths at zero masks.** A deadly hazard hit could leave a downed friend walking around at zero masks
+  on Silksong 1.1 (thanks Jacobious52).
+- **Joining a wave arena late** catches you up to the host's wave once, instead of waves piling up or never starting
+  (thanks Jacobious52).
+- **Your tools stay yours after a rejoin**, empty slots included (thanks Jacobious52).
+- **Sea of Sorrow fixes:** the clams open for each player, the Bay Island lab door stays unlocked for both, the DLC's
+  music plays in both games, and one player's death no longer silences the other's boss music (thanks Jacobious52).
+- **F9 reports** keep working when part of a capture fails, and say more about your hero (thanks Jacobious52).
+
 ## 0.3.39
 
 - **The Sea of Sorrow's bosses in co-op.** Blue Angel and the Kelp Pirate Crew (first fight and rematch), the Blue
