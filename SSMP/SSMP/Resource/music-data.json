@@ -359,6 +359,26 @@
         {
             "Type": "MusicCue",
             "Name": "Lifeblood Boss"
+        },
+        {
+            "Type": "MusicCue",
+            "Name": "Bay During Assault"
+        },
+        {
+            "Type": "MusicCue",
+            "Name": "BayMansion"
+        },
+        {
+            "Type": "MusicCue",
+            "Name": "BayPirateFight"
+        },
+        {
+            "Type": "MusicCue",
+            "Name": "Boss Pirate"
+        },
+        {
+            "Type": "MusicCue",
+            "Name": "Tension"
         }
     ],
     "Item2": [
