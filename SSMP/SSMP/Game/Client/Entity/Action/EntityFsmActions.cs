@@ -102,6 +102,11 @@ internal static partial class EntityFsmActions {
     private static ILHook? _flingPoolTimeUpdateHook;
 
     /// <summary>
+    /// ILHook for FlingObjectsFromGlobalPoolTimeActive.OnUpdate.
+    /// </summary>
+    private static ILHook? _flingPoolTimeActiveUpdateHook;
+
+    /// <summary>
     /// ILHook for FlingObjectsFromGlobalPoolTime.OnEnter (NOP emit).
     /// </summary>
     private static ILHook? _flingPoolTimeEnterNopHook;
@@ -166,7 +171,14 @@ internal static partial class EntityFsmActions {
                 "OnUpdate",
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance
             )!,
-            FlingObjectsFromGlobalPoolTimeOnUpdate
+            FlingTimeOnUpdate<FlingObjectsFromGlobalPoolTime>
+        );
+        _flingPoolTimeActiveUpdateHook = new ILHook(
+            typeof(FlingObjectsFromGlobalPoolTimeActive).GetMethod(
+                nameof(FlingObjectsFromGlobalPoolTimeActive.OnUpdate),
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance
+            )!,
+            FlingTimeOnUpdate<FlingObjectsFromGlobalPoolTimeActive>
         );
         _spawnPoolHook = new ILHook(
             typeof(SpawnObjectFromGlobalPool).GetMethod(
@@ -320,7 +332,9 @@ internal static partial class EntityFsmActions {
     /// other player's own place, which beats not hearing it (the Widow's bell-drop warnings, Sister Splinter's entrance).
     /// </summary>
     private static readonly HashSet<Type> SoundActionTypes = [
-        typeof(PlayAudioEvent), typeof(PlayAudioEventRandom), typeof(PlayRandomAudioClipTable), typeof(StartRoarEmitter)
+        typeof(PlayAudioEvent), typeof(PlayAudioEventV2), typeof(PlayAudioEventDelayed),
+        typeof(PlayAudioEventRandom), typeof(PlayRandomAudioClipTable),
+        typeof(StartRoarEmitter), typeof(StartRoarEmitterV2)
     ];
 
     /// <summary>
@@ -534,15 +548,14 @@ internal static partial class EntityFsmActions {
     }
 
     /// <summary>
-    /// IL edit method for modifying the <see cref="FlingObjectsFromGlobalPoolTime"/>
-    /// <see cref="FlingObjectsFromGlobalPoolTime.OnUpdate"/> method to network the repeated spawning of objects.
+    /// IL edit method for modifying time-based global-pool fling actions' <c>OnUpdate</c> method to network spawned objects.
     /// </summary>
-    private static void FlingObjectsFromGlobalPoolTimeOnUpdate(ILContext il) {
+    private static void FlingTimeOnUpdate<T>(ILContext il) where T : FsmStateAction {
         try {
             // Create a cursor for this context
             var c = new ILCursor(il);
 
-            // Goto the next call instruction for Random.Range()
+            // Goto the next call instruction for ObjectPoolExtensions.Spawn
             c.GotoNext(i => i.MatchCall(typeof(ObjectPoolExtensions), "Spawn"));
 
             // Move the cursor after the call instruction
@@ -552,7 +565,7 @@ internal static partial class EntityFsmActions {
             c.Emit(OpCodes.Ldarg_0);
 
             // Emit a delegate that pops the spawned object off the stack and pushes it onto it again
-            c.EmitDelegate<Func<GameObject, FlingObjectsFromGlobalPoolTime, GameObject>>((gameObject, action) => {
+            c.EmitDelegate<Func<GameObject, T, GameObject>>((gameObject, action) => {
                     EntitySpawnEvent?.Invoke(
                         new EntitySpawnDetails {
                             Type = EntitySpawnType.FsmAction,
@@ -565,7 +578,7 @@ internal static partial class EntityFsmActions {
                 }
             );
         } catch (Exception e) {
-            Logger.Error($"Could not change FlingObjectsFromGlobalPoolTime#OnUpdate IL:\n{e}");
+            Logger.Error($"Could not change {typeof(T).Name}#OnUpdate IL:\n{e}");
         }
     }
 

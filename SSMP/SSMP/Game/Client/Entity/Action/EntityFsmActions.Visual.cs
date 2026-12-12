@@ -167,33 +167,82 @@ internal static partial class EntityFsmActions {
         }
 
         var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
-        if (gameObject == null) {
+        PlayParticleTarget(gameObject, action.emit.Value, action.resetIfPlaying, allowRestart: data != null && PlaysAgain());
+    }
+
+    /// <summary>Builds network data from <see cref="PlayParticleEmitterBool"/> when its condition enables emission.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterBool action) =>
+        action.CheckBool != null && action.CheckBool.Value;
+
+    /// <summary>Applies network data to <see cref="PlayParticleEmitterBool"/>.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, PlayParticleEmitterBool action) {
+        if (action.gameObject == null || action.emit == null || (data == null && action.CheckBool is { Value: false })) {
             return;
         }
 
-        var particleSystem = gameObject.GetComponent<ParticleSystem>();
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        PlayParticleTarget(gameObject, action.emit.Value, action.resetIfPlaying, allowRestart: data != null && PlaysAgain());
+    }
+
+    /// <summary>Builds network data from <see cref="PlayParticleEmitterConditional"/> while its flag enables emission.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterConditional action) =>
+        action.conditionalBool != null && action.conditionalBool.Value;
+
+    /// <summary>
+    /// Applies network data to <see cref="PlayParticleEmitterConditional"/>, stopping on state exit when <c>stopOnExit</c>
+    /// is enabled.
+    /// </summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, PlayParticleEmitterConditional action) {
+        if (action.gameObject == null || (data == null && action.conditionalBool is { Value: false })) {
+            return;
+        }
+
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var particleSystem = PlayParticleTarget(gameObject, emit: 0, resetIfPlaying: false, allowRestart: false);
+        if (particleSystem != null && action.stopOnExit) {
+            new ActionInState {
+                Fsm = action.Fsm,
+                StateName = action.State.Name,
+                Emitter = particleSystem,
+                ExitAction = () => {
+                    if (particleSystem != null && particleSystem.isPlaying) {
+                        particleSystem.Stop();
+                    }
+                }
+            }.Register();
+        }
+    }
+
+    private static ParticleSystem? PlayParticleTarget(
+        GameObject? gameObject,
+        int emit,
+        bool resetIfPlaying,
+        bool allowRestart
+    ) {
+        var particleSystem = gameObject == null ? null : gameObject.GetComponent<ParticleSystem>();
         if (particleSystem == null) {
-            return;
+            return null;
         }
 
-        if (action.emit.Value > 0) {
-            particleSystem.Emit(action.emit.Value);
-            return;
+        if (emit > 0) {
+            particleSystem.Emit(emit);
+            return particleSystem;
         }
 
-        if (data == null || !PlaysAgain()) {
+        if (!allowRestart) {
             if (!particleSystem.isPlaying) {
                 particleSystem.Play();
             }
 
-            return;
+            return particleSystem;
         }
 
-        if (action.resetIfPlaying && particleSystem.isPlaying) {
+        if (resetIfPlaying && particleSystem.isPlaying) {
             particleSystem.Stop();
         }
 
         particleSystem.Play();
+        return particleSystem;
     }
 
     /// <summary>Whether a copied particle play plays again over living particles, as the game's action does.</summary>

@@ -350,73 +350,47 @@ internal static partial class EntityFsmActions {
     #region FlingObjectsFromGlobalPoolTime
 
     /// <summary>Builds network data from the FSM action.</summary>
-    private static bool GetNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolTime action) {
-        return true;
-    }
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolTime action) => true;
 
     /// <summary>Applies network data to the FSM action.</summary>
-    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolTime action) {
-        var coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Behaviour());
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolTime action) =>
+        StartPoolFlingOverTime(
+            action,
+            action.gameObject,
+            action.spawnPoint,
+            action.position,
+            startDelay: 0f,
+            action.frequency,
+            clampFrequency: false,
+            action.spawnMin,
+            action.spawnMax,
+            action.originVariationX,
+            action.originVariationY,
+            accumulateOriginOffset: true,
+            rb => ApplyRadialFlingVelocity(rb, action.speedMin.Value, action.speedMax.Value, action.angleMin.Value, action.angleMax.Value, linear: false)
+        );
 
-        new ActionInState {
-            Fsm = action.Fsm,
-            StateName = action.State.Name,
-            Coroutine = coroutine
-        }.Register();
-        return;
+    /// <summary>Builds network data from <see cref="FlingObjectsFromGlobalPoolTimeActive"/> while <c>active</c> is set.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolTimeActive action) =>
+        action.active != null && action.active.Value;
 
-        IEnumerator Behaviour() {
-            while (true) {
-                yield return new WaitForSeconds(action.frequency.Value);
-
-                // (coop) its copy gone, as the other over-time replays: a copy hidden mid-replay with the friend still in
-                // the room kept flinging (fling_gone: the Giant Centipede's Spit Roof, 59 shots in 3 s)
-                if (action.gameObject.Value == null || EndsGoneFlings() && CopyGone(action)) {
-                    break;
-                }
-
-                var position = Vector3.zero;
-
-                var spawnPoint = action.spawnPoint.Value;
-                if (spawnPoint != null) {
-                    position = spawnPoint.transform.position;
-                    if (!action.position.IsNone) {
-                        position += action.position.Value;
-                    }
-                } else if (!action.position.IsNone) {
-                    position = action.position.Value;
-                }
-
-                var numSpawns = Random.Range(action.spawnMin.Value, action.spawnMax.Value + 1);
-                for (var i = 0; i < numSpawns; i++) {
-                    var gameObject = action.gameObject.Value.Spawn(position, Quaternion.Euler(Vector3.zero));
-
-                    if (action.originVariationX != null) {
-                        position.x += Random.Range(-action.originVariationX.Value, action.originVariationX.Value);
-                    }
-
-                    if (action.originVariationY != null) {
-                        position.y += Random.Range(-action.originVariationY.Value, action.originVariationY.Value);
-                    }
-
-                    gameObject.transform.position = position;
-
-                    var rigidBody = gameObject.GetComponent<Rigidbody2D>();
-                    if (rigidBody == null) {
-                        continue;
-                    }
-
-                    var speed = Random.Range(action.speedMin.Value, action.speedMax.Value);
-                    var angle = Random.Range(action.angleMin.Value, action.angleMax.Value);
-
-                    var x = speed * Mathf.Cos(angle * ((float) System.Math.PI / 180f));
-                    var y = speed * Mathf.Sin(angle * ((float) System.Math.PI / 180f));
-
-                    rigidBody.velocity = new Vector2(x, y);
-                }
-            }
-        }
-    }
+    /// <summary>Applies network data to <see cref="FlingObjectsFromGlobalPoolTimeActive"/>.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolTimeActive action) =>
+        StartPoolFlingOverTime(
+            action,
+            action.gameObject,
+            action.spawnPoint,
+            action.position,
+            action.startDelay is { IsNone: false } ? action.startDelay.Value : 0f,
+            action.frequency,
+            clampFrequency: true,
+            action.spawnMin,
+            action.spawnMax,
+            action.originVariationX,
+            action.originVariationY,
+            accumulateOriginOffset: false,
+            rb => ApplyRadialFlingVelocity(rb, action.speedMin.Value, action.speedMax.Value, action.angleMin.Value, action.angleMax.Value, linear: true)
+        );
 
     #endregion
 
@@ -432,7 +406,62 @@ internal static partial class EntityFsmActions {
     /// Applies network data to the FSM action: after its start delay, the same objects every frequency seconds from the
     /// copy's spawn point, as the action does each frame in the scene host's game, until the host's FSM leaves the state.
     /// </summary>
-    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolVelTime action) {
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolVelTime action) =>
+        StartPoolFlingOverTime(
+            action,
+            action.gameObject,
+            action.spawnPoint,
+            action.position,
+            action.startDelay is { IsNone: false } ? action.startDelay.Value : 0f,
+            action.frequency,
+            clampFrequency: true,
+            action.spawnMin,
+            action.spawnMax,
+            action.originVariationX,
+            action.originVariationY,
+            accumulateOriginOffset: false,
+            rb => rb.linearVelocity = new Vector2(
+                Random.Range(action.speedMinX.Value, action.speedMaxX.Value),
+                Random.Range(action.speedMinY.Value, action.speedMaxY.Value)
+            )
+        );
+
+    private static void ApplyRadialFlingVelocity(
+        Rigidbody2D rigidBody,
+        float speedMin,
+        float speedMax,
+        float angleMin,
+        float angleMax,
+        bool linear
+    ) {
+        var speed = Random.Range(speedMin, speedMax);
+        var angle = Random.Range(angleMin, angleMax);
+        var velocity = new Vector2(
+            speed * Mathf.Cos(angle * ((float) System.Math.PI / 180f)),
+            speed * Mathf.Sin(angle * ((float) System.Math.PI / 180f))
+        );
+        if (linear) {
+            rigidBody.linearVelocity = velocity;
+        } else {
+            rigidBody.velocity = velocity;
+        }
+    }
+
+    private static void StartPoolFlingOverTime(
+        FsmStateAction action,
+        FsmGameObject prefab,
+        FsmGameObject spawnPointVar,
+        FsmVector3 offsetVar,
+        float startDelay,
+        FsmFloat frequencyVar,
+        bool clampFrequency,
+        FsmInt spawnMin,
+        FsmInt spawnMax,
+        FsmFloat? originVariationX,
+        FsmFloat? originVariationY,
+        bool accumulateOriginOffset,
+        System.Action<Rigidbody2D> applyVelocity
+    ) {
         var coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Behaviour());
 
         new ActionInState {
@@ -443,38 +472,48 @@ internal static partial class EntityFsmActions {
         return;
 
         IEnumerator Behaviour() {
-            if (action.startDelay is { IsNone: false, Value: > 0f }) {
-                yield return new WaitForSeconds(action.startDelay.Value);
+            if (startDelay > 0f) {
+                yield return new WaitForSeconds(startDelay);
             }
 
             while (true) {
-                yield return new WaitForSeconds(Mathf.Max(0.02f, action.frequency.Value));
+                var wait = clampFrequency ? Mathf.Max(0.02f, frequencyVar.Value) : frequencyVar.Value;
+                yield return new WaitForSeconds(wait);
 
-                if (action.gameObject.Value == null || EndsGoneFlings() && CopyGone(action)) {
+                // (coop) its copy gone, as the other over-time replays: a copy hidden mid-replay with the friend still in
+                // the room kept flinging (fling_gone: the Giant Centipede's Spit Roof, 59 shots in 3 s)
+                if (prefab.Value == null || (EndsGoneFlings() && CopyGone(action))) {
                     break;
                 }
 
                 var position = Vector3.zero;
-                var spawnPoint = action.spawnPoint.Value;
+                var spawnPoint = spawnPointVar.Value;
                 if (spawnPoint != null) {
                     position = spawnPoint.transform.position;
-                    if (!action.position.IsNone) position += action.position.Value;
-                } else if (!action.position.IsNone) {
-                    position = action.position.Value;
+                    if (!offsetVar.IsNone) {
+                        position += offsetVar.Value;
+                    }
+                } else if (!offsetVar.IsNone) {
+                    position = offsetVar.Value;
                 }
 
-                var numSpawns = Random.Range(action.spawnMin.Value, action.spawnMax.Value + 1);
+                var numSpawns = Random.Range(spawnMin.Value, spawnMax.Value + 1);
                 for (var i = 0; i < numSpawns; i++) {
-                    var gameObject = action.gameObject.Value.Spawn(position, Quaternion.identity);
-                    var placed = gameObject.transform.position;
-                    if (action.originVariationX != null) placed.x += Random.Range(-action.originVariationX.Value, action.originVariationX.Value);
-                    if (action.originVariationY != null) placed.y += Random.Range(-action.originVariationY.Value, action.originVariationY.Value);
-                    gameObject.transform.position = placed;
+                    var gameObject = prefab.Value.Spawn(position, Quaternion.identity);
+                    if (accumulateOriginOffset) {
+                        if (originVariationX != null) position.x += Random.Range(-originVariationX.Value, originVariationX.Value);
+                        if (originVariationY != null) position.y += Random.Range(-originVariationY.Value, originVariationY.Value);
+                        gameObject.transform.position = position;
+                    } else {
+                        var placed = gameObject.transform.position;
+                        if (originVariationX != null) placed.x += Random.Range(-originVariationX.Value, originVariationX.Value);
+                        if (originVariationY != null) placed.y += Random.Range(-originVariationY.Value, originVariationY.Value);
+                        gameObject.transform.position = placed;
+                    }
 
-                    if (gameObject.GetComponent<Rigidbody2D>() is not { } rigidBody) continue;
-                    rigidBody.linearVelocity = new Vector2(
-                        Random.Range(action.speedMinX.Value, action.speedMaxX.Value),
-                        Random.Range(action.speedMinY.Value, action.speedMaxY.Value));
+                    if (gameObject.GetComponent<Rigidbody2D>() is { } rigidBody) {
+                        applyVelocity(rigidBody);
+                    }
                 }
             }
         }
