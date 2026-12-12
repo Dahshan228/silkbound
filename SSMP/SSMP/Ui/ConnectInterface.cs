@@ -2298,9 +2298,12 @@ internal class ConnectInterface {
     private static string InvalidAddonsMessage(ConnectionInvalidAddonsResult result) {
         string? Host(string name) => result.AddonData.Find(a => a.Identifier == name)?.Version;
         var game = Host("Silksong");
-        if (game != null && game != Application.version) {
-            return $"Failed to connect:\nThe host's Silksong is version {game}, yours is {Application.version}. " +
-                   "Both players need the same game version: update the older one";
+        if (game != null && game != GameVersion.Key) {
+            return GameVersion.Release(game) != GameVersion.Release(GameVersion.Key)
+                ? $"Failed to connect:\nThe host's Silksong is version {GameVersion.Release(game)}, yours is " +
+                  $"{Application.version}. Both players need the same game version: update the older one"
+                : $"Failed to connect:\nThe host's Silksong {GameVersion.Release(game)} is a different update from yours " +
+                  $"({Application.version}). Both players need the same game update: update the older one";
         }
 
         var mod = Host("BossRule");
