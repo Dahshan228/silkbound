@@ -254,6 +254,7 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<CoinTake>(BossPacketId.CoinTake, SharedCoins.Received);
         receiver.RegisterPacketHandler<CoinFling>(BossPacketId.CoinFling, SharedCoins.ReceivedFling);
         receiver.RegisterPacketHandler<WorldRumble>(BossPacketId.WorldRumble, r => WorldRumbles.Received(r.Scene, r.Manager, r.Seed));
+        receiver.RegisterPacketHandler<RandomChildrenPicked>(BossPacketId.RandomChildren, r => RandomChildren.Received(r.Scene, r.Path, r.Children));
         receiver.RegisterPacketHandler<GreetingState>(BossPacketId.Greeting, GreetingFollow.Received);
         receiver.RegisterPacketHandler<FightFrame>(BossPacketId.Fight, FightFollow.Received);
 
@@ -281,6 +282,9 @@ internal class BossRuleClientAddon : ClientAddon {
             WorldRumbles.Send = (scene, manager, seed) =>
                 sender.SendSingleData(BossPacketId.WorldRumble, new WorldRumble { Scene = scene, Manager = manager, Seed = seed });
             WorldRumbles.Follows = () => _connected && !clientApi.ClientManager.IsSceneHost;
+            RandomChildren.Send = (scene, path, children) => sender.SendCollectionData(BossPacketId.RandomChildren,
+                new RandomChildrenPicked { Scene = scene, Path = path, Children = children });
+            RandomChildren.Follows = WorldRumbles.Follows;
             GreetingFollow.Send = (scene, fsm, state) =>
                 sender.SendCollectionData(BossPacketId.Greeting, new GreetingState { Scene = scene, Fsm = fsm, State = state });
             FightFollow.Send = frame => sender.SendCollectionData(BossPacketId.Fight, frame);
@@ -296,6 +300,8 @@ internal class BossRuleClientAddon : ClientAddon {
             SharedCoins.SendFling = null;
             WorldRumbles.Send = null;
             WorldRumbles.Follows = null;
+            RandomChildren.Send = null;
+            RandomChildren.Follows = null;
             GreetingFollow.Send = null;
             FightFollow.Send = null;
             FightFollow.SceneHost = null;
@@ -367,6 +373,7 @@ internal class BossRuleClientAddon : ClientAddon {
         HiddenAreas.Tick(_connected);
         if (_connected) TollFollow.Tick();
         if (_connected) PerformWake.Tick();
+        if (_connected) RandomChildren.Tick();
     }
 
     /// <summary>
