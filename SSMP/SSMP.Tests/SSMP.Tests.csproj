@@ -100,6 +100,7 @@
         <Compile Include="..\SSMP\Game\Client\ShakeView.cs" Link="Linked\ShakeView.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\LoopStarts.cs" Link="Linked\LoopStarts.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\EntitySpawnRules.cs" Link="Linked\EntitySpawnRules.cs"/>
+        <Compile Include="..\SSMP\Game\Client\Entity\DeferredParentResetQueue.cs" Link="Linked\DeferredParentResetQueue.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\SpecialDeath.cs" Link="Linked\SpecialDeath.cs"/>
         <None Include="..\SSMP\Resource\entity-registry.json" Link="entity-registry.json" CopyToOutputDirectory="PreserveNewest"/>
         <None Include="..\SSMP\Resource\action-registry.json" Link="action-registry.json" CopyToOutputDirectory="PreserveNewest"/>
