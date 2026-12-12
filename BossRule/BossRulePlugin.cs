@@ -125,6 +125,8 @@ public class BossRulePlugin : BaseUnityPlugin {
         DialogueHooks.Apply(harmony);
         SharedCoins.Apply(harmony);
         WorldRumbles.Apply(harmony);
+        harmony.Patch(AccessTools.Method(typeof(ActivateRandomChildrenTimer), "Routine"),
+            prefix: new HarmonyMethod(typeof(RandomChildren), nameof(RandomChildren.RoutinePrefix)));
         SharedCocoon.Apply(harmony);
         DialogueOverlay.Make();
         // SSMP's two copy dispatchers: a mark's record has the last 10 s of copied actions

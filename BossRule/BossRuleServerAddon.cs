@@ -65,6 +65,11 @@ internal class BossRuleServerAddon : ServerAddon {
             if (others.Length > 0) _sender.SendCollectionData(BossPacketId.ArenaFollow, packet, others);
         });
         // SSMP hands a collection's items to the handler one by one
+        // (Silkbound 0.3.40) a random child timer's picks go to the room's other players (RandomChildren)
+        receiver.RegisterPacketHandler<RandomChildrenPicked>(BossPacketId.RandomChildren, (id, picked) => {
+            var others = InRoom(picked.Scene).Where(p => p != id).ToArray();
+            if (others.Length > 0) _sender.SendCollectionData(BossPacketId.RandomChildren, picked, others);
+        });
         receiver.RegisterPacketHandler<CutsceneState>(BossPacketId.CutsceneState, (id, state) => {
             var others = InRoom(state.Scene).Where(p => p != id).ToArray();
             if (others.Length > 0) _sender.SendCollectionData(BossPacketId.CutsceneState, state, others);

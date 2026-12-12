@@ -26,7 +26,8 @@ internal enum BossPacketId {
     CoinFling,
     WorldRumble,
     Rebind,
-    Report
+    Report,
+    RandomChildren
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -65,6 +66,8 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.WorldRumble => new WorldRumble(),
         // (Silkbound) a collection: a room's windows can end together (two Ended news to one player in one send)
         BossPacketId.Rebind => new PacketDataCollection<RebindMessage>(),
+        // (Silkbound 0.3.40) a collection: two timers can pick in one frame
+        BossPacketId.RandomChildren => new PacketDataCollection<RandomChildrenPicked>(),
         _ => new Outcome()
     };
 
@@ -536,5 +539,24 @@ internal sealed class ReportPart : BossPacket {
         var length = packet.ReadUShort();
         if (!ReportParts.Valid(Index, Count, length)) throw new System.IO.InvalidDataException("Invalid report part");
         Bytes = packet.ReadBytes(length);
+    }
+}
+
+/// <summary>(Silkbound 0.3.40) The children the scene host's random child timer turned on (<see cref="RandomChildren"/>).</summary>
+internal class RandomChildrenPicked : BossPacket {
+    public string Scene = "";
+    public string Path = "";
+    public string Children = "";
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Scene);
+        packet.Write(Path);
+        packet.Write(Children);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Scene = packet.ReadString();
+        Path = packet.ReadString();
+        Children = packet.ReadString();
     }
 }
