@@ -228,6 +228,11 @@ internal class MusicComponent : EntityComponent {
 
     #region Host-side music capture
 
+    // (PR #8, made general) A hero's own death and damage effects (their music cue and audio snapshot) are that
+    // player's: sent as the room's music they silenced the other player's fight (seen at the Blue Whale; the hook hears
+    // every FSM's cue in the scene host's game, in any boss room).
+    private static bool IsPersonalHeroAudio(string fsm) => fsm is "Hero Death Anim" or "Hero Damaged Effects";
+
     /// <summary>
     /// Hook that is called when the AudioManager.ApplyMusicCue is called from an ApplyMusicCue FSM action.
     /// Used to network the starting of a music cue for the scene host.
@@ -236,7 +241,7 @@ internal class MusicComponent : EntityComponent {
     private void OnApplyMusicCue(ApplyMusicCue action) {
         Logger.Debug($"OnApplyMusicCue: {action.Fsm.GameObject.gameObject.name}, {action.Fsm.Name}");
 
-        if (IsControlled) return;
+        if (IsControlled || IsPersonalHeroAudio(action.Fsm.Name)) return;
 
         if (action.musicCue.Value is not MusicCue musicCue) return;
 
@@ -265,7 +270,7 @@ internal class MusicComponent : EntityComponent {
             return;
         }
 
-        if (IsControlled) return;
+        if (IsControlled || IsPersonalHeroAudio(action.Fsm.Name)) return;
 
         if (action.snapshot.Value is not AudioMixerSnapshot snapshot) return;
 

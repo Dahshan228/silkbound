@@ -61480,6 +61480,19 @@
         "VarType": "System.Boolean",
         "Additive": false
       }
+    },
+    {
+      "Key": {
+        "id": "Interactable Parent",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": true,
+        "VarType": "System.Boolean",
+        "Additive": false
+      }
     }
   ],
   "persistentIntItems": [
