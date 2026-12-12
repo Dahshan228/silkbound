@@ -16,21 +16,6 @@ namespace SSMP.Game.Server.Save;
 /// serialization of this data to the save file is done with <see cref="ModSaveFile"/>.
 /// </summary>
 internal class ServerSaveData {
-    public MemoryLockets LocketsSpent { get; set; } = new();
-
-    private static int LocketCount(byte[]? stored) => stored == null ? 0 :
-        ProjectionOps.Decode(stored).Changes.LastOrDefault(MemoryLockets.IsAmount).Value;
-
-    public int UpdateLockets(string key, ushort index, int value, bool absolute) {
-        var stored = Stored(GlobalSaveData, index);
-        int delta = LocketsSpent.Change(HostAuthKey, key, LocketCount(stored), value, absolute);
-        if (delta > 0 || key == HostAuthKey) {
-            var update = ProjectionOps.Encode(false, [new EntryChange(MemoryLockets.Item, "Amount", delta)]);
-            GlobalSaveData[index] = Encode(ProjectionOps.MergeIntoSnapshot(stored, update, ComplexFieldSpecs.All[Collectables]));
-        }
-        return System.Math.Max(0, delta);
-    }
-
     /// <summary>
     /// Name of the variable in PlayerData that denotes a Steel Soul save file.
     /// </summary>
@@ -126,7 +111,6 @@ internal class ServerSaveData {
                 }
 
                 PlayerSaveData[authKey] = playerSaveData;
-                LocketsSpent[authKey] = LocketsSpent.Spent(HostAuthKey);
 
                 Logger.Debug("No save data for player yet, starting from a copy of the host's");
             } else {
@@ -152,7 +136,7 @@ internal class ServerSaveData {
 
         // (coop, 0.3.22) the shared Collectables plus the player's own delivery items, every other one at 0
         if (CarriedApart(out var collectables)) {
-            saveData[collectables] = JoinedCollectables(authKey, playerSaveData);
+            saveData[collectables] = JoinedCollectables(playerSaveData);
         }
 
         currentSave.SaveData = saveData;
@@ -173,14 +157,11 @@ internal class ServerSaveData {
     /// (coop, 0.3.22) The Collectables a player's game is given (a join, or a refused change put back): the shared
     /// container plus the player's own entries, every other own entry at 0. Only while <see cref="CarriedApart"/>.
     /// </summary>
-    public byte[] JoinedCollectables(string authKey, Dictionary<ushort, byte[]> playerSaveData) {
+    public byte[] JoinedCollectables(Dictionary<ushort, byte[]> playerSaveData) {
         var index = CollectablesIndex!.Value;
         try {
-            var joined = DeliveryCarrier.JoinSnapshot(Stored(GlobalSaveData, index), Stored(playerSaveData, index),
-                DeliveryCarrier.OwnEntries(), ComplexFieldSpecs.All[Collectables]);
-            var balance = LocketsSpent.Available(HostAuthKey, authKey, LocketCount(joined));
-            return Encode(ProjectionOps.MergeIntoSnapshot(joined,
-                ProjectionOps.Encode(true, [new EntryChange(MemoryLockets.Item, "Amount", balance)]), ComplexFieldSpecs.All[Collectables]));
+            return Encode(DeliveryCarrier.JoinSnapshot(Stored(GlobalSaveData, index), Stored(playerSaveData, index),
+                DeliveryCarrier.OwnEntries(), ComplexFieldSpecs.All[Collectables]));
         } catch (Exception e) when (e is InvalidDataException or ArgumentOutOfRangeException) {
             Logger.Warn($"Could not add the player's own entries to the Collectables: {e.Message}");
             return GlobalSaveData[index];
