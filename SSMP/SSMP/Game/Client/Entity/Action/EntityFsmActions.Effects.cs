@@ -36,16 +36,33 @@ internal static partial class EntityFsmActions {
     /// roar found no spawn point and did nothing (a Song Golem whose Init had not found its Roar Point: the scene host's
     /// hero stayed free, the copy's roar locked the other's, 0.3.20's roar_lock).
     /// </summary>
-    private static bool GetNetworkDataFromAction(EntityNetworkData data, StartRoarEmitter action) {
-        if (action.Fsm?.GetOwnerDefaultTarget(action.spawnPoint) == null ||
-            !RoarLock.Sends(action.noVisualEffect.Value, action.stunHero.Value)) {
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StartRoarEmitter action) =>
+        GetStartRoarNetworkData(
+            data, action.Fsm, action.spawnPoint, action.noVisualEffect.Value, action.stunHero.Value, action.delay.Value
+        );
+
+    /// <summary>Builds network data for <see cref="StartRoarEmitterV2"/> using the shared roar gate.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StartRoarEmitterV2 action) =>
+        GetStartRoarNetworkData(
+            data, action.Fsm, action.spawnPoint, action.noVisualEffect.Value, action.stunHero.Value, action.delay.Value
+        );
+
+    private static bool GetStartRoarNetworkData(
+        EntityNetworkData data,
+        HutongGames.PlayMaker.Fsm? fsm,
+        FsmOwnerDefault spawnPoint,
+        bool noVisualEffect,
+        bool stunHero,
+        float delay
+    ) {
+        if (fsm?.GetOwnerDefaultTarget(spawnPoint) == null || !RoarLock.Sends(noVisualEffect, stunHero)) {
             return false;
         }
 
         // (coop) whether the scene host's own hero took the lock, read after the game's own action ran: the copy locks
         // only then, so it follows the game's own conditions (the Crawfather's Roar from his background idle left the
         // scene host's hero free while the copy's locked the other's, 0.3.20's roar_lock)
-        data.Packet.Write(RoarLock.HostLocked(action.stunHero.Value, action.delay.Value >= 0.001f, HeroInRoarLock()));
+        data.Packet.Write(RoarLock.HostLocked(stunHero, delay >= 0.001f, HeroInRoarLock()));
         return true;
     }
 
@@ -74,23 +91,69 @@ internal static partial class EntityFsmActions {
     /// RoarLock.TimeoutS; only the latest lock's end frees the hero. Before, the local hero was not stunned, since that end was not followed: the other player's
     /// Hornet moved through every boss's roar and never struck the intro pose (0.3.20's intro_pose).
     /// </summary>
-    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StartRoarEmitter action) {
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StartRoarEmitter action) =>
+        ApplyStartRoarNetworkData(
+            data,
+            action,
+            action.spawnPoint,
+            action.delay.Value,
+            action.stunHero.Value,
+            action.roarBurst.Value,
+            action.isSmall.Value,
+            action.noVisualEffect.Value,
+            action.forceThroughBind.Value,
+            noRecoil: false,
+            action.stopOnExit,
+            Lasting(action)
+        );
+
+    /// <summary>Applies network data to <see cref="StartRoarEmitterV2"/> using the shared roar helper.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StartRoarEmitterV2 action) =>
+        ApplyStartRoarNetworkData(
+            data,
+            action,
+            action.spawnPoint,
+            action.delay.Value,
+            action.stunHero.Value,
+            action.roarBurst.Value,
+            action.isSmall.Value,
+            action.noVisualEffect.Value,
+            action.forceThroughBind.Value,
+            action.noRecoil.Value,
+            action.stopOnExit,
+            !action.roarBurst.Value
+        );
+
+    private static void ApplyStartRoarNetworkData(
+        EntityNetworkData? data,
+        FsmStateAction action,
+        FsmOwnerDefault spawnPointTarget,
+        float delay,
+        bool stunHero,
+        bool roarBurst,
+        bool isSmall,
+        bool noVisualEffect,
+        bool forceThroughBind,
+        bool noRecoil,
+        bool stopOnExit,
+        bool isLasting
+    ) {
         var hostLocked = data == null || data.Packet.ReadBool();  // read first: written with every roar sent
         var cameras = global::GameManager.instance != null ? global::GameManager.instance.gameCams : null;
         var emitter = cameras != null
-            ? cameras.transform.Find(action.isSmall.Value ? "Roar Wave Emitter Small" : "Roar Wave Emitter")
+            ? cameras.transform.Find(isSmall ? "Roar Wave Emitter Small" : "Roar Wave Emitter")
             : null;
-        var spawnPoint = action.Fsm?.GetOwnerDefaultTarget(action.spawnPoint);
+        var spawnPoint = action.Fsm?.GetOwnerDefaultTarget(spawnPointTarget);
         if (emitter == null || spawnPoint == null) {
             return;
         }
 
-        var locks = action.stunHero.Value && hostLocked && RoarLock.Follows();
+        var locks = stunHero && hostLocked && RoarLock.Follows();
         if (locks && global::HeroController.SilentInstance is { } wounded) {
             FSMUtility.SendEventToGameObject(wounded.gameObject, "ROAR WOUND CANCEL");
         }
 
-        if (action.delay.Value < 0.001f) {
+        if (delay < 0.001f) {
             Roar();
         } else {
             new ActionInState {
@@ -101,7 +164,7 @@ internal static partial class EntityFsmActions {
         }
 
         IEnumerator DelayRoar() {
-            yield return new WaitForSeconds(action.delay.Value);
+            yield return new WaitForSeconds(delay);
 
             if (emitter != null && spawnPoint != null) {
                 Roar();
@@ -119,11 +182,11 @@ internal static partial class EntityFsmActions {
                 Lock();
             }
 
-            if (action.noVisualEffect.Value) {
+            if (noVisualEffect) {
                 return;
             }
 
-            if (!Lasting(action)) {
+            if (!isLasting) {
                 FSMUtility.SendEventToGameObject(emitter.gameObject, "BURST");
                 return;
             }
@@ -132,7 +195,7 @@ internal static partial class EntityFsmActions {
             var ended = false;
             MonoBehaviourUtil.Instance.OnUpdateEvent += Watch;
             PendingRoarEnds.Add(End);
-            if (action.stopOnExit) {
+            if (stopOnExit) {
                 new ActionInState { Fsm = action.Fsm, StateName = action.State.Name, ExitAction = End }.Register();
             }
 
@@ -155,13 +218,20 @@ internal static partial class EntityFsmActions {
                 return;
             }
 
-            var sent = RoarLock.EnterEvent(action.roarBurst.Value, action.forceThroughBind.Value);
+            if (noRecoil) {
+                var roarFsm = PlayMakerFSM.FindFsmOnGameObject(hero.gameObject, "Roar and Wound States");
+                if (roarFsm != null) {
+                    roarFsm.FsmVariables.FindFsmFloat("Push Strength").Value = 0f;
+                }
+            }
+
+            var sent = RoarLock.EnterEvent(roarBurst, forceThroughBind);
             FSMUtility.SendEventToGameObject(hero.gameObject, sent);
             Logger.Info($"(coop) roar lock: {sent} from {action.Fsm?.GameObjectName} {action.State?.Name}");
             var hold = new RoarLock(Time.unscaledTime);
             PendingRoarLocks.Add(EndByRoar);
             MonoBehaviourUtil.Instance.OnUpdateEvent += WatchLock;
-            if (action.stopOnExit) {
+            if (stopOnExit) {
                 new ActionInState { Fsm = action.Fsm, StateName = action.State.Name, ExitAction = EndByRoar }.Register();
             }
 
@@ -452,6 +522,18 @@ internal static partial class EntityFsmActions {
     /// </summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, FadeNestedFadeGroup action) => action.OnEnter();
 
+    /// <summary>Builds network data from <see cref="FadeNestedFadeGroupV2"/>.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FadeNestedFadeGroupV2 action) => true;
+
+    /// <summary>Applies network data to <see cref="FadeNestedFadeGroupV2"/>.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FadeNestedFadeGroupV2 action) => action.OnEnter();
+
+    /// <summary>Builds network data from <see cref="FadeNestedFadeGroupV3"/>.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FadeNestedFadeGroupV3 action) => true;
+
+    /// <summary>Applies network data to <see cref="FadeNestedFadeGroupV3"/>.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FadeNestedFadeGroupV3 action) => action.OnEnter();
+
     #endregion
 
     #region CancelCameraShake
@@ -565,7 +647,33 @@ internal static partial class EntityFsmActions {
     private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayAudioEvent action) => true;
 
     /// <summary>Applies network data to the FSM action.</summary>
-    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayAudioEvent action) => action.OnEnter();
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayAudioEvent action) =>
+        ApplyAudioEventAction(action, stopOnExit: false);
+
+    /// <summary>Builds network data from <see cref="PlayAudioEventV2"/>.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayAudioEventV2 action) => true;
+
+    /// <summary>Applies network data to <see cref="PlayAudioEventV2"/> and stops on exit if requested.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayAudioEventV2 action) =>
+        ApplyAudioEventAction(action, stopOnExit: action.stopOnExit.Value);
+
+    /// <summary>Builds network data from <see cref="PlayAudioEventDelayed"/>.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayAudioEventDelayed action) => true;
+
+    /// <summary>Applies network data to <see cref="PlayAudioEventDelayed"/>.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayAudioEventDelayed action) =>
+        ApplyAudioEventAction(action, stopOnExit: false);
+
+    private static void ApplyAudioEventAction(PlayAudioEventBase action, bool stopOnExit) {
+        action.OnEnter();
+        if (stopOnExit) {
+            new ActionInState {
+                Fsm = action.Fsm,
+                StateName = action.State.Name,
+                ExitAction = action.OnExit
+            }.Register();
+        }
+    }
 
     #endregion
 

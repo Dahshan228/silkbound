@@ -17,7 +17,30 @@ internal static partial class EntityFsmActions {
     #region CreateObject
 
     /// <summary>Builds network data from the FSM action.</summary>
-    private static bool GetNetworkDataFromAction(EntityNetworkData data, CreateObject action) {
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, CreateObject action) =>
+        GetCreateObjectData(data, action, action.storeObject, action.gameObject, action.spawnPoint, action.position, action.rotation);
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, CreateObject action) =>
+        ApplyCreateObjectData(data, action.gameObject, action.spawnPoint, action.position, action.rotation, action.storeObject);
+
+    /// <summary>Builds network data from <see cref="CreateObjectV2"/>.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, CreateObjectV2 action) =>
+        GetCreateObjectData(data, action, action.storeObject, action.gameObject, action.spawnPoint, action.position, action.rotation);
+
+    /// <summary>Applies network data to <see cref="CreateObjectV2"/>.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, CreateObjectV2 action) =>
+        ApplyCreateObjectData(data, action.gameObject, action.spawnPoint, action.position, action.rotation, action.storeObject);
+
+    private static bool GetCreateObjectData(
+        EntityNetworkData data,
+        HutongGames.PlayMaker.FsmStateAction action,
+        HutongGames.PlayMaker.FsmGameObject storeObject,
+        HutongGames.PlayMaker.FsmGameObject gameObject,
+        HutongGames.PlayMaker.FsmGameObject spawnPoint,
+        HutongGames.PlayMaker.FsmVector3 positionVar,
+        HutongGames.PlayMaker.FsmVector3 rotationVar
+    ) {
         // We first check whether this action results in the spawning of an entity that is managed by the
         // system. Because if so, it would already be handled by an EntitySpawn packet instead, and this will only
         // duplicate the spawning and leave it uncontrolled. So we don't send the data at all
@@ -25,37 +48,18 @@ internal static partial class EntityFsmActions {
                 new EntitySpawnDetails {
                     Type = EntitySpawnType.FsmAction,
                     Action = action,
-                    GameObject = action.storeObject.Value
+                    GameObject = storeObject.Value
                 }
             )) {
-            //Logger.Debug($"Tried getting CreateObject network data, but spawned object is entity");
             return false;
         }
 
-        var original = action.gameObject.Value;
+        var original = gameObject.Value;
         if (original == null) {
             return false;
         }
 
-        var position = Vector3.zero;
-        var euler = Vector3.zero;
-
-        if (action.spawnPoint.Value != null) {
-            position = action.spawnPoint.Value.transform.position;
-            if (!action.position.IsNone) {
-                position += action.position.Value;
-            }
-
-            euler = !action.rotation.IsNone ? action.rotation.Value : action.spawnPoint.Value.transform.eulerAngles;
-        } else {
-            if (!action.position.IsNone) {
-                position = action.position.Value;
-            }
-
-            if (!action.rotation.IsNone) {
-                euler = action.rotation.Value;
-            }
-        }
+        ResolveSpawnTransform(spawnPoint, positionVar, rotationVar, out var position, out var euler);
 
         data.Packet.Write(position.x);
         data.Packet.Write(position.y);
@@ -68,33 +72,19 @@ internal static partial class EntityFsmActions {
         return true;
     }
 
-    /// <summary>Applies network data to the FSM action.</summary>
-    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, CreateObject action) {
-        //Logger.Debug("ApplyNetworkDataFromAction CreateObject");
-
+    private static void ApplyCreateObjectData(
+        EntityNetworkData? data,
+        HutongGames.PlayMaker.FsmGameObject gameObject,
+        HutongGames.PlayMaker.FsmGameObject spawnPoint,
+        HutongGames.PlayMaker.FsmVector3 positionVar,
+        HutongGames.PlayMaker.FsmVector3 rotationVar,
+        HutongGames.PlayMaker.FsmGameObject storeObject
+    ) {
         Vector3 position;
         Vector3 euler;
 
         if (data == null) {
-            position = Vector3.zero;
-            euler = Vector3.zero;
-            if (action.spawnPoint.Value != null) {
-                position = action.spawnPoint.Value.transform.position;
-
-                if (!action.position.IsNone) {
-                    position += action.position.Value;
-                }
-
-                euler = !action.rotation.IsNone ? action.rotation.Value : action.spawnPoint.Value.transform.eulerAngles;
-            } else {
-                if (!action.position.IsNone) {
-                    position = action.position.Value;
-                }
-
-                if (!action.rotation.IsNone) {
-                    euler = action.rotation.Value;
-                }
-            }
+            ResolveSpawnTransform(spawnPoint, positionVar, rotationVar, out position, out euler);
         } else {
             position = new Vector3(
                 data.Packet.ReadFloat(),
@@ -108,7 +98,7 @@ internal static partial class EntityFsmActions {
             );
         }
 
-        var original = action.gameObject.Value;
+        var original = gameObject.Value;
         if (original == null) {
             return;
         }
@@ -121,7 +111,35 @@ internal static partial class EntityFsmActions {
         }
 
         var spawnedObject = Object.Instantiate(original, position, Quaternion.Euler(euler));
-        action.storeObject.Value = spawnedObject;
+        storeObject.Value = spawnedObject;
+    }
+
+    private static void ResolveSpawnTransform(
+        HutongGames.PlayMaker.FsmGameObject spawnPoint,
+        HutongGames.PlayMaker.FsmVector3 positionVar,
+        HutongGames.PlayMaker.FsmVector3 rotationVar,
+        out Vector3 position,
+        out Vector3 euler
+    ) {
+        position = Vector3.zero;
+        euler = Vector3.zero;
+
+        if (spawnPoint.Value != null) {
+            position = spawnPoint.Value.transform.position;
+            if (!positionVar.IsNone) {
+                position += positionVar.Value;
+            }
+
+            euler = !rotationVar.IsNone ? rotationVar.Value : spawnPoint.Value.transform.eulerAngles;
+        } else {
+            if (!positionVar.IsNone) {
+                position = positionVar.Value;
+            }
+
+            if (!rotationVar.IsNone) {
+                euler = rotationVar.Value;
+            }
+        }
     }
 
     #endregion
