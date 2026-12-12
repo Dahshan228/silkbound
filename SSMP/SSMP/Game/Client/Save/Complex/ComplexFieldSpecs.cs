@@ -16,6 +16,7 @@ internal static class ComplexFieldSpecs {
         Spec("Collectables", ("Amount", MergeRule.Add), ("AmountWhileHidden", MergeRule.Add)),
         Spec("Relics", ("IsCollected", MergeRule.Max), ("IsDeposited", MergeRule.Max)),
         Spec("MementosDeposited", ("IsDeposited", MergeRule.Max)),
+        Spec("ReelbugsDeposited", ("IsDeposited", MergeRule.Max)),  // Sea of Sorrow: the same board as mementos
         Spec("MateriumCollected", ("IsCollected", MergeRule.Max)),
         Spec(
             "QuestCompletionData",
