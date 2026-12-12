@@ -41,6 +41,8 @@ public class BossRulePlugin : BaseUnityPlugin {
             prefix: new HarmonyMethod(typeof(SharedSkips), nameof(SharedSkips.SkipPrefix)));
         harmony.Patch(AccessTools.Method(typeof(Fsm), nameof(Fsm.ProcessEvent), [typeof(FsmEvent), typeof(FsmEventData)]),
             prefix: new HarmonyMethod(typeof(StartGate), nameof(StartGate.ProcessEventPrefix)));
+        harmony.Patch(AccessTools.Method(typeof(BattleScene), "Awake"),
+            postfix: new HarmonyMethod(typeof(ArenaWaves), nameof(ArenaWaves.RememberSpawns)));
         harmony.Patch(AccessTools.Method(typeof(BattleScene), nameof(BattleScene.StartBattle)),
             prefix: new HarmonyMethod(typeof(StartGate), nameof(StartGate.StartBattlePrefix)));
         harmony.Patch(AccessTools.Method(typeof(BattleScene), nameof(BattleScene.DoEndBattle)),
@@ -137,6 +139,7 @@ public class BossRulePlugin : BaseUnityPlugin {
         MultiHits.Frames.Add(UnityEngine.Time.unscaledTime, UnityEngine.Time.unscaledDeltaTime); // (coop, 0.3.23) a catch's freeze
         _client?.Tick();
         if (_client?.Connected == true) CaravanRespawn.Tick();
+        if (_client?.Connected == true) SharedReports.Tick();
         Marks.Tick(_client?.Connected == true);
         if (_client?.Connected == true) SharedSkips.Tick();
         QuestRewards.Tick();

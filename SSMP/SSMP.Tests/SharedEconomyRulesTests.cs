@@ -27,10 +27,20 @@ public class SharedEconomyRulesTests {
         Assert.True(Additive(name));
     }
 
-    [Theory]
-    [InlineData("ToolEquips")]
-    [InlineData("CurrentCrestID")]
-    public void Builds_stay_own(string name) => Assert.Equal("Personal", Kind(name));
+    [Fact]
+    public void Builds_stay_own() => Assert.Equal("Personal", Kind("CurrentCrestID"));
+
+    // (DLC day, the user's call: everything shared) crests and their bought slots are the group's like every item; a
+    // build stays its player's, as only the unlock flags travel (IsUnlocked, Slot.N), never a slot's tool (EquippedTool)
+    [Fact]
+    public void Crest_unlocks_are_shared_and_builds_stay_own() {
+        Assert.Equal("Item", Kind("ToolEquips"));
+        Assert.Equal("Item", Kind("ExtraToolEquips"));
+        var spec = SSMP.Game.Client.Save.Complex.ComplexFieldSpecs.All["ToolEquips"];
+        Assert.True(spec.Rule("IsUnlocked", out _));
+        Assert.True(spec.Rule("Slot.2", out _));
+        Assert.False(spec.Rule("EquippedTool", out _));
+    }
 
     [Fact]
     public void The_cocoon_is_shared() {
