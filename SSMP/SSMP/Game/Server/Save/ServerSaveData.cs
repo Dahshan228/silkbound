@@ -121,6 +121,17 @@ internal class ServerSaveData {
             }
         }
 
+        if (!currentSave.NewForPlayer && HostAuthKey != null && HostAuthKey != authKey &&
+            PlayerSaveData.TryGetValue(HostAuthKey, out var host)) {
+            foreach (var field in new[] { "ToolEquips", "ExtraToolEquips" }) {
+                if (!SaveDataMapping.Instance.PlayerDataIndices.TryGetValue(field, out var index) ||
+                    Stored(host, index, field) is not { } floor) continue;
+                var merged = ProjectionOps.MergeIntoSnapshot(Stored(playerSaveData, index, field), floor,
+                    ComplexFieldSpecs.All[field]);
+                playerSaveData[index] = EncodeUtil.EncodeSaveDataValue(merged, field);
+            }
+        }
+
         var saveData = FirstJoinSave.Joined(GlobalSaveData, playerSaveData);
 
         // (coop, 0.3.22) the shared Collectables plus the player's own delivery items, every other one at 0
@@ -158,9 +169,9 @@ internal class ServerSaveData {
     }
 
     /// <summary>The snapshot stored under an item container's index, or null when none is stored.</summary>
-    public static byte[]? Stored(Dictionary<ushort, byte[]> store, ushort index) =>
+    public static byte[]? Stored(Dictionary<ushort, byte[]> store, ushort index, string field = Collectables) =>
         store.TryGetValue(index, out var value) &&
-        EncodeUtil.DecodeSaveDataValue(Collectables, value) is byte[] { Length: > 0 } snapshot
+        EncodeUtil.DecodeSaveDataValue(field, value) is byte[] { Length: > 0 } snapshot
             ? snapshot
             : null;
 
