@@ -103,8 +103,7 @@ internal static class ClaimHooks {
                 CocoonBroken
             );
             _deathHook ??= new Hook(
-                typeof(HeroController).GetMethod("Die", BindingFlags.NonPublic | BindingFlags.Instance, null,
-                    [typeof(bool), typeof(bool)], null)!,
+                typeof(HeroController).GetMethod("Die", BindingFlags.NonPublic | BindingFlags.Instance)!,
                 HeroDie
             );
             _itemPickupHook ??= new Hook(
@@ -323,9 +322,10 @@ internal static class ClaimHooks {
     /// (Silkbound 0.3.24, final review #4) A lethal death moves the shared wallet into the cocoon: marked, so two players
     /// dying within a round trip move it once (the second death's move is put back; its cocoon keeps the first's money).
     /// </summary>
-    private static IEnumerator HeroDie(Func<HeroController, bool, bool, IEnumerator> orig, HeroController self, bool nonLethal,
-        bool frostDeath) {
+    // deathType: HeroController.DeathTypes (private enum) as its int; MonoMod accepts the underlying type
+    private static IEnumerator HeroDie(Func<HeroController, bool, int, IEnumerator> orig, HeroController self, bool nonLethal,
+        int deathType) {
         if (!nonLethal) Open("death", nameof(PlayerData.HeroCorpseMoneyPool));
-        return orig(self, nonLethal, frostDeath);
+        return orig(self, nonLethal, deathType);
     }
 }

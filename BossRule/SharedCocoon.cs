@@ -37,7 +37,7 @@ internal static class SharedCocoon {
     private static bool _died;
 
     public static void Apply(Harmony harmony) {
-        var die = AccessTools.Method(typeof(HeroController), "Die", [typeof(bool), typeof(bool)]);
+        var die = AccessTools.Method(typeof(HeroController), "Die");
         harmony.Patch(AccessTools.EnumeratorMoveNext(die),
             prefix: new HarmonyMethod(typeof(SharedCocoon), nameof(DieStepPrefix)),
             postfix: new HarmonyMethod(typeof(SharedCocoon), nameof(DieStepPostfix)));
