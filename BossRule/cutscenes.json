@@ -588,6 +588,65 @@
     }
   },
   {
+    "name": "crest_seafarer_bay02",
+    "kind": "ability",
+    "scenes": [
+      "Bay_02"
+    ],
+    "object": "Present/Crest Get Shrine",
+    "fsm": "Control",
+    "release": "End 2",
+    "cancel": "Cancel",
+    "skip": [
+      "To Memory"
+    ],
+    "start": [
+      "Jump Up"
+    ],
+    "values": [
+      "completedMemory_seafarer"
+    ],
+    "how": "bind",
+    "note": "Bay_02 holds a Seafarer Crest Get Shrine inside Present; bind takes control and loads its memory scene.",
+    "probe": {
+      "presses": {
+        "Can Bind": "BIND",
+        "Rebind Ready": "BIND"
+      },
+      "length_s": 120
+    }
+  },
+  {
+    "name": "crest_seafarer",
+    "kind": "ability",
+    "scenes": [
+      "Bay_Fort_08",
+      "Bay_Treasure_Island"
+    ],
+    "object": "Crest Get Shrine",
+    "fsm": "Control",
+    "release": "End 2",
+    "cancel": "Cancel",
+    "skip": [
+      "To Memory"
+    ],
+    "start": [
+      "Jump Up"
+    ],
+    "values": [
+      "completedMemory_seafarer"
+    ],
+    "how": "bind",
+    "note": "Sea of Sorrow Seafarer Crest shrines in Bay_Fort_08 and Bay_Treasure_Island; bind takes control and loads Memory_Seafarer.",
+    "probe": {
+      "presses": {
+        "Can Bind": "BIND",
+        "Rebind Ready": "BIND"
+      },
+      "length_s": 120
+    }
+  },
+  {
     "name": "drifters_cloak",
     "kind": "ability",
     "scenes": [
@@ -780,6 +839,51 @@
       "event": "CONSTRUCT FARSIGHT",
       "length_s": 60
     },
+    "follow": false
+  },
+  {
+    "name": "bay_submersible",
+    "kind": "ride",
+    "scenes": [
+      "Bay_Submersible"
+    ],
+    "object": "Machine",
+    "fsm": "Sub Map",
+    "start": [
+      "Fade Start"
+    ],
+    "values": [],
+    "how": "ride",
+    "note": "Submersible travel map fade to dive; each hero travels on their own screen transition without pulling teammates.",
+    "follow": false
+  },
+  {
+    "name": "boatbug_ride",
+    "kind": "ride",
+    "scenes": [
+      "Bay_01",
+      "Bay_Fort_01",
+      "Bay_Island",
+      "Bay_Island_Clam",
+      "Bay_Island_Pillars",
+      "Bay_Island_Tavern",
+      "Bay_Island_Twins",
+      "Bay_Mansion",
+      "Bay_Open_Sea",
+      "Bay_Raft",
+      "Bay_Ship_Escape",
+      "Bay_Treasure_Island"
+    ],
+    "object": "Bay Boatbug Boat",
+    "fsm": "Control",
+    "start": [
+      "Row Anim Start",
+      "Fade Down",
+      "Fade Down First Blue Travel"
+    ],
+    "values": [],
+    "how": "ride",
+    "note": "Boatbug bay ferry travel between docks and islands; each player triggers their own departure and scene transition.",
     "follow": false
   }
 ]

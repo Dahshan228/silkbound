@@ -10,7 +10,11 @@ internal static class PerformWakes {
     /// <summary>Each: its room, the boss, the FSM and the state it waits in, the event that wakes it, the alert range
     /// its hero must be in and the radius the performance must reach (the boss's CheckHeroPerformanceRegionV2).</summary>
     public static readonly (string Scene, string Boss, string Fsm, string Waits, string Event, string Range, float Radius)[]
-        Wakes = [("Bone_15", "Skull King", "Behaviour", "State Check", "WAKE", "Wake Range", 4f)];
+        Wakes =
+        [
+            ("Bone_15", "Skull King", "Behaviour", "State Check", "WAKE", "Wake Range", 4f),
+            ("Bay_Island_Pillars", "Bay Gull Huge", "Control", "Rest", "WAKE", "WakeByNoise Range", 0f),
+        ];
 
     /// <summary>How often a game whose hero keeps performing tells the room again.</summary>
     public const float Every = 1f;

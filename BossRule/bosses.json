@@ -1429,5 +1429,393 @@
    "fsm": "Phase Control",
    "state": "Death Hit|Death Type|Start Death Sequence|Start Death Sequence Curse"
   }
+ },
+ {
+  "flag": "defeatedBayTownAssault",
+  "scene": "Bay_01",
+  "gate": "left1",
+  "boss": "Bay Pirate Boss",
+  "start": {
+   "kind": "battleScene",
+   "object": "Battle Scene"
+  },
+  "area": {
+   "kind": "trigger",
+   "object": "Battle Scene"
+  },
+  "needs": {
+   "UnlockedBaySubmersible": true,
+   "completedMemory_seafarer": true
+  },
+  "hp": 400,
+  "phases": []
+ },
+ {
+  "flag": "defeatedBlueAngel",
+  "scene": "Bay_Cave_10",
+  "gate": "right1",
+  "boss": "Blue Angel",
+  "start": {
+   "kind": "fsm",
+   "object": "Boss Scene",
+   "fsm": "Intro Sequence",
+   "state": "Unencountered",
+   "event": "HOOKED BOSS"
+  },
+  "area": {
+   "kind": "room"
+  },
+  "needs": {
+   "encounteredBlueAngel": false
+  },
+  "follow": {
+   "state": "Hooked Antic",
+   "from": "Unencountered"
+  },
+  "end": {
+   "object": "Boss Scene",
+   "fsm": "Intro Sequence",
+   "state": "Fade Arena Out",
+   "from": "Boss Entry"
+  },
+  "hp": 1750,
+  "phases": [
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "Double Heatseeker HP",
+    "value": 1662
+   },
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "Can Heal HP",
+    "value": 1574
+   },
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 1312
+   },
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "P3 HP",
+    "value": 875
+   },
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "P4 HP",
+    "value": 525
+   },
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "Final Floor HP",
+    "value": 350
+   }
+  ]
+ },
+ {
+  "flag": "defeatedBlueAngel",
+  "scene": "Bay_Cave_10",
+  "gate": "right1",
+  "boss": "Blue Angel",
+  "start": {
+   "kind": "fsm",
+   "object": "Boss Scene",
+   "fsm": "Intro Sequence",
+   "state": "Encountered",
+   "event": "ENTER"
+  },
+  "area": {
+   "kind": "room"
+  },
+  "needs": {
+   "encounteredBlueAngel": true
+  },
+  "follow": {
+   "state": "Encounter Capture",
+   "from": "Encountered"
+  },
+  "end": {
+   "object": "Boss Scene",
+   "fsm": "Intro Sequence",
+   "state": "Fade Arena Out",
+   "from": "Boss Entry"
+  },
+  "hp": 1750,
+  "phases": [
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "Double Heatseeker HP",
+    "value": 1662
+   },
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "Can Heal HP",
+    "value": 1574
+   },
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 1312
+   },
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "P3 HP",
+    "value": 875
+   },
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "P4 HP",
+    "value": 525
+   },
+   {
+    "object": "Blue Angel",
+    "fsm": "Control",
+    "var": "Final Floor HP",
+    "value": 350
+   }
+  ]
+ },
+ {
+  "flag": "defeatedKelpPirateCrew",
+  "scene": "Bay_Cave_11",
+  "gate": "left1",
+  "boss": "Bay Pirate Hulk Kelp Variant",
+  "start": {
+   "kind": "fsm",
+   "object": "Inspect Region",
+   "fsm": "Control",
+   "state": "Unencountered",
+   "event": "INTERACT"
+  },
+  "area": {
+   "kind": "trigger",
+   "object": "Battle Scene"
+  },
+  "needs": {
+   "encounteredKelpPirateCrew": false
+  },
+  "follow": {
+   "state": "Hornet Reach",
+   "from": "Unencountered"
+  },
+  "hp": 1100,
+  "phases": [
+   {
+    "object": "Bay Pirate Hulk Kelp Variant",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 1061
+   },
+   {
+    "object": "Bay Pirate Hulk Kelp Variant",
+    "fsm": "Control",
+    "var": "P3 HP",
+    "value": 550
+   }
+  ]
+ },
+ {
+  "flag": "defeatedKelpPirateCrew",
+  "scene": "Bay_Cave_11",
+  "gate": "left1",
+  "boss": "Bay Pirate Hulk Kelp Variant",
+  "start": {
+   "kind": "fsm",
+   "object": "Inspect Region",
+   "fsm": "Control",
+   "state": "Encountered",
+   "event": "REFIGHT"
+  },
+  "area": {
+   "kind": "trigger",
+   "object": "Battle Scene"
+  },
+  "needs": {
+   "encounteredKelpPirateCrew": true
+  },
+  "follow": {
+   "state": "Restart Battle",
+   "from": "Encountered"
+  },
+  "hp": 1100,
+  "phases": [
+   {
+    "object": "Bay Pirate Hulk Kelp Variant",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 1061
+   },
+   {
+    "object": "Bay Pirate Hulk Kelp Variant",
+    "fsm": "Control",
+    "var": "P3 HP",
+    "value": 550
+   }
+  ]
+ },
+ {
+  "flag": "silkbound:blueWhale",
+  "scene": "Bay_Island_Basement",
+  "gate": "left2",
+  "boss": "Head",
+  "start": {
+   "kind": "fsm",
+   "object": "Boss Scene",
+   "fsm": "Control",
+   "state": "Idle",
+   "event": "ENTER"
+  },
+  "area": {
+   "kind": "trigger",
+   "object": "Boss Scene"
+  },
+  "needs": {},
+  "hp": 950,
+  "phases": [
+   {
+    "object": "Head",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 475
+   }
+  ],
+  "end": {
+   "object": "Boss Scene",
+   "fsm": "Control",
+   "state": "End",
+   "from": "Idle|Setup|Battle Start"
+  },
+  "won": {
+   "object": "Head",
+   "fsm": "Control",
+   "state": "Death Hit|Death Steam|Death Explode|Dead"
+  }
+ },
+ {
+  "flag": "bayHugeGullChasedFromTavern",
+  "scene": "Bay_Island_Tavern",
+  "gate": "door_arriveByBoat",
+  "boss": "Bay Gull Huge",
+  "start": {
+   "kind": "fsm",
+   "object": "Bay Gull Huge",
+   "fsm": "Control",
+   "state": "Ruckus",
+   "event": "WAKE"
+  },
+  "area": {
+   "kind": "room"
+  },
+  "needs": {},
+  "hp": 1000,
+  "phases": [
+   {
+    "object": "Bay Gull Huge",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 800
+   },
+   {
+    "object": "Bay Gull Huge",
+    "fsm": "Control",
+    "var": "P3 HP",
+    "value": 550
+   },
+   {
+    "object": "Bay Gull Huge",
+    "fsm": "Control",
+    "var": "P4 HP",
+    "value": 300
+   }
+  ]
+ },
+ {
+  "flag": "defeatedBayGull",
+  "scene": "Bay_Island_Pillars",
+  "gate": "door_arriveByBoat",
+  "boss": "Bay Gull Huge",
+  "start": {
+   "kind": "fsm",
+   "object": "Bay Gull Huge",
+   "fsm": "Control",
+   "state": "Rest",
+   "event": "WAKE"
+  },
+  "area": {
+   "kind": "room"
+  },
+  "needs": {},
+  "hp": 1000,
+  "phases": [
+   {
+    "object": "Bay Gull Huge",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 800
+   },
+   {
+    "object": "Bay Gull Huge",
+    "fsm": "Control",
+    "var": "P3 HP",
+    "value": 550
+   },
+   {
+    "object": "Bay Gull Huge",
+    "fsm": "Control",
+    "var": "P4 HP",
+    "value": 300
+   }
+  ]
+ },
+ {
+  "flag": "silkbound:bayPirateBossFinal",
+  "scene": "Bay_Treasure_Island",
+  "gate": "door_arrive",
+  "boss": "Bay Pirate Boss",
+  "start": {
+   "kind": "fsm",
+   "object": "Final Intro NPC",
+   "fsm": "Control",
+   "state": "Idle",
+   "event": "CATCH"
+  },
+  "area": {
+   "kind": "trigger",
+   "object": "Final Intro NPC"
+  },
+  "needs": {
+   "upgradedSeafarerCrest": false
+  },
+  "hp": 1600,
+  "phases": [
+   {
+    "object": "Bay Pirate Boss",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 1280
+   },
+   {
+    "object": "Bay Pirate Boss",
+    "fsm": "Control",
+    "var": "P3 HP",
+    "value": 800
+   }
+  ],
+  "won": {
+   "object": "Bay Pirate Boss",
+   "fsm": "Control",
+   "state": "Final Death Stagger|Final Steam|Final Blow|Final Death Air|Final Death Land|Final Facing|Activate Final NPC"
+  }
  }
 ]

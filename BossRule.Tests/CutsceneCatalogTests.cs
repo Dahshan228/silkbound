@@ -10,7 +10,7 @@ public class CutsceneCatalogTests {
     [Fact]
     public void The_shipped_catalog_loads_every_cutscene_with_its_room_fsm_and_start() {
         var entries = CutsceneCatalog.Load(Shipped);
-        Assert.Equal(33, entries.Count);
+        Assert.Equal(37, entries.Count);
         Assert.Equal(entries.Count, entries.Select(e => e.Name).Distinct().Count());
         Assert.All(entries, e => Assert.True(e.Scenes.Count > 0 && e.Object != "" && e.Fsm != "" && e.Start.Count > 0, e.Name));
     }
@@ -54,10 +54,11 @@ public class CutsceneCatalogTests {
         Assert.Equal(new[] { "lost_lace_intro", "grand_mother_silk_challenge", "grand_mother_silk_intro", "grand_mother_silk_death",
                 "grand_mother_silk_cursed", "churchkeeper_intro", "greymoor_crash", "widow_intro", "shrine_silkspear",
                 "shrine_swift_step", "shrine_silk_charge", "shrine_thread_storm", "shrine_cling_grip", "crest_beast",
-                "crest_wanderer", "crest_reaper", "drifters_cloak", "charge_slash", "bellway_ride", "caravan_ride" },
+                "crest_wanderer", "crest_reaper", "crest_seafarer_bay02", "crest_seafarer", "drifters_cloak", "charge_slash",
+                "bellway_ride", "caravan_ride" },
             entries.Where(e => e.Follow).Select(e => e.Name));
         Assert.Equal(new[] { "Begin Battle", null, "Silk Enter", null, null, "End", null, "End", "Set Finished", "Set Finished", "Set Finished", "Set Finished",
-                "Set Finished", "End 2", "End 2", "End 2", "Talk End 3", "Down To Idle", null, null },
+                "Set Finished", "End 2", "End 2", "End 2", "End 2", "End 2", "Talk End 3", "Down To Idle", null, null },
             entries.Where(e => e.Follow).Select(e => e.Release));
         Assert.Null(CutsceneCatalog.Load("""[{"name": "a", "scenes": ["R"], "object": "O", "fsm": "F", "start": ["S"]}]""")[0].Release);
     }
