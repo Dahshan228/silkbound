@@ -85,15 +85,26 @@ internal static class EntityRegistry {
     /// purpose. Logged, so a scan of the new rooms lists what took this way.
     /// ponytail: a room's own enemies only; one a spawn makes still needs an entry (spawns follow a type's rules).
     /// </summary>
+    /// <summary>
+    /// Whether a thing can be fought: a HealthManager with health and a collider of its own for the hits. Not a prop
+    /// with a HealthManager (Bay_Fort_04's barnacle_hammocks: 0 health, no collider; copied, the joiner's copy shook
+    /// between its own sway and the host's angle).
+    /// ponytail: an enemy whose only body collider is on a child counts as none; it needs an entry (the unregistered scan lists it)
+    /// </summary>
+    private static bool IsFightable(GameObject gameObject) =>
+        gameObject.GetComponent<HealthManager>() is { hp: > 0 } && gameObject.GetComponent<Collider2D>();
+
     public static bool TryGetUnlisted(GameObject gameObject, [NotNullWhen(true)] out EntityRegistryEntry? entry) {
         entry = null;
-        if (!gameObject.GetComponent<HealthManager>() || !gameObject.GetComponent<PlayMakerFSM>()) return false;
+        if (!IsFightable(gameObject) || !gameObject.GetComponent<PlayMakerFSM>()) return false;
         foreach (var name in LeftUnshared) {
             if (gameObject.name.StartsWith(name, StringComparison.Ordinal)) return false;
         }
 
         for (var parent = gameObject.transform.parent; parent; parent = parent.parent) {
-            if (parent.GetComponent<HealthManager>() || TryGetEntry(Entries, parent.gameObject, out _)) return false;
+            // a part of an enemy (its own HealthManager under the enemy's) is the enemy's business; a prop holding enemies
+            // is not an enemy: Bay_Fort_04's pirates hang in barnacle_hammocks, whose HealthManager has no health
+            if (IsFightable(parent.gameObject) || TryGetEntry(Entries, parent.gameObject, out _)) return false;
         }
 
         Logger.Info($"Unlisted enemy shared: '{gameObject.name}'");
