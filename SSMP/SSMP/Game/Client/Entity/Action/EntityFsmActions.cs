@@ -345,6 +345,23 @@ internal static partial class EntityFsmActions {
     /// </summary>
     private static readonly Dictionary<Type, FieldInfo[]> AimFields = new();
 
+    private static void WriteVec2(EntityNetworkData data, Vector2 value) {
+        data.Packet.Write(value.x);
+        data.Packet.Write(value.y);
+    }
+
+    private static Vector2 ReadVec2(EntityNetworkData data) =>
+        new(data.Packet.ReadFloat(), data.Packet.ReadFloat());
+
+    private static void WriteVec3(EntityNetworkData data, Vector3 value) {
+        data.Packet.Write(value.x);
+        data.Packet.Write(value.y);
+        data.Packet.Write(value.z);
+    }
+
+    private static Vector3 ReadVec3(EntityNetworkData data) =>
+        new(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat());
+
     /// <summary>
     /// Whether an action acts on, follows or spawns at this game's hero (the FSM's Hero, or one of the hero's children
     /// such as its HeroBox). On the scene host that is the scene host's own hero, while in another player's game the
@@ -368,7 +385,8 @@ internal static partial class EntityFsmActions {
                 f.FieldType == typeof(FsmOwnerDefault) || f.FieldType == typeof(FsmEventTarget) ||
                 f.FieldType == typeof(FsmGameObject) &&
                 (spawns && f.Name == "spawnPoint" ||
-                 (type == typeof(SetPositionToObject) || type == typeof(SetPositionToObject2D)) && f.Name == "targetObject")
+                 (type == typeof(SetPositionToObject) || type == typeof(SetPositionToObject2D) ||
+                  type == typeof(SetPositionToObject2DV2)) && f.Name == "targetObject")
             ).ToArray();
             AimFields[type] = fields;
         }

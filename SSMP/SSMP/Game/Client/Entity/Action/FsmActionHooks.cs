@@ -35,6 +35,7 @@ internal static class FsmActionHooks {
     /// PlayAudioEventBase's, so each was sent twice and the second copy of a random sound picked its own clip).
     /// </summary>
     private static readonly HashSet<Type> HookedOnEnters;
+    private static readonly HashSet<Type> HookedOnUpdates;
     private static readonly HashSet<Type> GenericEntries = new();
     private static ILHook? _genericEntryHook;
 
@@ -47,6 +48,7 @@ internal static class FsmActionHooks {
         TypeEvents = new Dictionary<Type, FsmActionHook>();
         Hooks = new List<Hook>();
         HookedOnEnters = new HashSet<Type>();
+        HookedOnUpdates = new HashSet<Type>();
     }
 
     /// <summary>
@@ -79,8 +81,12 @@ internal static class FsmActionHooks {
 
             if (onEnterMethodInfo!.DeclaringType == typeof(FsmStateAction)) {
                 // (coop) FsmStateAction's own empty "OnEnter" is every such action's (SpawnObjectFromGlobalPoolOverTimeV2,
-                // the Rock Roller's trail of pops, has none), so its "OnUpdate" tells each state entry once instead
-                Hooks.Add(new Hook(type.GetMethod("OnUpdate")!, OnActionUpdated));
+                // the Rock Roller's trail of pops, has none), so its "OnUpdate" tells each state entry once instead.
+                // Deduplicate declaring types like OnEnter so exit-only actions sharing FsmStateAction.OnUpdate don't double-hook.
+                var onUpdateMethodInfo = type.GetMethod("OnUpdate")!;
+                if (HookedOnUpdates.Add(onUpdateMethodInfo.DeclaringType!)) {
+                    Hooks.Add(new Hook(onUpdateMethodInfo, OnActionUpdated));
+                }
             } else if (onEnterMethodInfo.DeclaringType!.IsGenericType) {
                 // Mono shares native code between reference-type instantiations. Detouring the
                 // SpriteRenderer specialization also intercepted the bench/UI animator specialization.

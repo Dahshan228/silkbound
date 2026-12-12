@@ -200,5 +200,76 @@ internal static partial class EntityFsmActions {
     private static bool GetNetworkDataFromAction(EntityNetworkData data, StopParticleEmitterOnExit action) => true;
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopParticleEmitterOnExit action) => Replay(action, exits: true);
 
+    private static bool CanReplayExternal(HutongGames.PlayMaker.Fsm fsm, FsmOwnerDefault targetField) {
+        var target = TargetOf(fsm, targetField);
+        return target != null && target != fsm.GameObject && !IsObjectInRegistry(target);
+    }
+
+    private static bool WriteAnimatedFloat(EntityNetworkData data, FsmStateAction action, FsmOwnerDefault targetField,
+        FsmFloat targetValue) {
+        if (!CanReplayExternal(action.Fsm, targetField)) {
+            return false;
+        }
+
+        data.Packet.Write(targetValue.IsNone ? 0f : targetValue.Value);
+        return true;
+    }
+
+    private static void ReplayAnimatedFloat(EntityNetworkData data, FsmStateAction action, FsmOwnerDefault targetField,
+        FsmFloat targetValue) {
+        var value = data.Packet.ReadFloat();
+        if (!CanReplayExternal(action.Fsm, targetField)) {
+            return;
+        }
+
+        if (targetValue.UseVariable) {
+            targetValue.Value = value;
+        }
+
+        Replay(action, exits: true);
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimateRotationToV2 action) =>
+        WriteAnimatedFloat(data, action, action.gameObject, action.toValue);
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimateRotationToV2 action) =>
+        ReplayAnimatedFloat(data, action, action.gameObject, action.toValue);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimateXPositionTo action) =>
+        WriteAnimatedFloat(data, action, action.GameObject, action.ToValue);
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimateXPositionTo action) =>
+        ReplayAnimatedFloat(data, action, action.GameObject, action.ToValue);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimateYPositionTo action) =>
+        WriteAnimatedFloat(data, action, action.GameObject, action.ToValue);
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimateYPositionTo action) =>
+        ReplayAnimatedFloat(data, action, action.GameObject, action.ToValue);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimateZPositionTo action) =>
+        WriteAnimatedFloat(data, action, action.GameObject, action.ToValue);
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimateZPositionTo action) =>
+        ReplayAnimatedFloat(data, action, action.GameObject, action.ToValue);
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimatePositionBy action) {
+        if (!CanReplayExternal(action.Fsm, action.gameObject)) {
+            return false;
+        }
+
+        WriteVec3(data, action.shiftBy.IsNone ? Vector3.zero : action.shiftBy.Value);
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimatePositionBy action) {
+        var shift = ReadVec3(data);
+        if (!CanReplayExternal(action.Fsm, action.gameObject)) {
+            return;
+        }
+
+        if (action.shiftBy.UseVariable) {
+            action.shiftBy.Value = shift;
+        }
+
+        Replay(action, exits: true);
+    }
+
     #endregion
 }

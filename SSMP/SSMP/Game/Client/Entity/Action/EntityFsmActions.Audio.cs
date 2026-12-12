@@ -536,6 +536,79 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region AudioStopV3
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioStopV3 action) {
+        data.Packet.Write(action.fadeTime.IsNone ? 0f : action.fadeTime.Value);
+        data.Packet.Write(!action.useRealtime.IsNone && action.useRealtime.Value);
+        data.Packet.Write(action.cancelOnEarlyExit);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioStopV3 action) {
+        var fade = data.Packet.ReadFloat();
+        var useRealtime = data.Packet.ReadBool();
+        var cancelOnEarlyExit = data.Packet.ReadBool();
+        var source = TargetOf(action.Fsm, action.gameObject)?.GetComponent<AudioSource>();
+        if (source == null) {
+            return;
+        }
+
+        if (fade < 0.01f || !source.isPlaying) {
+            source.Stop();
+            return;
+        }
+
+        EndFade(source);
+        var volume = source.volume;
+        var clip = source.clip;
+        Coroutine routine = null!;
+        routine = MonoBehaviourUtil.Instance.StartCoroutine(Fade());
+        PendingFades[source] = (routine, volume);
+
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            ExitAction = () => {
+                if (!PendingFades.TryGetValue(source, out var cur) || cur.Routine != routine) {
+                    return;
+                }
+
+                EndFade(source);
+                if (!cancelOnEarlyExit && source != null && (clip == null || source.clip == clip)) {
+                    source.Stop();
+                }
+            }
+        }.Register();
+
+        IEnumerator Fade() {
+            double Now() => useRealtime ? Time.realtimeSinceStartupAsDouble : Time.timeAsDouble;
+            var start = Now();
+            while (source != null && source.isPlaying && (clip == null || source.clip == clip) &&
+                   Now() < start + fade) {
+                var remaining = (float) (start + fade - Now()) / fade;
+                source.volume = volume * remaining * remaining;
+                yield return null;
+            }
+
+            if (source != null) {
+                if (clip == null || source.clip == clip) {
+                    source.Stop();
+                }
+
+                source.volume = volume;
+            }
+
+            if (PendingFades.TryGetValue(source, out var cur) && cur.Routine == routine) {
+                PendingFades.Remove(source);
+            }
+        }
+    }
+
+    #endregion
+
     #region AudioStopV2
 
     /// <summary>Builds network data from the FSM action.</summary>
