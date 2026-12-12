@@ -1,4 +1,4 @@
-// 60fps HTML5 Canvas embers replicating Hollow Knight: Silksong's rising angled sparks.
+// 60fps HTML5 Canvas ocean wind & sea-spray wisps matching Silksong: Sea of Sorrow (Bay_Style).
 (() => {
   const canvas = document.getElementById("embers-canvas");
   if (!canvas) return;
@@ -8,8 +8,8 @@
   let width = 0;
   let height = 0;
   let dpr = 1;
-  const embers = [];
-  const COUNT = 110;
+  const particles = [];
+  const COUNT = 105;
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -20,29 +20,29 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function spawn(randomY) {
+  function spawn(randomPos) {
     const isForeground = Math.random() < 0.42;
-    const speedY = isForeground ? 48 + Math.random() * 64 : 20 + Math.random() * 32;
-    const speedX = (isForeground ? 16 : 8) * (0.4 + Math.random() * 0.7) * (Math.random() < 0.8 ? 1 : -0.45);
+    const speedY = isForeground ? 26 + Math.random() * 38 : 12 + Math.random() * 20;
+    const speedX = (isForeground ? 26 : 14) + Math.random() * 28;
     return {
-      x: Math.random() * width,
-      y: randomY ? Math.random() * height : height + 12 + Math.random() * 60,
+      x: randomPos ? Math.random() * width : (Math.random() < 0.45 ? -24 : Math.random() * width),
+      y: randomPos ? Math.random() * height : height * (0.25 + Math.random() * 0.78),
       vy: -speedY,
       vx: speedX,
-      len: isForeground ? 9 + Math.random() * 16 : 5 + Math.random() * 8,
-      radius: isForeground ? 1.6 + Math.random() * 1.6 : 1.2 + Math.random() * 1.8,
-      alpha: isForeground ? 0.62 + Math.random() * 0.36 : 0.22 + Math.random() * 0.28,
+      len: isForeground ? 9 + Math.random() * 14 : 4 + Math.random() * 7,
+      radius: isForeground ? 1.5 + Math.random() * 1.4 : 1.3 + Math.random() * 1.9,
+      alpha: isForeground ? 0.46 + Math.random() * 0.34 : 0.16 + Math.random() * 0.24,
       phase: Math.random() * Math.PI * 2,
-      sway: 6 + Math.random() * 12,
+      sway: 6 + Math.random() * 11,
       fg: isForeground
     };
   }
 
   function init() {
     resize();
-    embers.length = 0;
+    particles.length = 0;
     for (let i = 0; i < COUNT; i++) {
-      embers.push(spawn(true));
+      particles.push(spawn(true));
     }
   }
 
@@ -56,42 +56,42 @@
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
-      for (let i = 0; i < embers.length; i++) {
-        const e = embers[i];
-        e.phase += dt * 1.6;
-        e.x += (e.vx + Math.sin(e.phase) * e.sway) * dt;
-        e.y += e.vy * dt;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.phase += dt * 1.45;
+        p.x += p.vx * dt;
+        p.y += (p.vy + Math.sin(p.phase) * p.sway) * dt;
 
-        if (e.y < -30 || e.x < -40 || e.x > width + 40) {
-          embers[i] = spawn(false);
+        if (p.y < -30 || p.x > width + 40) {
+          particles[i] = spawn(false);
           continue;
         }
 
-        const heightFade = Math.min(1, Math.max(0.08, 1.08 - (height - e.y) / (height * 1.15)));
-        const a = e.alpha * heightFade;
+        const heightFade = Math.min(1, Math.max(0.08, 1.08 - (height - p.y) / (height * 1.18)));
+        const a = p.alpha * heightFade;
 
-        const angle = Math.atan2(e.vy, e.vx);
+        const angle = Math.atan2(p.vy, p.vx);
         ctx.save();
-        ctx.translate(e.x, e.y);
+        ctx.translate(p.x, p.y);
         ctx.rotate(angle);
 
-        if (e.fg) {
-          const grad = ctx.createLinearGradient(-e.len, 0, e.len * 0.4, 0);
-          grad.addColorStop(0, `rgba(218, 72, 24, 0)`);
-          grad.addColorStop(0.55, `rgba(246, 124, 46, ${a * 0.85})`);
-          grad.addColorStop(1, `rgba(255, 206, 134, ${a})`);
+        if (p.fg) {
+          const grad = ctx.createLinearGradient(-p.len, 0, p.len * 0.4, 0);
+          grad.addColorStop(0, "rgba(73, 158, 163, 0)");
+          grad.addColorStop(0.55, `rgba(112, 202, 208, ${a * 0.85})`);
+          grad.addColorStop(1, `rgba(220, 248, 250, ${a})`);
           ctx.strokeStyle = grad;
-          ctx.lineWidth = e.radius;
+          ctx.lineWidth = p.radius;
           ctx.lineCap = "round";
           ctx.beginPath();
-          ctx.moveTo(-e.len, 0);
-          ctx.lineTo(e.len * 0.35, 0);
+          ctx.moveTo(-p.len, 0);
+          ctx.lineTo(p.len * 0.35, 0);
           ctx.stroke();
         } else {
-          const r = e.radius * 2.2;
+          const r = p.radius * 2.4;
           const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-          rg.addColorStop(0, `rgba(242, 108, 42, ${a})`);
-          rg.addColorStop(1, `rgba(180, 44, 18, 0)`);
+          rg.addColorStop(0, `rgba(128, 214, 220, ${a})`);
+          rg.addColorStop(1, "rgba(42, 118, 126, 0)");
           ctx.fillStyle = rg;
           ctx.beginPath();
           ctx.arc(0, 0, r, 0, Math.PI * 2);

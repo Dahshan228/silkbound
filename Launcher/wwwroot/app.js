@@ -264,7 +264,15 @@
               ${snap?.updateAvailable ? `<span class="pill pill-warn">Update Ready: ${escapeHtml(snap.latestRelease.version)}</span>` : ""}
             </div>
           </div>
-          <p class="hero-copy">Play Pharloom together from the opening to the credits — shared world progress, shared wallet and cocoons, scaled bosses, and synchronized Act 3 fights.</p>
+          <div class="hero-footer">
+            <p class="hero-copy">Play Pharloom together from the opening to the credits — shared world progress, shared wallet and cocoons, scaled bosses, and synchronized Act 3 fights.</p>
+            <button type="button" class="hero-support-btn" id="hero-support" title="Support on Ko-fi">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                <path d="M8 13.6C8 13.6 2.2 9.8 2.2 5.6C2.2 3.7 3.7 2.4 5.4 2.4C6.5 2.4 7.5 3 8 3.9C8.5 3 9.5 2.4 10.6 2.4C12.3 2.4 13.8 3.7 13.8 5.6C13.8 9.8 8 13.6 8 13.6Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+              </svg>
+              <span>Support on Ko-fi</span>
+            </button>
+          </div>
         </section>
 
         <div class="home-grid">
@@ -307,6 +315,7 @@
 
       document.getElementById("go-versions")?.addEventListener("click", () => { window.SilkAudio.pane(); state.tab = "versions"; render(); });
       document.getElementById("go-coop")?.addEventListener("click", () => { window.SilkAudio.pane(); state.tab = "coop"; render(); });
+      document.getElementById("hero-support")?.addEventListener("click", () => { window.SilkAudio.confirm(); post("openDonation"); });
 
       const chipsEl = document.getElementById("ver-chips");
       notes.forEach((n, idx) => {
@@ -545,7 +554,7 @@
         if (next) window.SilkAudio.cycle();
         post("saveSettings", { soundEnabled: next });
       });
-      addSettingChoice(rows, "Embers", snap?.settings?.embersEnabled !== false ? "On" : "Off", () => {
+      addSettingChoice(rows, "Sea Mist", snap?.settings?.embersEnabled !== false ? "On" : "Off", () => {
         const next = !(snap?.settings?.embersEnabled !== false);
         window.SilkEmbers.setEnabled(next);
         window.SilkAudio.cycle();
@@ -638,6 +647,11 @@
     });
   });
 
+  document.getElementById("btn-support")?.addEventListener("click", () => {
+    window.SilkAudio.confirm();
+    post("openDonation");
+  });
+
     els.btnVanilla.addEventListener("click", () => {
     window.SilkAudio.startGame();
     post("launch", { modded: false });
@@ -646,7 +660,7 @@
   // Delegated hover sound on interactive controls (matching Silksong MenuSelectable.OnSelect)
   let lastHoverTarget = null;
   document.addEventListener("mouseover", e => {
-    const target = e.target.closest(".rail-link, .ver-chip, .swatch-btn, .edition-tab, .btn-outline, .btn-vanilla, .btn-play, .menu-row:not(.static-row), .card-action");
+    const target = e.target.closest(".rail-link, .ver-chip, .swatch-btn, .edition-tab, .btn-outline, .btn-vanilla, .btn-play, .menu-row:not(.static-row), .card-action, .hero-support-btn");
     if (!target || target.disabled) {
       lastHoverTarget = null;
       return;
