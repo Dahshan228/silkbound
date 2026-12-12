@@ -28,7 +28,7 @@ for Silksong, and continues [Silksong Together](https://github.com/Ceplargo/Silk
 
 | Explore Pharloom together | Native multiplayer menus |
 |---|---|
-| ![Two players exploring Bellhart together on a shared save](docs/images/coop-bellhart.png) | ![In-game Multiplayer menu with name and dress colour](docs/images/multiplayer-menu.png) |
+| ![Two players arriving at Saltbreak Manor in the Sea of Sorrow on a shared save](docs/images/coop-saltbreak-manor.png) | ![In-game Multiplayer menu with name and dress colour](docs/images/multiplayer-menu.png) |
 
 <p align="center">
   <strong>Silkbound Launcher (Windows)</strong><br />
