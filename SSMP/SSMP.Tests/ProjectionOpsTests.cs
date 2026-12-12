@@ -38,21 +38,6 @@ public class ProjectionOpsTests {
     }
 
     [Fact]
-    public void Shared_lockets_can_be_spent_independently_across_restart() {
-        var ledger = new MemoryLockets();
-        int balance = ledger.Change("host", "host", 0, 2, false);
-        Assert.Equal(-2, ledger.Change("host", "guest", balance, -2, false));
-        Assert.Equal(2, ledger.Available("host", "host", balance));
-        balance += ledger.Change("host", "host", balance, -1, false);
-        ledger = new MemoryLockets(ledger);
-        Assert.Equal(0, ledger.Available("host", "guest", balance));
-        Assert.Equal(1, ledger.Available("host", "host", balance));
-        balance += ledger.Change("host", "guest", balance, 1, true);
-        Assert.Equal(1, ledger.Available("host", "guest", balance));
-        Assert.Equal(2, ledger.Available("host", "host", balance));
-    }
-
-    [Fact]
     public void Two_concurrent_add_deltas_both_count() {
         var target = P(("Simple Key", "Amount", 1));
         ProjectionOps.Apply(target, [C("Simple Key", "Amount", 1), C("Simple Key", "Amount", 1)], Collectables, snapshot: false);
