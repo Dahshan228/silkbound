@@ -741,6 +741,127 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region SetCorpsePrefab
+
+    private static bool CanSetCorpsePrefab(HutongGames.PlayMaker.Fsm fsm, FsmOwnerDefault targetField) {
+        var target = TargetOf(fsm, targetField);
+        if (target == null) {
+            return false;
+        }
+
+        var owner = fsm.GameObject;
+        // Unlike Replay's ActsBeyondOwner, never check corpsePrefab against EntityRegistry (corpse prefab names contain
+        // enemy names like "Corpse Bay Pirate Bomber SelfDestruct").
+        return owner == null || target == owner || target.transform.IsChildOf(owner.transform) ||
+               !IsObjectInRegistry(target);
+    }
+
+    private static void ApplyCorpsePrefab(HutongGames.PlayMaker.Fsm fsm, FsmOwnerDefault targetField,
+        FsmGameObject prefabField, bool? recyclable = null) {
+        if (!CanSetCorpsePrefab(fsm, targetField)) {
+            return;
+        }
+
+        var target = TargetOf(fsm, targetField);
+        var effects = target != null ? target.GetComponent<EnemyDeathEffects>() : null;
+        if (effects == null) {
+            return;
+        }
+
+        if (recyclable.HasValue) {
+            effects.IsCorpseRecyclable = recyclable.Value;
+        }
+
+        effects.CorpsePrefab = TargetOf(fsm, prefabField);
+    }
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetCorpsePrefab action) =>
+        CanSetCorpsePrefab(action.Fsm, action.target);
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetCorpsePrefab action) =>
+        ApplyCorpsePrefab(action.Fsm, action.target, action.corpsePrefab);
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetCorpsePrefabV2 action) {
+        if (!CanSetCorpsePrefab(action.Fsm, action.Target)) {
+            return false;
+        }
+
+        data.Packet.Write(action.IsCorpseRecyclable.Value);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetCorpsePrefabV2 action) =>
+        ApplyCorpsePrefab(action.Fsm, action.Target, action.CorpsePrefab, data.Packet.ReadBool());
+
+    #endregion
+
+    #region DoSurfaceWaterSplash
+
+    /// <summary>Builds network data from the FSM action: SplashSurface is filled by host triggers, so send its path.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, DoSurfaceWaterSplash action) {
+        var splasher = TargetOf(action.Fsm, action.Splasher);
+        var surface = TargetOf(action.Fsm, action.SplashSurface);
+        var region = surface != null ? surface.GetComponentInParent<SurfaceWaterRegion>() : null;
+        if (splasher == null || region == null) {
+            return false;
+        }
+
+        data.Packet.Write(PathOf(region.gameObject));
+        data.Packet.Write(region.gameObject.name);
+        data.Packet.Write((int) (DoSurfaceWaterSplash.SplashTypes) (object) action.SplashType.Value);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, DoSurfaceWaterSplash action) {
+        var path = data.Packet.ReadString();
+        var name = data.Packet.ReadString();
+        var splashType = (DoSurfaceWaterSplash.SplashTypes) data.Packet.ReadInt();
+        var splasher = TargetOf(action.Fsm, action.Splasher);
+        if (splasher == null) {
+            return;
+        }
+
+        var region = (!string.IsNullOrEmpty(path) ? FindByPath(path)?.GetComponent<SurfaceWaterRegion>() : null) ??
+                     ClosestWaterRegion(splasher.transform.position, name);
+        if (region == null) {
+            return;
+        }
+
+        switch (splashType) {
+            case DoSurfaceWaterSplash.SplashTypes.In:
+                region.DoSplashIn(splasher.transform, isBigSplash: false, playSound: true);
+                break;
+            case DoSurfaceWaterSplash.SplashTypes.Out:
+                region.DoSplashOut(splasher.transform, Vector2.zero, playSound: true);
+                break;
+        }
+    }
+
+    private static SurfaceWaterRegion? ClosestWaterRegion(Vector3 position, string name) {
+        SurfaceWaterRegion? best = null;
+        var bestExact = false;
+        var bestDistSq = float.PositiveInfinity;
+        foreach (var region in Object.FindObjectsByType<SurfaceWaterRegion>(FindObjectsInactive.Include,
+                     FindObjectsSortMode.None)) {
+            var exact = region.gameObject.name == name;
+            var distSq = (region.transform.position - position).sqrMagnitude;
+            if (best == null || (exact && !bestExact) || (exact == bestExact && distSq < bestDistSq)) {
+                best = region;
+                bestExact = exact;
+                bestDistSq = distSq;
+            }
+        }
+
+        return best;
+    }
+
+    #endregion
+
     #region SendEventToRegister
 
     /// <summary>The game's register of listeners per event (EventRegister._eventRegister), for a stage-only send.</summary>
@@ -751,15 +872,80 @@ internal static partial class EntityFsmActions {
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventToRegister action) =>
         RegisterEventRules.Replays(action.eventName.Value);
 
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventToRegister action) =>
+        SendRegisterEvent(action.eventName.Value);
+
+    /// <summary>Builds network data from the FSM action (<see cref="RegisterEventRules"/>).</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventToRegisterV2 action) =>
+        RegisterEventRules.Replays(action.EventName.Value);
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventToRegisterV2 action) =>
+        SendRegisterEvent(action.EventName.Value, TargetOf(action.Fsm, action.ExcludeTarget));
+
+    /// <summary>Builds network data from the FSM action (<see cref="RegisterEventRules"/>).</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventToRegisterOnExit action) =>
+        RegisterEventRules.Replays(action.EventName.Value);
+
+    /// <summary>Applies network data to the FSM action: sent when the scene host's FSM leaves the state.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventToRegisterOnExit action) {
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            ExitAction = () => {
+                if (action.Fsm == null || !action.Fsm.GameObject) {
+                    return;
+                }
+
+                SendRegisterEvent(action.EventName.Value, TargetOf(action.Fsm, action.ExcludeTarget));
+            }
+        }.Register();
+    }
+
+    /// <summary>Builds network data from the FSM action (<see cref="RegisterEventRules"/>).</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventToRegisterDelay action) {
+        if (!RegisterEventRules.Replays(action.EventName.Value)) {
+            return false;
+        }
+
+        data.Packet.Write(action.delay.IsNone ? 0f : action.delay.Value);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventToRegisterDelay action) {
+        var delay = data.Packet.ReadFloat();
+        var name = action.EventName.Value;
+        if (delay <= 0f) {
+            SendRegisterEvent(name, TargetOf(action.Fsm, action.ExcludeTarget));
+            return;
+        }
+
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(DelaySend())
+        }.Register();
+
+        IEnumerator DelaySend() {
+            yield return new WaitForSeconds(delay);
+            if (action.Fsm == null || !action.Fsm.GameObject) {
+                yield break;
+            }
+
+            SendRegisterEvent(name, TargetOf(action.Fsm, action.ExcludeTarget));
+        }
+    }
+
     /// <summary>
-    /// Applies network data to the FSM action: a proven event to every listener as before; (Silkbound 0.3.27) any other
-    /// to this game's stage listeners only: room objects that are no enemy (an enemy follows its own scene host, and a
-    /// listener may switch its FSM on) and not this game's hero or anything kept between rooms.
+    /// Delivers a proven event to every listener as before; (Silkbound 0.3.27) any other to this game's stage
+    /// listeners only: room objects that are no enemy (an enemy follows its own scene host, and a listener may switch
+    /// its FSM on) and not this game's hero or anything kept between rooms.
     /// </summary>
-    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventToRegister action) {
-        var name = action.eventName.Value;
+    private static void SendRegisterEvent(string name, GameObject? excludeTarget = null) {
         if (RegisterEventRules.ToEveryListener(name)) {
-            EventRegister.SendEvent(name);
+            EventRegister.SendEvent(name, excludeTarget);
             return;
         }
 
@@ -769,6 +955,7 @@ internal static partial class EntityFsmActions {
         foreach (var listener in new List<EventRegister>(listeners)) {  // a listener may unsubscribe as it receives
             if (listener == null) continue;
             var go = listener.gameObject;
+            if (excludeTarget != null && go == excludeTarget) continue;
             if (!go.scene.IsValid() || go.scene.name == "DontDestroyOnLoad") continue;
             if (hero != null && go.transform.IsChildOf(hero)) continue;
             if (InEntity(go.transform)) continue;

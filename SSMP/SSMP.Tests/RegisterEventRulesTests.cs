@@ -25,4 +25,12 @@ public class RegisterEventRulesTests {
         Assert.True(RegisterEventRules.Replays("THUMP"));
         Assert.True(RegisterEventRules.ToEveryListener("SPINNER MID DEATH"));
     }
+
+    [Fact]
+    public void Sea_of_sorrow_stage_and_submersible_events_reach_room_listeners() {
+        foreach (var name in new[] { "GULL SMASH START", "GULL SMASH END", "SUBS DEPART" }) {
+            Assert.True(RegisterEventRules.Replays(name));
+            Assert.False(RegisterEventRules.ToEveryListener(name));
+        }
+    }
 }

@@ -979,6 +979,454 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region SetPositionToObject2DV2
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetPositionToObject2DV2 action) {
+        var gameObject = TargetOf(action.Fsm, action.gameObject);
+        if (gameObject == null || gameObject == action.Fsm.GameObject || IsObjectInRegistry(gameObject)) {
+            return false;
+        }
+
+        var active = action.active.IsNone || action.active.Value;
+        if (!active && !action.everyFrame) {
+            return false;
+        }
+
+        var target = TargetOf(action.Fsm, action.targetObject);
+        var xOff = action.xOffset.IsNone ? 0f : action.xOffset.Value;
+        var yOff = action.yOffset.IsNone ? 0f : action.yOffset.Value;
+        var fallback = target != null
+            ? new Vector2(target.transform.position.x + xOff, target.transform.position.y + yOff)
+            : (Vector2) gameObject.transform.position;
+        data.Packet.Write(active);
+        data.Packet.Write(xOff);
+        data.Packet.Write(yOff);
+        WriteVec2(data, fallback);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetPositionToObject2DV2 action) {
+        var active = data.Packet.ReadBool();
+        var xOff = data.Packet.ReadFloat();
+        var yOff = data.Packet.ReadFloat();
+        var fallback = ReadVec2(data);
+        if (!active) {
+            return;
+        }
+
+        var gameObject = TargetOf(action.Fsm, action.gameObject);
+        if (gameObject == null || gameObject == action.Fsm.GameObject || IsObjectInRegistry(gameObject)) {
+            return;
+        }
+
+        Apply();
+        if (!action.everyFrame) {
+            return;
+        }
+
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Repeat())
+        }.Register();
+
+        void Apply() {
+            var target = TargetOf(action.Fsm, action.targetObject);
+            var pos = target != null
+                ? new Vector2(target.transform.position.x + xOff, target.transform.position.y + yOff)
+                : fallback;
+            gameObject.transform.position = new Vector3(pos.x, pos.y, gameObject.transform.position.z);
+        }
+
+        IEnumerator Repeat() {
+            while (gameObject != null) {
+                Apply();
+                yield return null;
+            }
+        }
+    }
+
+    #endregion
+
+    #region MatchScaleSignV2
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, MatchScaleSignV2 action) {
+        var target = TargetOf(action.Fsm, action.Target);
+        if (target == null || target == action.Fsm.GameObject || IsObjectInRegistry(target)) {
+            return false;
+        }
+
+        return TargetOf(action.Fsm, action.MatchTo) != null;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, MatchScaleSignV2 action) {
+        var target = TargetOf(action.Fsm, action.Target);
+        if (target == null || target == action.Fsm.GameObject || IsObjectInRegistry(target) ||
+            TargetOf(action.Fsm, action.MatchTo) == null) {
+            return;
+        }
+
+        action.OnEnter();
+        if (!action.EveryFrame) {
+            return;
+        }
+
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Repeat()),
+            ExitAction = () => {
+                if (action.Fsm != null) {
+                    action.Finish();
+                }
+            }
+        }.Register();
+
+        IEnumerator Repeat() {
+            while (action.Fsm != null && target != null) {
+                action.OnUpdate();
+                yield return null;
+            }
+        }
+    }
+
+    #endregion
+
+    #region SetPosition2d
+
+    private static bool GetPosition2dData(EntityNetworkData data, HutongGames.PlayMaker.Fsm fsm,
+        HutongGames.PlayMaker.FsmOwnerDefault targetField, HutongGames.PlayMaker.FsmVector2 vector,
+        HutongGames.PlayMaker.FsmFloat x, HutongGames.PlayMaker.FsmFloat y, Space space) {
+        var go = TargetOf(fsm, targetField);
+        if (go == null || go == fsm.GameObject || IsObjectInRegistry(go)) {
+            return false;
+        }
+
+        var tf = go.transform;
+        var pos = !vector.IsNone ? vector.Value : (Vector2) (space == Space.World ? tf.position : tf.localPosition);
+        if (!x.IsNone) pos.x = x.Value;
+        if (!y.IsNone) pos.y = y.Value;
+        WriteVec2(data, pos);
+        data.Packet.Write((int) space);
+        return true;
+    }
+
+    private static void ApplyPosition2dData(EntityNetworkData data, HutongGames.PlayMaker.Fsm fsm,
+        HutongGames.PlayMaker.FsmOwnerDefault targetField, string stateName, bool everyFrame) {
+        var pos = ReadVec2(data);
+        var space = (Space) data.Packet.ReadInt();
+        var go = TargetOf(fsm, targetField);
+        if (go == null || go == fsm.GameObject || IsObjectInRegistry(go)) {
+            return;
+        }
+
+        Apply();
+        if (!everyFrame) {
+            return;
+        }
+
+        new ActionInState {
+            Fsm = fsm,
+            StateName = stateName,
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Repeat())
+        }.Register();
+
+        void Apply() {
+            var tf = go.transform;
+            if (space == Space.World) {
+                tf.position = new Vector3(pos.x, pos.y, tf.position.z);
+            } else {
+                tf.localPosition = new Vector3(pos.x, pos.y, tf.localPosition.z);
+            }
+        }
+
+        IEnumerator Repeat() {
+            while (go != null) {
+                Apply();
+                yield return null;
+            }
+        }
+    }
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetPosition2d action) =>
+        GetPosition2dData(data, action.Fsm, action.gameObject, action.vector, action.x, action.y, action.space);
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetPosition2d action) =>
+        ApplyPosition2dData(data, action.Fsm, action.gameObject, action.State.Name, action.everyFrame);
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetPosition2D action) =>
+        GetPosition2dData(data, action.Fsm, action.GameObject, action.Vector, action.X, action.Y, action.Space);
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetPosition2D action) =>
+        ApplyPosition2dData(data, action.Fsm, action.GameObject, action.State.Name, action.EveryFrame);
+
+    #endregion
+
+    #region SetPositionDelay
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetPositionDelay action) {
+        var go = TargetOf(action.Fsm, action.gameObject);
+        if (go == null || go == action.Fsm.GameObject || IsObjectInRegistry(go)) {
+            return false;
+        }
+
+        var tf = go.transform;
+        var pos = !action.vector.IsNone ? action.vector.Value : (action.space == Space.World ? tf.position : tf.localPosition);
+        if (!action.x.IsNone) pos.x = action.x.Value;
+        if (!action.y.IsNone) pos.y = action.y.Value;
+        if (!action.z.IsNone) pos.z = action.z.Value;
+        WriteVec3(data, pos);
+        data.Packet.Write((int) action.space);
+        data.Packet.Write(action.delay.IsNone ? 0f : action.delay.Value);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetPositionDelay action) {
+        var pos = ReadVec3(data);
+        var space = (Space) data.Packet.ReadInt();
+        var delay = data.Packet.ReadFloat();
+        var go = TargetOf(action.Fsm, action.gameObject);
+        if (go == null || go == action.Fsm.GameObject || IsObjectInRegistry(go)) {
+            return;
+        }
+
+        if (delay <= 0f) {
+            Apply();
+            return;
+        }
+
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(DelayApply())
+        }.Register();
+
+        void Apply() {
+            if (go == null) return;
+            if (space == Space.World) go.transform.position = pos;
+            else go.transform.localPosition = pos;
+        }
+
+        IEnumerator DelayApply() {
+            yield return new WaitForSeconds(delay);
+            Apply();
+        }
+    }
+
+    #endregion
+
+    #region TranslateRandom
+
+    /// <summary>Builds network data from the FSM action: OnEnter already rolled the random translation on host.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, TranslateRandom action) {
+        var go = TargetOf(action.Fsm, action.gameObject);
+        if (go == null || go == action.Fsm.GameObject || IsObjectInRegistry(go)) {
+            return false;
+        }
+
+        WriteVec3(data, go.transform.position);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, TranslateRandom action) {
+        var pos = ReadVec3(data);
+        var go = TargetOf(action.Fsm, action.gameObject);
+        if (go == null || go == action.Fsm.GameObject || IsObjectInRegistry(go)) {
+            return;
+        }
+
+        go.transform.position = pos;
+    }
+
+    #endregion
+
+    #region ClampPosition
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, ClampPosition action) {
+        var go = TargetOf(action.Fsm, action.gameObject);
+        if (go == null || go == action.Fsm.GameObject || IsObjectInRegistry(go)) {
+            return false;
+        }
+
+        WriteOptFloat(data, action.minX);
+        WriteOptFloat(data, action.maxX);
+        WriteOptFloat(data, action.minY);
+        WriteOptFloat(data, action.maxY);
+        WriteOptFloat(data, action.minZ);
+        WriteOptFloat(data, action.maxZ);
+        data.Packet.Write((int) action.space);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, ClampPosition action) {
+        var minX = ReadOptFloat(data);
+        var maxX = ReadOptFloat(data);
+        var minY = ReadOptFloat(data);
+        var maxY = ReadOptFloat(data);
+        var minZ = ReadOptFloat(data);
+        var maxZ = ReadOptFloat(data);
+        var space = (Space) data.Packet.ReadInt();
+        var go = TargetOf(action.Fsm, action.gameObject);
+        if (go == null || go == action.Fsm.GameObject || IsObjectInRegistry(go)) {
+            return;
+        }
+
+        Apply();
+        if (!action.everyFrame) {
+            return;
+        }
+
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Repeat())
+        }.Register();
+
+        void Apply() {
+            var tf = go.transform;
+            var v = space == Space.World ? tf.position : tf.localPosition;
+            if (minX.HasValue) v.x = Mathf.Max(minX.Value, v.x);
+            if (maxX.HasValue) v.x = Mathf.Min(maxX.Value, v.x);
+            if (minY.HasValue) v.y = Mathf.Max(minY.Value, v.y);
+            if (maxY.HasValue) v.y = Mathf.Min(maxY.Value, v.y);
+            if (minZ.HasValue) v.z = Mathf.Max(minZ.Value, v.z);
+            if (maxZ.HasValue) v.z = Mathf.Min(maxZ.Value, v.z);
+            if (space == Space.World) tf.position = v;
+            else tf.localPosition = v;
+        }
+
+        IEnumerator Repeat() {
+            while (go != null) {
+                Apply();
+                yield return null;
+            }
+        }
+    }
+
+    private static void WriteOptFloat(EntityNetworkData data, HutongGames.PlayMaker.FsmFloat f) {
+        data.Packet.Write(!f.IsNone);
+        if (!f.IsNone) {
+            data.Packet.Write(f.Value);
+        }
+    }
+
+    private static float? ReadOptFloat(EntityNetworkData data) =>
+        data.Packet.ReadBool() ? data.Packet.ReadFloat() : null;
+
+    #endregion
+
+    #region RandomlyFlipScale
+
+    /// <summary>Builds network data from the FSM action: OnEnter already rolled the flip on host.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, HutongGames.PlayMaker.Actions.RandomlyFlipScale action) {
+        var go = TargetOf(action.Fsm, action.gameObject);
+        if (go == null || go == action.Fsm.GameObject || IsObjectInRegistry(go)) {
+            return false;
+        }
+
+        data.Packet.Write(go.transform.localScale.x);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, HutongGames.PlayMaker.Actions.RandomlyFlipScale action) {
+        var hostX = data.Packet.ReadFloat();
+        var go = TargetOf(action.Fsm, action.gameObject);
+        if (go == null || go == action.Fsm.GameObject || IsObjectInRegistry(go)) {
+            return;
+        }
+
+        var s = go.transform.localScale;
+        go.transform.localScale = new Vector3(hostX, s.y, s.z);
+    }
+
+    #endregion
+
+    #region SetScaleTemp
+
+    /// <summary>Builds network data from the FSM action: OnEnter already computed the target scale on host.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetScaleTemp action) {
+        var target = TargetOf(action.Fsm, action.Target);
+        if (target == null || target == action.Fsm.GameObject || IsObjectInRegistry(target)) {
+            return false;
+        }
+
+        WriteVec3(data, target.transform.localScale);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetScaleTemp action) {
+        var scale = ReadVec3(data);
+        var target = TargetOf(action.Fsm, action.Target);
+        if (target == null || target == action.Fsm.GameObject || IsObjectInRegistry(target)) {
+            return;
+        }
+
+        var initialScale = target.transform.localScale;
+        target.transform.localScale = scale;
+        RecycleResetHandler.Add(target, () => {
+            if (target != null) {
+                target.transform.localScale = initialScale;
+            }
+        });
+    }
+
+    #endregion
+
+    #region FollowTargetPosition
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FollowTargetPosition action) {
+        var target = TargetOf(action.Fsm, action.Target);
+        if (target == null || target == action.Fsm.GameObject || IsObjectInRegistry(target)) {
+            return false;
+        }
+
+        WriteVec2(data, action.FollowPos.IsNone ? (Vector2) target.transform.position : action.FollowPos.Value);
+        data.Packet.Write(action.LerpFactor.IsNone ? 0f : action.LerpFactor.Value);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FollowTargetPosition action) {
+        var followPos = ReadVec2(data);
+        var lerpFactor = data.Packet.ReadFloat();
+        var target = TargetOf(action.Fsm, action.Target);
+        if (target == null || target == action.Fsm.GameObject || IsObjectInRegistry(target)) {
+            return;
+        }
+
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Follow())
+        }.Register();
+
+        IEnumerator Follow() {
+            while (target != null) {
+                var pos = Vector2.Lerp(target.transform.position, followPos, lerpFactor);
+                target.transform.position = new Vector3(pos.x, pos.y, target.transform.position.z);
+                yield return null;
+            }
+        }
+    }
+
+    #endregion
+
     #region SetIsKinematic2d
 
     /// <summary>Builds network data from the FSM action.</summary>

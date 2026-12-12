@@ -14,6 +14,60 @@ using Random = UnityEngine.Random;
 namespace SSMP.Game.Client.Entity.Action;
 
 internal static partial class EntityFsmActions {
+    #region CreateEmptyObject
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, CreateEmptyObject action) {
+        var original = action.gameObject.Value;
+        if (original != null && EntityRegistry.TryGetEntry(original, out var minion) &&
+            EntitySpawnRules.Builds(minion.Type, original.name)) {
+            return false;
+        }
+
+        var spawn = TargetOf(action.Fsm, action.spawnPoint);
+        Vector3 position;
+        Vector3 eulerAngles;
+        if (spawn != null) {
+            position = spawn.transform.position;
+            if (!action.position.IsNone) {
+                position += action.position.Value;
+            }
+
+            eulerAngles = action.rotation.IsNone ? spawn.transform.eulerAngles : action.rotation.Value;
+        } else {
+            position = action.position.IsNone ? Vector3.zero : action.position.Value;
+            eulerAngles = action.rotation.IsNone ? Vector3.zero : action.rotation.Value;
+        }
+
+        WriteVec3(data, position);
+        WriteVec3(data, eulerAngles);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, CreateEmptyObject action) {
+        var position = ReadVec3(data);
+        var eulerAngles = ReadVec3(data);
+        var original = action.gameObject.Value;
+        if (original != null && EntityRegistry.TryGetEntry(original, out var minion) &&
+            EntitySpawnRules.Builds(minion.Type, original.name)) {
+            return;
+        }
+
+        var created = original != null ? Object.Instantiate(original) : new GameObject("EmptyObjectFromNull");
+        if (created == null) {
+            return;
+        }
+
+        created.transform.position = position;
+        created.transform.eulerAngles = eulerAngles;
+        if (action.storeObject != null && !action.storeObject.IsNone) {
+            action.storeObject.Value = created;
+        }
+    }
+
+    #endregion
+
     #region CreateObject
 
     /// <summary>Builds network data from the FSM action.</summary>
