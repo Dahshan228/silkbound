@@ -47,6 +47,9 @@ internal class NeedleStrike : DamageAnimationEffect {
     /// </summary>
     private static GameObject? _chargeSlashShaman;
 
+    /// <summary>(Silkbound 0.3.41) The local hero's Seafarer Needle Art (Sea of Sorrow).</summary>
+    private static GameObject? _chargeSlashSeafarer;
+
     /// <summary>
     /// Cached game object for the charge slash for Beast crest.
     /// </summary>
@@ -328,6 +331,25 @@ internal class NeedleStrike : DamageAnimationEffect {
                 strikeObj.SetActive(true);
             }, 0.2777778f);
 
+            strikeObj.DestroyAfterTime(5f);
+            return;
+        }
+
+        // (Silkbound 0.3.41) the Seafarer's Needle Art (Nail Arts' SF Attack turns it on with "Needle Art Attack")
+        if (crestType.IsSeafarer()) {
+            _chargeSlashSeafarer ??= _localAttacks.FindGameObjectInChildren("Charge Slash Seafarer");
+            if (_chargeSlashSeafarer == null) {
+                Logger.Warn("Could not find Charge Slash Seafarer in local attacks");
+                return;
+            }
+
+            var strikeObj = Object.Instantiate(_chargeSlashSeafarer, playerAttacks.transform);
+            strikeObj.layer = AttackLayer;
+            strikeObj.name = "Needle Strike (Seafarer)";
+
+            ModifyDamagingSlashObject(strikeObj.FindGameObjectInChildren("slash 01"), damage);
+
+            strikeObj.SetActive(true);
             strikeObj.DestroyAfterTime(5f);
             return;
         }

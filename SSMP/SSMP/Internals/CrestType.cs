@@ -1,4 +1,5 @@
 using System;
+using Logger = SSMP.Logging.Logger;
 
 namespace SSMP.Internals;
 
@@ -16,7 +17,10 @@ public enum CrestType : byte {
     Architect,
     Shaman,
     Cursed,
-    Cloakless
+    Cloakless,
+    // (Silkbound 0.3.41) Sea of Sorrow's crest and its upgrade
+    Seafarer,
+    SeafarerV2
 }
 
 /// <summary>
@@ -54,6 +58,10 @@ public static class CrestTypeExt {
                 return "Cursed";
             case CrestType.Cloakless:
                 return "Cloakless";
+            case CrestType.Seafarer:
+                return "Seafarer";
+            case CrestType.SeafarerV2:
+                return "Seafarer_v2";
             default:
                 throw new InvalidOperationException("Supplied CrestType does not exist!");
         }
@@ -90,8 +98,16 @@ public static class CrestTypeExt {
                 return CrestType.Cursed;
             case "Cloakless":
                 return CrestType.Cloakless;
+            case "Seafarer":
+                return CrestType.Seafarer;
+            case "Seafarer_v2":
+                return CrestType.SeafarerV2;
             default:
-                throw new InvalidOperationException($"Supplied crestType (\"{crestId}\") does not exist!");
+                // (Silkbound 0.3.41) a crest this build doesn't know (Sea of Sorrow's Seafarer threw here: its slashes
+                // and its crest change were never sent, so the other players saw no attacks and the old crest's
+                // sprites) is played as the Hunter crest rather than breaking every send that names the crest
+                Logger.Warn($"Unknown crest \"{crestId}\": shown as the Hunter crest");
+                return CrestType.Hunter;
         }
     }
 
@@ -103,5 +119,10 @@ public static class CrestTypeExt {
     /// <returns>True if the crest type is a Hunter crest, otherwise false.</returns>
     public static bool IsHunter(this CrestType crestType) {
         return crestType is CrestType.Hunter or CrestType.HunterV2 or CrestType.HunterV3;
+    }
+
+    /// <summary>(Silkbound 0.3.41) Whether the crest type is the Seafarer crest or its upgrade.</summary>
+    public static bool IsSeafarer(this CrestType crestType) {
+        return crestType is CrestType.Seafarer or CrestType.SeafarerV2;
     }
 }

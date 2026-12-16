@@ -28,8 +28,9 @@ internal abstract class SlashBase : ParryableEffect {
     /// Get animation effect info for slashes. Also used by <see cref="NeedleStrike"/>.
     /// </summary>
     /// <param name="repeat">(coop, 0.3.21) The hero's clip started again for the same attack: no new slash.</param>
+    /// <param name="heavyTear">(Silkbound 0.3.41) A Seafarer tear that rends (<see cref="SeafarerTear"/>).</param>
     /// <returns>A byte array containing effect info.</returns>
-    public static byte[] GetSlashEffectInfo(bool repeat = false) {
+    public static byte[] GetSlashEffectInfo(bool repeat = false, bool heavyTear = false) {
         var crestType = CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID);
         var slashEffects = new HashSet<SlashEffect>();
         if (crestType == CrestType.Beast && HeroController.instance.warriorState.IsInRageMode) {
@@ -50,6 +51,10 @@ internal abstract class SlashBase : ParryableEffect {
 
         if (repeat) {
             slashEffects.Add(SlashEffect.Repeat);
+        }
+
+        if (heavyTear) {
+            slashEffects.Add(SlashEffect.HeavyTear);
         }
 
         var packet = new Packet();
@@ -293,6 +298,10 @@ internal abstract class SlashBase : ParryableEffect {
                         );
                     case CrestType.Shaman:
                         return GetNailSlashInCrestObjectFromName(configGroup, "DownSlash");
+                    // (Silkbound 0.3.41) the Seafarer's down attack is its crest FSM's (SF DOWNSTAB), not a config one
+                    case CrestType.Seafarer:
+                    case CrestType.SeafarerV2:
+                        return GetNailSlashInCrestObjectFromName(configGroup, "Downstab");
                 }
 
                 break;
@@ -320,6 +329,11 @@ internal abstract class SlashBase : ParryableEffect {
                         configGroup,
                         "DashSlash"
                     );
+                }
+
+                // (Silkbound 0.3.41) the Seafarer's config has no DashStab: its dash attack is the crest's Dash Stab
+                if (crestType.IsSeafarer()) {
+                    return GetNailSlashInCrestObjectFromName(configGroup, "Dash Stab");
                 }
 
                 return GetPropertyFromConfigGroup<NailAttackBase>(
@@ -354,18 +368,19 @@ internal abstract class SlashBase : ParryableEffect {
         string animName
     ) {
         var animTriggerCounter = 0;
+        // (Silkbound 0.3.41) a Seafarer tear has no collider of its own (its damage goes to the hooked enemy)
         anim.AnimationEventTriggered = (_, _, _) => {
             ++animTriggerCounter;
-            if (animTriggerCounter == 1) {
+            if (animTriggerCounter == 1 && poly) {
                 poly.enabled = true;
             }
 
-            if (animTriggerCounter == 2) {
+            if (animTriggerCounter == 2 && poly) {
                 poly.enabled = false;
             }
         };
         anim.AnimationCompleted = (_, _) => {
-            poly.enabled = false;
+            if (poly) poly.enabled = false;
             mesh.enabled = false;
             anim.AnimationEventTriggered = null;
 
@@ -504,7 +519,7 @@ internal abstract class SlashBase : ParryableEffect {
     /// <param name="configGroup">The config group for the crest.</param>
     /// <param name="gameObjectName">The name of the game object that has the component.</param>
     /// <returns>A nullable NailSlash component.</returns>
-    private NailSlash? GetNailSlashInCrestObjectFromName(HeroController.ConfigGroup configGroup, string gameObjectName) {
+    protected NailSlash? GetNailSlashInCrestObjectFromName(HeroController.ConfigGroup configGroup, string gameObjectName) {
         var nailSlashObj = GetGameObjectInCrestObjectFromName(configGroup, gameObjectName);
         if (nailSlashObj == null) {
             return null;
@@ -519,7 +534,7 @@ internal abstract class SlashBase : ParryableEffect {
     /// <param name="configGroup">The config group for the crest.</param>
     /// <param name="gameObjectName">The name of the game object.</param>
     /// <returns>A nullable game object.</returns>
-    private GameObject? GetGameObjectInCrestObjectFromName(HeroController.ConfigGroup configGroup, string gameObjectName) {
+    protected GameObject? GetGameObjectInCrestObjectFromName(HeroController.ConfigGroup configGroup, string gameObjectName) {
         var normalSlash = configGroup.NormalSlash;
         if (normalSlash == null) {
             Logger.Error("NormalSlash in crest config group is null");
@@ -572,5 +587,7 @@ internal abstract class SlashBase : ParryableEffect {
         FlintslatePollip,
         /// <summary>(coop, 0.3.21) The hero's clip started again for the same attack: no new slash.</summary>
         Repeat,
+        /// <summary>(Silkbound 0.3.41) A Seafarer tear with its heavy rend (<see cref="SeafarerTear"/>).</summary>
+        HeavyTear,
     }
 }

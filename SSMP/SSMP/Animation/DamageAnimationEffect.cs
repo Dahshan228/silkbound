@@ -139,6 +139,12 @@ internal abstract class DamageAnimationEffect : AnimationEffect {
         // knocking back the local player when a remote player hits them
         target.AddComponentIfNotPresent<RemoteAttackComponent>();
 
+        // (Silkbound 0.3.41) a Seafarer slash's hook FSM sends SF HOOK to the hero of the game it hits in: a copied
+        // slash's hit must never pull this game's own hero to the other player's enemy
+        foreach (var fsm in target.GetComponentsInChildren<PlayMakerFSM>(true)) {
+            if (fsm.FsmName == "seafarer_slash_hook") UnityEngine.Object.DestroyImmediate(fsm);
+        }
+
         var damageEnemiesComponents = target.GetComponentsInChildren<DamageEnemies>(true);
 
         var tinks = RemoteTinks();

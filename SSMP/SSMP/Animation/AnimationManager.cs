@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Animation.Effects;
 using SSMP.Animation.Effects.Movement;
@@ -637,7 +638,20 @@ internal class AnimationManager {
         { "Tool Straight Pin ", AnimationClip.ToolStraightPin  },
         { "Tool Threefold Pin", AnimationClip.ToolThreefoldPin },
         { "Tool Long Pin", AnimationClip.ToolLongpin },
-        { "Tool Tacks", AnimationClip.ToolTacks }
+        { "Tool Tacks", AnimationClip.ToolTacks },
+
+        // (Silkbound 0.3.41) the Seafarer crest's (Sea of Sorrow) clips that come with a slash or bind effect; its
+        // other clips (hooks, antics, Hook Cancel) go by name (AnimationClip.ByName)
+        { "Downstab", AnimationClip.Downstab },
+        { "Downstab Tear", AnimationClip.DownstabTear },
+        { "Slash Tear", AnimationClip.SlashTear },
+        { "SlashAlt Tear", AnimationClip.SlashAltTear },
+        { "UpSlash Tear", AnimationClip.UpSlashTear },
+        { "Dash Attack Tear", AnimationClip.DashAttackTear },
+        { "Needle Art Attack", AnimationClip.NeedleArtAttack },
+        { "BindCharge Ground Alt", AnimationClip.BindChargeGroundAlt },
+        { "BindBurst Ground Alt", AnimationClip.BindBurstGroundAlt },
+        { "BindBurst Air Alt", AnimationClip.BindBurstAirAlt }
     };
 
     /// <summary>
@@ -694,6 +708,19 @@ internal class AnimationManager {
         { AnimationClip.ParryClash, new CrossStitch() },
         { AnimationClip.SilkBombAntic, new RuneRage { IsAntic = true } },
         { AnimationClip.SilkBossNeedleCast, new PaleNails { IsAntic = true } },
+
+        // (Silkbound 0.3.41) the Seafarer crest (Sea of Sorrow): its down attack, its tears (a hooked enemy torn, the
+        // heavy one with its rend), its Needle Art and its every-other bind's Alt clips
+        { AnimationClip.Downstab, new Slash(SlashBase.SlashType.Down) },
+        { AnimationClip.DownstabTear, new SeafarerTear(SlashBase.SlashType.Down, "Downstab Tear") },
+        { AnimationClip.SlashTear, new SeafarerTear(SlashBase.SlashType.Normal, "Slash Tear") },
+        { AnimationClip.SlashAltTear, new SeafarerTear(SlashBase.SlashType.NormalAlt, "AltSlash Tear") },
+        { AnimationClip.UpSlashTear, new SeafarerTear(SlashBase.SlashType.Up, "UpSlash Tear") },
+        { AnimationClip.DashAttackTear, new SeafarerTear(SlashBase.SlashType.Dash, "Dash Attack Tear") },
+        { AnimationClip.NeedleArtAttack, new NeedleStrike(false) },
+        { AnimationClip.BindChargeGroundAlt, new Bind() },
+        { AnimationClip.BindBurstGroundAlt, BindBurst.Instance },
+        { AnimationClip.BindBurstAirAlt, BindBurst.Instance },
     };
 
     private static readonly Dictionary<AnimationClip, IAnimationEffect> SubAnimationEffects = new() {
@@ -950,7 +977,13 @@ internal class AnimationManager {
     /// <param name="effectInfo">A byte array containing effect info for the animation.</param>
     public void OnPlayerAnimationUpdate(ushort id, int clipId, int frame, byte[]? effectInfo) {
         var crestType = _playerManager.GetPlayerCrestType(id);
-        
+
+        // (Silkbound 0.3.41) a clip the table doesn't name comes with its name (no effect of its own)
+        if (clipId == (int) AnimationClip.ByName) {
+            if (effectInfo is { Length: > 0 }) UpdatePlayerAnimation(id, clipId, frame, crestType, Encoding.UTF8.GetString(effectInfo));
+            return;
+        }
+
         UpdatePlayerAnimation(id, clipId, frame, crestType);
 
         var animationClip = (AnimationClip) clipId;
@@ -996,7 +1029,8 @@ internal class AnimationManager {
     /// <param name="clipId">The ID of the animation clip.</param>
     /// <param name="frame">The frame that the animation should play from.</param>
     /// <param name="crestType">The type of crest the player is using.</param>
-    public void UpdatePlayerAnimation(ushort id, int clipId, int frame, CrestType crestType) {
+    /// <param name="byName">(Silkbound 0.3.41) The clip's name, for <see cref="AnimationClip.ByName"/>.</param>
+    public void UpdatePlayerAnimation(ushort id, int clipId, int frame, CrestType crestType, string? byName = null) {
         var playerObject = _playerManager.GetPlayerObject(id);
         if (!playerObject) {
             // Logger.Get().Warn(this, $"Tried to update animation, but there was not matching player object for ID {id}");
@@ -1012,7 +1046,7 @@ internal class AnimationManager {
             return;
         }
 
-        if (!ClipEnumNames.ContainsSecond(animationClip)) {
+        if (animationClip != AnimationClip.ByName && !ClipEnumNames.ContainsSecond(animationClip)) {
             // This happens when we send custom clips, that can't be played by the sprite animator, so for now we
             // don't log it. This warning might be useful if we seem to be missing animations from the Knights
             // sprite animator.
@@ -1021,7 +1055,7 @@ internal class AnimationManager {
             return;
         }
 
-        var clipName = ClipEnumNames[animationClip];
+        var clipName = animationClip == AnimationClip.ByName ? byName : ClipEnumNames[animationClip];
         if (clipName == null) {
             Logger.Warn($"Clip name was null after lookup in {nameof(ClipEnumNames)}");
             return;
@@ -1184,7 +1218,12 @@ internal class AnimationManager {
         }
 
         if (!ClipEnumNames.ContainsFirst(clip.name)) {
-            Logger.Warn($"Player sprite animator played unknown clip, name: {clip.name}");
+            // (Silkbound 0.3.41) by name: the other games play it from the same libraries (the table names 538 of the
+            // hero's clips; 1.1's Seafarer hooks, the Bay ship escape, Sit Look Left Idle and more were never sent)
+            var name = Encoding.UTF8.GetBytes(clip.name);
+            if (name.Length <= byte.MaxValue) _netClient.UpdateManager.UpdatePlayerAnimation(AnimationClip.ByName, 0, name);
+            if (_debugLogAnimations) Logger.Info($"  Sending animation by name: {clip.name}");
+            _lastAnimationClip = clip.name;
             return;
         }
 

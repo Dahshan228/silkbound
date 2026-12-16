@@ -813,5 +813,21 @@ internal enum AnimationClip {
     // (coop) a hero's dirt fall from a dusty platform, sent by its game with the platform's place (DustLand)
     DustLand,
     // (coop) a hero's nail spark on a wall, sent by its game with the spark's place and turn (NailWallSpark)
-    NailWallSpark
+    NailWallSpark,
+
+    // (Silkbound 0.3.41) a hero clip the table above doesn't name, sent with its name as the effect info: the other
+    // game plays it by name from the same libraries (Sea of Sorrow's Seafarer hooks, the Bay ship escape, ...)
+    ByName,
+
+    // (Silkbound 0.3.41) the Seafarer crest's attacks that make a slash at the copy (Sea of Sorrow)
+    Downstab,
+    DownstabTear,
+    SlashTear,
+    SlashAltTear,
+    UpSlashTear,
+    DashAttackTear,
+    NeedleArtAttack,
+    BindChargeGroundAlt,
+    BindBurstGroundAlt,
+    BindBurstAirAlt
 }
