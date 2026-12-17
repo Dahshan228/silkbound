@@ -127,6 +127,10 @@ public class BossRulePlugin : BaseUnityPlugin {
         WorldRumbles.Apply(harmony);
         harmony.Patch(AccessTools.Method(typeof(ActivateRandomChildrenTimer), "Routine"),
             prefix: new HarmonyMethod(typeof(RandomChildren), nameof(RandomChildren.RoutinePrefix)));
+        // (0.3.41) a copied slash is gone after its swing; grass it touched in its last frame reacts a frame later
+        // (GrassWind.DelayReact) to the gone collider, which threw: no reaction then (the game's slashes are never gone)
+        harmony.Patch(AccessTools.Method(typeof(GrassBehaviour), nameof(GrassBehaviour.WindReact)),
+            prefix: new HarmonyMethod(typeof(BossRulePlugin), nameof(GoneColliderPrefix)));
         SharedCocoon.Apply(harmony);
         DialogueOverlay.Make();
         // SSMP's two copy dispatchers: a mark's record has the last 10 s of copied actions
@@ -153,4 +157,6 @@ public class BossRulePlugin : BaseUnityPlugin {
         GreetingFollow.Tick();
         FightFollow.Tick();
     }
+
+    private static bool GoneColliderPrefix(UnityEngine.Collider2D collision) => collision;
 }
