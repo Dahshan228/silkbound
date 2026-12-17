@@ -45,6 +45,7 @@
         <Compile Include="..\BossRule\QuestRewards.cs" Link="QuestRewards.cs"/>
         <Compile Include="..\BossRule\GreetingRule.cs" Link="GreetingRule.cs"/>
         <Compile Include="..\BossRule\FightRule.cs" Link="FightRule.cs"/>
+    <Compile Include="..\BossRule\LureRule.cs" Link="LureRule.cs"/>
     </ItemGroup>
 
     <ItemGroup>
