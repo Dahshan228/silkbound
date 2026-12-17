@@ -142,29 +142,24 @@ internal class SkinManager {
     }
 
     /// <summary>
-    /// (Silkbound) The dress colour on every material the hero's sprites draw with (a remote player's are its own copies,
-    /// PlayerManager.MakeUniqueSpriteAnimator): the hero shader's hue shift, or none for the game's own red.
+    /// (Silkbound) The dress colour on the hero's sprite: the hero shader's hue shift, or none for the game's own red.
+    /// Set on the sprite (tk2dSprite.EnableKeyword/SetFloat, as the game recolours its clockwork hatchlings), which
+    /// gives every material it draws with an instance of its own: a crest's moves draw from that crest's own library
+    /// (the Reaper's, the Wanderer's, the Seafarer's slashes), whose materials a hue set on the hero library's materials
+    /// never reached, so the dress turned red for each of those moves and back after (user, 2026-12-17).
     /// </summary>
     private static void SetDressHue(tk2dSpriteAnimator spriteAnimator, float? hue) {
-        var materials = new HashSet<Material>();
-        foreach (var clip in spriteAnimator.Library.clips) {
-            if (clip?.frames == null) continue;
-            foreach (var frame in clip.frames) {
-                if (frame?.spriteCollection is not { } collection) continue;
-                // the drawn ones are the instances when the collection makes them (needMaterialInstance)
-                foreach (var material in (collection.materials ?? []).Concat(collection.materialInsts ?? [])) {
-                    if (material != null) materials.Add(material);
-                }
-            }
+        if (spriteAnimator.GetComponent<tk2dSprite>() is not { } sprite) return;
+        // a player object not drawn yet has no collection, and the sprite's material update needs one: it threw there, the
+        // dress never took, and the other player kept the copy of this game's own hero material (this player's colour)
+        if (sprite.Collection == null && spriteAnimator.Library?.GetClipByName("Idle")?.frames is [{ } first, ..]) {
+            sprite.SetSprite(first.spriteCollection, first.spriteId);
         }
-
-        foreach (var material in materials) {
-            if (hue is { } shift) {
-                material.EnableKeyword("CAN_HUESHIFT");
-                material.SetFloat(HueShiftId, shift);
-            } else {
-                material.DisableKeyword("CAN_HUESHIFT");
-            }
+        if (hue is { } shift) {
+            sprite.SetFloat(HueShiftId, shift);
+            sprite.EnableKeyword("CAN_HUESHIFT");
+        } else {
+            sprite.DisableKeyword("CAN_HUESHIFT");
         }
     }
 

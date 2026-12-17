@@ -22,6 +22,9 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **A hidden Hornet stays hidden for your friend.** When the game swaps your Hornet for a stand-in (a crest shrine, the
   tied-up Hornet, arriving by boat), your friend no longer sees a second Hornet standing next to it.
 - **The flea caravan's ride shows in Greymoor and at the Judge's arena too**, not only the first time.
+- **Your dress colour stays on through every crest's moves.** With any crest but the Hunter's, your slashes and the
+  crest's own moves flashed Hornet's red and back, on your own screen and your friend's. A friend who had just come in
+  could also show in your colour instead of theirs until they moved.
 
 ## 0.3.41
 
