@@ -35,4 +35,12 @@ internal static class CutsceneCatalog {
     /// <summary>The entries that play in a room.</summary>
     public static IEnumerable<CutsceneEntry> InRoom(IEnumerable<CutsceneEntry> entries, string scene) =>
         entries.Where(e => e.Scenes.Contains(scene));
+
+    /// <summary>
+    /// (Silkbound) Whether an object's path in its room (from the room's root) is the entry's: the same, or ending in
+    /// it after a '/' (a room may hold the object deeper than another room does: Bay_02's trap shrine under Chapel
+    /// States, Treasure Island's under the Pirate Boss).
+    /// </summary>
+    public static bool PathMatches(string path, string entryObject) =>
+        path == entryObject || path.EndsWith("/" + entryObject, System.StringComparison.Ordinal);
 }

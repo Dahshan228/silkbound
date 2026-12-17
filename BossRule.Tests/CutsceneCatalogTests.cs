@@ -15,6 +15,17 @@ public class CutsceneCatalogTests {
         Assert.All(entries, e => Assert.True(e.Scenes.Count > 0 && e.Object != "" && e.Fsm != "" && e.Start.Count > 0, e.Name));
     }
 
+    // Bay_02's trap shrine is Chapel States/Present/Crest Get Shrine, its entry Present/Crest Get Shrine: an exact path
+    // only, and no game followed the DLC's opening (2026-12-17)
+    [Fact]
+    public void An_entry_path_finds_the_object_under_any_parents_but_not_a_lookalike_name() {
+        Assert.True(CutsceneCatalog.PathMatches("Present/Crest Get Shrine", "Present/Crest Get Shrine"));
+        Assert.True(CutsceneCatalog.PathMatches("Chapel States/Present/Crest Get Shrine", "Present/Crest Get Shrine"));
+        Assert.True(CutsceneCatalog.PathMatches("Boss Scene/Bay Pirate Boss/Crest Get Shrine", "Crest Get Shrine"));
+        Assert.False(CutsceneCatalog.PathMatches("Chapel States/Old Present/Crest Get Shrine", "Present/Crest Get Shrine"));
+        Assert.False(CutsceneCatalog.PathMatches("Other/Crest Get Shrine", "Present/Crest Get Shrine"));
+    }
+
     [Fact]
     public void An_entry_is_followed_unless_it_says_not() {
         var entries = CutsceneCatalog.Load(

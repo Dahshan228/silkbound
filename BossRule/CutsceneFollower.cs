@@ -298,13 +298,28 @@ internal sealed class CutsceneFollower {
         Debug.Log($"[BossRule] The cutscene {entry.Name} gives the hero back at {at}");
     }
 
-    /// <summary>The entry's FSM on the object at its path in this room, an active one first.</summary>
+    /// <summary>
+    /// The entry's FSM on the object at its path in this room, an active one first. (Silkbound) The path may be the
+    /// object's last part only (<see cref="CutsceneCatalog.PathMatches"/>): Bay_02's trap shrine sits under Chapel States, its
+    /// entry said Present/Crest Get Shrine, and no game ever followed the DLC's opening. An enemy copy's part is never
+    /// the room's own (<see cref="Watched.Part"/> finds that one).
+    /// </summary>
     private static PlayMakerFSM? Find(CutsceneEntry entry) {
         var name = entry.Object.Substring(entry.Object.LastIndexOf('/') + 1);
         return UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-            .Where(f => f.FsmName == entry.Fsm && f.gameObject.name == name && PathOf(f.transform) == entry.Object)
-            .OrderByDescending(f => f.gameObject.activeInHierarchy)
+            .Where(f => f.FsmName == entry.Fsm && f.gameObject.name == name && !InCopy(f.transform) &&
+                        CutsceneCatalog.PathMatches(PathOf(f.transform), entry.Object))
+            .OrderByDescending(f => PathOf(f.transform) == entry.Object)
+            .ThenByDescending(f => f.gameObject.activeInHierarchy)
             .FirstOrDefault();
+    }
+
+    /// <summary>Whether the object is (in) an enemy's copy SSMP made.</summary>
+    private static bool InCopy(Transform t) {
+        for (; t != null; t = t.parent) {
+            if (SSMP.Game.Client.Entity.Entity.OriginalOf(t.gameObject) != null) return true;
+        }
+        return false;
     }
 
     private static string PathOf(Transform t) => t.parent == null ? t.name : PathOf(t.parent) + "/" + t.name;
