@@ -148,6 +148,13 @@ internal class SaveManager {
     /// </summary>
     private Hook? _resetSemiHook;
 
+    /// <summary>The hooks on a saved object's start (<see cref="LookAfterBool"/>, <see cref="LookAfterInt"/>).</summary>
+    private Hook? _boolStartHook, _intStartHook;
+
+    private delegate bool OrigTryGetBool(PersistentBoolItem self, ref PersistentItemData<bool> data);
+
+    private delegate bool OrigTryGetInt(PersistentIntItem self, ref PersistentItemData<int> data);
+
     /// <summary>(coop, 0.3.21) The game whose room saves send a shared enemy id's death (<see cref="OnRoomSaved"/>).
     /// </summary>
     private global::GameManager? _roomSaves;
@@ -283,6 +290,13 @@ internal class SaveManager {
         } catch (Exception e) {
             Logger.Error($"Could not hook the game's semi-persistent reset, a death or bench resets this game only:\n{e}");
         }
+        try {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            _boolStartHook ??= new Hook(typeof(PersistentBoolItem).GetMethod("TryGetValue", flags)!, LookAfterBool);
+            _intStartHook ??= new Hook(typeof(PersistentIntItem).GetMethod("TryGetValue", flags)!, LookAfterInt);
+        } catch (Exception e) {
+            Logger.Error($"Could not hook saved objects' start, one switched on is looked for within 0.5 s:\n{e}");
+        }
         MonoBehaviourUtil.Instance.OnUpdateEvent += ClaimHooks.OnUpdate;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePlayerData;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePersistents;
@@ -307,6 +321,10 @@ internal class SaveManager {
         _saveGameHook = null;
         _resetSemiHook?.Dispose();
         _resetSemiHook = null;
+        _boolStartHook?.Dispose();
+        _boolStartHook = null;
+        _intStartHook?.Dispose();
+        _intStartHook = null;
         if (_roomSaves != null) _roomSaves.SavePersistentObjects -= OnRoomSaved;
         _roomSaves = null;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdatePlayerData;
@@ -1081,6 +1099,22 @@ internal class SaveManager {
     [MethodImpl(MethodImplOptions.NoInlining)] // a check's twin switches it off with a patch
     private static bool TracksLateItems() => true;
 
+    /// <summary>
+    /// A saved object starts (its Start reads its stored value here, as does the PreSetup that loads an arrived one):
+    /// the next update looks for it, not the half-second one. Switched on and changed in between (an enemy brought out
+    /// and killed at once), its first look found the change already made and took it for its value: never sent.
+    /// </summary>
+    private bool LookAfterBool(OrigTryGetBool orig, PersistentBoolItem self, ref PersistentItemData<bool> data) {
+        _nextPersistentLook = 0;
+        return orig(self, ref data);
+    }
+
+    /// <inheritdoc cref="LookAfterBool"/>
+    private bool LookAfterInt(OrigTryGetInt orig, PersistentIntItem self, ref PersistentItemData<int> data) {
+        _nextPersistentLook = 0;
+        return orig(self, ref data);
+    }
+
     /// <summary>(coop, 0.3.21) Whether an enemy another game killed keeps its arrived death in this game's save. Not
     /// inlined: the enemy sweep's twin (--skip-save) skips it.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -1299,7 +1333,8 @@ internal class SaveManager {
         // A saved object the story brings out after the room loaded (Bonetown's Fixer Pilgrim and its talk count) is
         // watched from then on, or its changes never reach the other players. It is looked for after the compare above,
         // so its first compare comes a frame later, once its Start has loaded its saved value: switched on in this
-        // frame, it still holds its default, which would go out as a change.
+        // frame, it still holds its default, which would go out as a change. A saved object's start makes it due at
+        // once (LookAfterBool); the half-second look is left for what has no such start (geo rocks).
         if (TracksLateItems() && Time.unscaledTime >= _nextPersistentLook) {
             _nextPersistentLook = Time.unscaledTime + 0.5f;
             WatchPersistents(_persistentScene);
