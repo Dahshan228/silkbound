@@ -830,7 +830,7 @@
       "Greymoor_08",
       "Coral_Judge_Arena"
     ],
-    "object": "Black Thread States Thread Only Variant/Normal World/Caravan",
+    "object": "Caravan",
     "fsm": "Quest End Sequence",
     "start": [
       "Travel",
@@ -853,7 +853,7 @@
       "CaravanTroupeLocation": "Bone"
     },
     "how": "event",
-    "note": "The flea caravan moves on with the hero inside (Room_Caravan_Interior_Travel). A new game's caravan is at Bone_10 (CaravanTroupeLocation Bone), first here. The troupe leader's travel yes sends QUEST END TRAVEL straight to its Quest End Sequence (SendEventByNameV2), so the probe sends it there. (0.3.21) The other games keep their heroes and play what the room shows of each state told (its register events: the flea music and sounds stop; its sound), and the caravan's children go off at Sound With or Sound Without, as its own Disable does; following its states would fade their screens and change their room.",
+    "note": "The flea caravan moves on with the hero inside (Room_Caravan_Interior_Travel). (Silkbound) Its object is Caravan under any parents: Bone_10 holds it at Black Thread States Thread Only Variant/Normal World/Caravan, Coral_Judge_Arena at Caravan_Set/Caravan, Greymoor_08 at the root of its loaded Greymoor_08_caravan; the longer path never matched the last two, so a ride there went unfollowed. A new game's caravan is at Bone_10 (CaravanTroupeLocation Bone), first here. The troupe leader's travel yes sends QUEST END TRAVEL straight to its Quest End Sequence (SendEventByNameV2), so the probe sends it there. (0.3.21) The other games keep their heroes and play what the room shows of each state told (its register events: the flea music and sounds stop; its sound), and the caravan's children go off at Sound With or Sound Without, as its own Disable does; following its states would fade their screens and change their room.",
     "probe": {
       "event": "QUEST END TRAVEL",
       "direct": true,
@@ -910,19 +910,18 @@
       "Bay_Mansion",
       "Bay_Open_Sea",
       "Bay_Raft",
-      "Bay_Ship_Escape",
       "Bay_Treasure_Island"
     ],
     "object": "Bay Boatbug Boat",
     "fsm": "Control",
     "start": [
-      "Row Anim Start",
       "Fade Down",
-      "Fade Down First Blue Travel"
+      "Fade Down First Blue Travel",
+      "Return Call"
     ],
     "values": [],
     "how": "ride",
-    "note": "Boatbug bay ferry travel between docks and islands; each player triggers their own departure and scene transition.",
+    "note": "The boatbug ferry between the town dock (Bay Boatbug Shop) and the islands (Bay Boatbug Boat). Not followed here: BoatRides takes the whole room along on a trip one player sets off (the user's call, 2026-12-17), from these departure states. Its island boats exist only until the submersible is unlocked (bay_travel_boat: DeactivateIfPlayerdataTrue UnlockedBaySubmersible).",
     "follow": false
   }
 ]

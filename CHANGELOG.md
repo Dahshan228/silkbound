@@ -14,6 +14,14 @@ What changed in each Silkbound release, newest first. Silkbound continues
   the boss died, taking its corpse with it (the Grey Warrior's, for one).
 - **Things that appear mid-room and change at once are shared**, such as an enemy brought out and killed straight
   away; before, that change could stay in one game.
+- **The Sea of Sorrow's opening plays for everyone.** When one player binds at the chapel shrine in the Bay, the
+  pirates' harpoons take every player in the room, and you all wake up together. Before, only the player who bound
+  was taken; the other stayed behind.
+- **Boat trips take the whole room.** When one player buys a trip from the boatbug on the dock, or rows back from an
+  island, everyone in that room gets on the boat with them and arrives together.
+- **A hidden Hornet stays hidden for your friend.** When the game swaps your Hornet for a stand-in (a crest shrine, the
+  tied-up Hornet, arriving by boat), your friend no longer sees a second Hornet standing next to it.
+- **The flea caravan's ride shows in Greymoor and at the Judge's arena too**, not only the first time.
 
 ## 0.3.41
 

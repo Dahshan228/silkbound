@@ -28,7 +28,9 @@ internal enum BossPacketId {
     Rebind,
     Report,
     RandomChildren,
-    LurePlace
+    LurePlace,
+    BoatTrip,
+    HeroShown
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -71,6 +73,9 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.RandomChildren => new PacketDataCollection<RandomChildrenPicked>(),
         // (Silkbound, remote fishing) a collection: the server can pass two fishers' places to one player in one send
         BossPacketId.LurePlace => new PacketDataCollection<LurePlace>(),
+        BossPacketId.BoatTrip => new BoatTrip(),
+        // (Silkbound) a collection: the server can pass two hidden heroes' words to one player in one send
+        BossPacketId.HeroShown => new PacketDataCollection<HeroShown>(),
         _ => new Outcome()
     };
 
@@ -118,6 +123,65 @@ internal class LurePlace : BossPacket {
         FlipX = (flags & 1) != 0;
         Hooked = (flags & 2) != 0;
         Out = (flags & 4) != 0;
+    }
+}
+
+/// <summary>
+/// (Silkbound) Whether a player's game shows its hero (<see cref="HeroShows"/>): 4 times a second while hidden, once
+/// when shown again. Not reliable: a lost word is replaced a moment later. The server sets <see cref="Player"/> to the
+/// sender's id and passes it to the room.
+/// </summary>
+internal class HeroShown : BossPacket {
+    public string Scene = "";
+    public ushort Player;
+    public bool Shown;
+
+    public override bool IsReliable => false;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Scene);
+        packet.Write(Player);
+        packet.Write(Shown);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Scene = packet.ReadString();
+        Player = packet.ReadUShort();
+        Shown = packet.ReadBool();
+    }
+}
+
+/// <summary>
+/// (Silkbound) A boatbug trip one player set off (<see cref="BoatRides"/>): the boat's FSM state it left from, where it
+/// goes and by which door, and where the rider stands. The server passes it to the room.
+/// </summary>
+internal class BoatTrip : BossPacket {
+    public string Scene = "", Boat = "", State = "", Target = "", Door = "";
+    public bool Special, FacingRight;
+    public float X, Y;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Scene);
+        packet.Write(Boat);
+        packet.Write(State);
+        packet.Write(Target);
+        packet.Write(Door);
+        packet.Write((byte) ((Special ? 1 : 0) | (FacingRight ? 2 : 0)));
+        packet.Write(X);
+        packet.Write(Y);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Scene = packet.ReadString();
+        Boat = packet.ReadString();
+        State = packet.ReadString();
+        Target = packet.ReadString();
+        Door = packet.ReadString();
+        var flags = packet.ReadByte();
+        Special = (flags & 1) != 0;
+        FacingRight = (flags & 2) != 0;
+        X = packet.ReadFloat();
+        Y = packet.ReadFloat();
     }
 }
 
