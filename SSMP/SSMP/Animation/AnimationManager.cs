@@ -1140,8 +1140,29 @@ internal class AnimationManager {
             if (library.GetClipByName(clipName) is { } clip) return clip;
         }
 
-        return null;
+        // (Silkbound, remote fishing) a tool pose another player's game sent from its Tool Hornet (ToolPose)
+        return HeroController.SilentInstance && ToolHornet(HeroController.SilentInstance) is { Library: { } tools }
+            ? tools.GetClipByName(clipName)
+            : null;
     }
+
+    /// <summary>(Silkbound, remote fishing) The hero's tool pose sprite (Tool Effects/Tool Hornet), read once per hero.
+    /// </summary>
+    private static tk2dSpriteAnimator? ToolHornet(HeroController hero) {
+        if (_toolHornetOf != hero) {
+            _toolHornetOf = hero;
+            _toolHornet = hero.transform.Find("Tool Effects/Tool Hornet")?.GetComponent<tk2dSpriteAnimator>();
+        }
+
+        return _toolHornet;
+    }
+
+    private static HeroController? _toolHornetOf;
+    private static tk2dSpriteAnimator? _toolHornet;
+
+    /// <summary>(Silkbound, remote fishing) Whether the hero's own mesh shows (a tool FSM hides it for its pose).</summary>
+    private static bool HeroShown(HeroController hero) =>
+        hero.GetComponent<MeshRenderer>() is not { enabled: false };
 
     /// <summary>
     /// Callback method when the scene changes.
@@ -2001,7 +2022,8 @@ internal class AnimationManager {
         }
     
         var spriteAnimator = localPlayer.GetComponent<tk2dSpriteAnimator>();
-        if (self != spriteAnimator) {
+        // (Silkbound, remote fishing) a tool FSM's pose shows on Tool Hornet while the hero's mesh is hidden
+        if (self != spriteAnimator && !ToolPose.Sends(false, self == ToolHornet(localPlayer), HeroShown(localPlayer))) {
             return;
         }
 

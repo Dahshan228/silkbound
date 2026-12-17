@@ -16,6 +16,7 @@
         <Compile Include="..\SSMP\Game\Client\Save\ArrivalQueue.cs" Link="Linked\ArrivalQueue.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\PersistentApply.cs" Link="Linked\PersistentApply.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\GeoRockHold.cs" Link="Linked\GeoRockHold.cs"/>
+        <Compile Include="..\SSMP\Animation\ToolPose.cs" Link="Linked\ToolPose.cs"/>
         <Compile Include="..\SSMP\Game\Client\ThunkSpark.cs" Link="Linked\ThunkSpark.cs"/>
         <Compile Include="..\SSMP\Game\Client\MapIconRule.cs" Link="Linked\MapIconRule.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\ScentPiles.cs" Link="Linked\ScentPiles.cs"/>
