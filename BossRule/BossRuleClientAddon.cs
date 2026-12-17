@@ -260,6 +260,12 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<RandomChildrenPicked>(BossPacketId.RandomChildren, r => RandomChildren.Received(r.Scene, r.Path, r.Children));
         receiver.RegisterPacketHandler<GreetingState>(BossPacketId.Greeting, GreetingFollow.Received);
         receiver.RegisterPacketHandler<FightFrame>(BossPacketId.Fight, FightFollow.Received);
+        // (Silkbound, remote fishing) the other players' lures and lines
+        receiver.RegisterPacketHandler<LurePlace>(BossPacketId.LurePlace, LureShare.Received);
+        LureShare.PlayerObject = id => clientApi.ClientManager.Players
+            .FirstOrDefault(p => p.Id == id && p.IsInLocalScene)?.PlayerObject;
+        clientApi.ClientManager.PlayerLeaveSceneEvent += player => LureShare.Forget(player.Id);
+        clientApi.ClientManager.PlayerDisconnectEvent += player => LureShare.Forget(player.Id);
 
         _gate = new StartGate(clientApi.ClientManager,
             (scene, message) => sender.SendSingleData(BossPacketId.WaitStatus, new WaitStatus { Scene = scene, Message = message }),
@@ -292,6 +298,7 @@ internal class BossRuleClientAddon : ClientAddon {
                 sender.SendCollectionData(BossPacketId.Greeting, new GreetingState { Scene = scene, Fsm = fsm, State = state });
             FightFollow.Send = frame => sender.SendCollectionData(BossPacketId.Fight, frame);
             FightFollow.SceneHost = () => clientApi.ClientManager.IsSceneHost;
+            LureShare.Send = place => sender.SendCollectionData(BossPacketId.LurePlace, place);
         };
         clientApi.ClientManager.DisconnectEvent += () => {
             _connected = false;
@@ -308,6 +315,8 @@ internal class BossRuleClientAddon : ClientAddon {
             GreetingFollow.Send = null;
             FightFollow.Send = null;
             FightFollow.SceneHost = null;
+            LureShare.Send = null;
+            LureShare.Clear();
             DropShare.Reset();
             SharedCoins.Reset();
             DialogueChat.Reset();
@@ -325,6 +334,7 @@ internal class BossRuleClientAddon : ClientAddon {
         // The room's entries are set at once, so a start before the first look arms the gate (StartGate.ArmOnStart)
         SceneManager.activeSceneChanged += (_, next) => {
             _gate.Disarm();
+            LureShare.Clear();
             StartGate.Loaded.Clear();
             _readySent = null;
             _follower.Stop();
@@ -377,6 +387,7 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) TollFollow.Tick();
         if (_connected) PerformWake.Tick();
         if (_connected) RandomChildren.Tick();
+        if (_connected) LureShare.Tick();
     }
 
     /// <summary>
