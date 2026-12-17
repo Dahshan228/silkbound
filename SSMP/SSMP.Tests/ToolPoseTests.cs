@@ -20,4 +20,25 @@ public class ToolPoseTests {
 
     [Fact]
     public void Another_animator_is_not_sent() => Assert.False(ToolPose.Sends(heroAnimator: false, toolAnimator: false, heroShown: false));
+
+    // live (checks\fishing.ps1 PoseEnds): after the reel-in the hero showed again without starting a clip, so the
+    // others kept her in Linecaster Catch Small
+    [Fact]
+    public void The_heros_clip_goes_again_once_she_shows_after_a_pose() {
+        var end = new ToolPose.End();
+        end.Sent();
+        Assert.False(end.Due(heroShown: false));
+        Assert.True(end.Due(heroShown: true));
+    }
+
+    [Fact]
+    public void It_goes_again_once() {
+        var end = new ToolPose.End();
+        end.Sent();
+        end.Due(heroShown: true);
+        Assert.False(end.Due(heroShown: true));
+    }
+
+    [Fact]
+    public void Without_a_pose_nothing_goes_again() => Assert.False(new ToolPose.End().Due(heroShown: true));
 }

@@ -3,6 +3,18 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## Next
+
+- **Fishing shows for your friend.** When you cast the Linecaster, the other players see you cast, your lure fly out
+  and sit in the water, the line between you, and the reel-in. Your friend also sees the Blue Angel's intro where you
+  hooked it, not at the far edge of the room.
+- **Tools that change your pose show it.** Tools that play their own pose on Hornet (the Linecaster among them) left
+  you standing still in your friend's game.
+- **A boss's corpse stays for your friend.** After a boss fight the room could reload in the friend's game the moment
+  the boss died, taking its corpse with it (the Grey Warrior's, for one).
+- **Things that appear mid-room and change at once are shared**, such as an enemy brought out and killed straight
+  away; before, that change could stay in one game.
+
 ## 0.3.41
 
 - **The Seafarer crest in co-op** ([#11](https://github.com/Dahshan228/silkbound/issues/11)). Your friend now sees

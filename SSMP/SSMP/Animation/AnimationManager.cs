@@ -893,6 +893,7 @@ internal class AnimationManager {
         EventHooks.SpriteAnimatorProcessEvents += Tk2dSpriteAnimatorOnProcessEvents;
 
         EventHooks.HeroControllerDie += OnDeath;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += OnToolPoseUpdate;
 
         // Register FSM hooks for certain bind actions
         HeroController.OnHeroInstanceSet += CreateHeroHooks;
@@ -946,6 +947,7 @@ internal class AnimationManager {
         MagnetiteDice.Unhook();
 
         EventHooks.HeroControllerDie -= OnDeath;
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= OnToolPoseUpdate;
         EventHooks.UseLavaBell -= OnMagmaBell;
 
         ToolItemManager.BoundAttackToolUsed -= AttackToolUsed;
@@ -1159,6 +1161,18 @@ internal class AnimationManager {
 
     private static HeroController? _toolHornetOf;
     private static tk2dSpriteAnimator? _toolHornet;
+
+    /// <summary>(Silkbound, remote fishing) A tool pose went out: the hero's clip goes again once she shows.</summary>
+    private static readonly ToolPose.End PoseEnd = new();
+
+    /// <summary>(Silkbound, remote fishing) Each frame while a tool pose is out: once the hero shows again, her current
+    /// clip goes to the others (the tool's end starts none).</summary>
+    private void OnToolPoseUpdate() {
+        if (!PoseEnd.Pending || HeroController.SilentInstance is not { } hero || !PoseEnd.Due(HeroShown(hero))) return;
+        if (hero.GetComponent<tk2dSpriteAnimator>() is not { CurrentClip: { } clip }) return;
+        _lastAnimationClip = null;
+        OnAnimationEvent(clip);
+    }
 
     /// <summary>(Silkbound, remote fishing) Whether the hero's own mesh shows (a tool FSM hides it for its pose).</summary>
     private static bool HeroShown(HeroController hero) =>
@@ -2022,9 +2036,11 @@ internal class AnimationManager {
         }
     
         var spriteAnimator = localPlayer.GetComponent<tk2dSpriteAnimator>();
-        // (Silkbound, remote fishing) a tool FSM's pose shows on Tool Hornet while the hero's mesh is hidden
-        if (self != spriteAnimator && !ToolPose.Sends(false, self == ToolHornet(localPlayer), HeroShown(localPlayer))) {
-            return;
+        // (Silkbound, remote fishing) a tool FSM's pose shows on Tool Hornet while the hero's mesh is hidden; this runs
+        // for every animator in the game, so the hero's mesh is only read for the tool sprite's own clips
+        if (self != spriteAnimator) {
+            if (self != ToolHornet(localPlayer) || !ToolPose.Sends(false, true, HeroShown(localPlayer))) return;
+            PoseEnd.Sent();
         }
 
         var clipTime = self.clipTime;
