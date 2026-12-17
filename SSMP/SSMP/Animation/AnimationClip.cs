@@ -829,5 +829,8 @@ internal enum AnimationClip {
     NeedleArtAttack,
     BindChargeGroundAlt,
     BindBurstGroundAlt,
-    BindBurstAirAlt
+    BindBurstAirAlt,
+
+    // (Silkbound 0.3.41) a crest move whose slash the copy never made: the Wanderer's recoil stab
+    WandererRecoilStab
 }

@@ -29,6 +29,12 @@ public class SlashRepeatRuleTests {
         Assert.False(SlashRepeatRule.IsRepeat("SlashAlt", 7, 100.0, "SlashAlt", 7, now));
     }
 
+    // (0.3.41) the Sprint FSM plays the Wanderer's recoil stab in its antic, dash and attack states: one slash
+    [Fact]
+    public void A_crest_move_replaying_its_clip_is_a_repeat() {
+        Assert.True(SlashRepeatRule.IsRepeat("Wanderer RecoilStab", 7, 100.000, "Wanderer RecoilStab", 7, 100.150));
+    }
+
     [Fact]
     public void The_first_clip_is_not() {
         Assert.False(SlashRepeatRule.IsRepeat(null, 0, 0, "Slash", 0, 100.0));

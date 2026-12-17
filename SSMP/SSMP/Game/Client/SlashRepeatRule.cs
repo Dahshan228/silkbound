@@ -17,8 +17,13 @@ internal static class SlashRepeatRule {
     internal static readonly string[] AttackClips =
         ["Slash", "SlashAlt", "UpSlash", "UpSlashAlt", "DownSlash", "DownSlashAlt", "Wall Slash"];
 
+    /// <summary>(Silkbound 0.3.41) Crest moves whose FSM plays one attack's clip again in each of its states (the Sprint
+    /// FSM's RecoilStab Antic, Dash and Attack: the Wanderer's recoil stab).</summary>
+    internal static readonly string[] FsmAttackClips = ["Wanderer RecoilStab"];
+
     /// <summary>Whether this clip, starting now at this attack count, is the last sent one again for the same attack.</summary>
     internal static bool IsRepeat(string? lastClip, int lastCount, double lastTime, string clip, int count, double now) =>
-        clip == lastClip && count == lastCount && Array.IndexOf(AttackClips, clip) >= 0 &&
+        clip == lastClip && count == lastCount &&
+        (Array.IndexOf(AttackClips, clip) >= 0 || Array.IndexOf(FsmAttackClips, clip) >= 0) &&
         now - lastTime >= 0 && now - lastTime < RepeatS;
 }

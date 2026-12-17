@@ -7,12 +7,13 @@ using Object = UnityEngine.Object;
 namespace SSMP.Animation.Effects;
 
 /// <summary>
-/// (Silkbound 0.3.41) A Seafarer crest tear (Sea of Sorrow): a hooked enemy torn with one of the crest's tear slashes
-/// ("Slash Tear", "AltSlash Tear", "UpSlash Tear", "Downstab Tear", "Dash Attack Tear" under Attacks/Seafarer, the
-/// crest_attacks FSM's Tear state), and for a heavy tear (a pip spent: its Tear Heavy state) the rend "Slash Tear Heavy"
-/// too, played "Alt" after the alt slash's hook, else "Regular", as that state does.
+/// (Silkbound 0.3.41) A slash made by one named object of the wearer's crest, for a crest move whose slash no config
+/// property names: the Seafarer's tears ("Slash Tear", "AltSlash Tear", "UpSlash Tear", "Downstab Tear", "Dash Attack
+/// Tear", the crest_attacks FSM's Tear state), the Wanderer's RecoilStab (Sprint FSM), the
+/// Architect's DownSlash New Charged. A Seafarer heavy tear (a pip spent: Tear Heavy) also makes the rend "Slash Tear
+/// Heavy", played "Alt" after the alt slash's hook, else "Regular", as that state does.
 /// </summary>
-internal class SeafarerTear : SlashBase {
+internal class CrestSlash : SlashBase {
     /// <summary>The heavy rend under the hero, which Tear Heavy turns on before the tear's clip starts.</summary>
     private const string HeavyPath = "Attacks/Seafarer/Slash Tear Heavy";
 
@@ -20,8 +21,8 @@ internal class SeafarerTear : SlashBase {
     private readonly string _objectName;
 
     /// <param name="slashType">The way the tear faces (as the slash it follows).</param>
-    /// <param name="objectName">The tear slash under the crest's attacks.</param>
-    public SeafarerTear(SlashType slashType, string objectName) {
+    /// <param name="objectName">The slash under the crest's attacks.</param>
+    public CrestSlash(SlashType slashType, string objectName) {
         _slashType = slashType;
         _objectName = objectName;
     }

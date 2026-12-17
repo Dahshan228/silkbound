@@ -28,9 +28,10 @@ internal abstract class SlashBase : ParryableEffect {
     /// Get animation effect info for slashes. Also used by <see cref="NeedleStrike"/>.
     /// </summary>
     /// <param name="repeat">(coop, 0.3.21) The hero's clip started again for the same attack: no new slash.</param>
-    /// <param name="heavyTear">(Silkbound 0.3.41) A Seafarer tear that rends (<see cref="SeafarerTear"/>).</param>
+    /// <param name="heavyTear">(Silkbound 0.3.41) A Seafarer tear that rends (<see cref="CrestSlash"/>).</param>
+    /// <param name="charged">(Silkbound 0.3.41) The Architect's charged dash (<see cref="DashSlash"/>).</param>
     /// <returns>A byte array containing effect info.</returns>
-    public static byte[] GetSlashEffectInfo(bool repeat = false, bool heavyTear = false) {
+    public static byte[] GetSlashEffectInfo(bool repeat = false, bool heavyTear = false, bool charged = false) {
         var crestType = CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID);
         var slashEffects = new HashSet<SlashEffect>();
         if (crestType == CrestType.Beast && HeroController.instance.warriorState.IsInRageMode) {
@@ -55,6 +56,10 @@ internal abstract class SlashBase : ParryableEffect {
 
         if (heavyTear) {
             slashEffects.Add(SlashEffect.HeavyTear);
+        }
+
+        if (charged) {
+            slashEffects.Add(SlashEffect.Charged);
         }
 
         var packet = new Packet();
@@ -587,7 +592,9 @@ internal abstract class SlashBase : ParryableEffect {
         FlintslatePollip,
         /// <summary>(coop, 0.3.21) The hero's clip started again for the same attack: no new slash.</summary>
         Repeat,
-        /// <summary>(Silkbound 0.3.41) A Seafarer tear with its heavy rend (<see cref="SeafarerTear"/>).</summary>
+        /// <summary>(Silkbound 0.3.41) A Seafarer tear with its heavy rend (<see cref="CrestSlash"/>).</summary>
         HeavyTear,
+        /// <summary>(Silkbound 0.3.41) The Architect's charged dash (Dash Stab Charged, <see cref="DashSlash"/>).</summary>
+        Charged,
     }
 }

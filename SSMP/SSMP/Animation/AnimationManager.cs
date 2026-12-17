@@ -651,7 +651,8 @@ internal class AnimationManager {
         { "Needle Art Attack", AnimationClip.NeedleArtAttack },
         { "BindCharge Ground Alt", AnimationClip.BindChargeGroundAlt },
         { "BindBurst Ground Alt", AnimationClip.BindBurstGroundAlt },
-        { "BindBurst Air Alt", AnimationClip.BindBurstAirAlt }
+        { "BindBurst Air Alt", AnimationClip.BindBurstAirAlt },
+        { "Wanderer RecoilStab", AnimationClip.WandererRecoilStab }
     };
 
     /// <summary>
@@ -663,7 +664,8 @@ internal class AnimationManager {
         { AnimationClip.UpSlash, new Slash(SlashBase.SlashType.Up) },
         { AnimationClip.WallSlash, new Slash(SlashBase.SlashType.Wall) },
         { AnimationClip.DownSpike, new DownSpike() }, // Hunter Crest down slash
-        { AnimationClip.DownSpikeCharged, new DownSpike() }, // Architect Crest charged down slash
+        // (Silkbound 0.3.41) the Architect's charged down slash is its own object (crest_attacks' Drill Charged)
+        { AnimationClip.DownSpikeCharged, new CrestSlash(SlashBase.SlashType.Down, "DownSlash New Charged") },
         { AnimationClip.V3DownSlash, new Slash(SlashBase.SlashType.Down) },
         { AnimationClip.DownSlash, new Slash(SlashBase.SlashType.Down) },
         { AnimationClip.DownSlashAlt, new Slash(SlashBase.SlashType.DownAlt) },
@@ -712,15 +714,18 @@ internal class AnimationManager {
         // (Silkbound 0.3.41) the Seafarer crest (Sea of Sorrow): its down attack, its tears (a hooked enemy torn, the
         // heavy one with its rend), its Needle Art and its every-other bind's Alt clips
         { AnimationClip.Downstab, new Slash(SlashBase.SlashType.Down) },
-        { AnimationClip.DownstabTear, new SeafarerTear(SlashBase.SlashType.Down, "Downstab Tear") },
-        { AnimationClip.SlashTear, new SeafarerTear(SlashBase.SlashType.Normal, "Slash Tear") },
-        { AnimationClip.SlashAltTear, new SeafarerTear(SlashBase.SlashType.NormalAlt, "AltSlash Tear") },
-        { AnimationClip.UpSlashTear, new SeafarerTear(SlashBase.SlashType.Up, "UpSlash Tear") },
-        { AnimationClip.DashAttackTear, new SeafarerTear(SlashBase.SlashType.Dash, "Dash Attack Tear") },
+        { AnimationClip.DownstabTear, new CrestSlash(SlashBase.SlashType.Down, "Downstab Tear") },
+        { AnimationClip.SlashTear, new CrestSlash(SlashBase.SlashType.Normal, "Slash Tear") },
+        { AnimationClip.SlashAltTear, new CrestSlash(SlashBase.SlashType.NormalAlt, "AltSlash Tear") },
+        { AnimationClip.UpSlashTear, new CrestSlash(SlashBase.SlashType.Up, "UpSlash Tear") },
+        { AnimationClip.DashAttackTear, new CrestSlash(SlashBase.SlashType.Dash, "Dash Attack Tear") },
         { AnimationClip.NeedleArtAttack, new NeedleStrike(false) },
         { AnimationClip.BindChargeGroundAlt, new Bind() },
         { AnimationClip.BindBurstGroundAlt, BindBurst.Instance },
         { AnimationClip.BindBurstAirAlt, BindBurst.Instance },
+        // (Silkbound 0.3.41) the Wanderer's recoil stab, whose slash was never made at the copy (Sprint FSM: RecoilStab
+        // on with its clip)
+        { AnimationClip.WandererRecoilStab, new CrestSlash(SlashBase.SlashType.Normal, "RecoilStab") },
     };
 
     private static readonly Dictionary<AnimationClip, IAnimationEffect> SubAnimationEffects = new() {

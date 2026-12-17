@@ -121,10 +121,11 @@ internal class DashSlash : SlashBase {
             slashParent.DestroyAfterTime(0.2f);
         } else if (crestType == CrestType.Architect) {
             // Play the animation from SlashBase, given that the Sprint FSM calls StartSlash for the Architect crest
+            // (Silkbound 0.3.41) a charged one (Drill Attack Ch) with its Dash Stab Charged
+            _charged = slashEffects.Contains(SlashEffect.Charged);
             Play(playerObject, SlashType.Dash, crestType, slashEffects);
-            
-            // TODO: Add charged dash stab/slash, see alternative states in Sprint FSM for Architect/Toolmaster
-            var playAudioEvent = sprintFsm.GetFirstAction<PlayAudioEvent>("Drill Attack Unch");
+
+            var playAudioEvent = sprintFsm.GetFirstAction<PlayAudioEvent>(_charged ? "Drill Attack Ch" : "Drill Attack Unch");
 
             AudioUtil.PlayAudio(playAudioEvent, playerObject);
         }
@@ -139,14 +140,27 @@ internal class DashSlash : SlashBase {
         HeroController.ConfigGroup? overrideGroup
     ) {
         if (crestType == CrestType.Architect) {
+            if (_charged) {
+                var charged = GetGameObjectInCrestObjectFromName(configGroup, "Dash Stab Charged");
+                if (charged != null) return GetNailAttackBaseComponentFromObject(charged);
+            }
             return GetPropertyFromConfigGroup(
                 configGroup, 
                 overrideGroup, 
                 group => GetNailAttackBaseComponentFromObject(group.DashStab)
             );
-            // TODO: Add charged dash stab/slash, see alternative states in Sprint FSM for Architect/Toolmaster
         }
         return base.GetNailAttackBase(type, crestType, isInBeastRageMode, configGroup, overrideGroup);
+    }
+
+    /// <summary>(Silkbound 0.3.41) The Architect dash now being played is a charged one (set by Play, main thread).</summary>
+    private bool _charged;
+
+    /// <inheritdoc/>
+    public override byte[] GetEffectInfo() {
+        // (Silkbound 0.3.41) the Sprint FSM's Drill Attack Ch turns Dash Stab Charged on before its Dash Attack clip
+        var charged = HeroController.instance.transform.Find("Attacks/Toolmaster/Dash Stab Charged");
+        return GetSlashEffectInfo(charged: charged && charged.gameObject.activeSelf);
     }
 
     /// <summary>
