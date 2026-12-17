@@ -41,6 +41,10 @@ internal class ClientPlayerSettingUpdate : GenericClientData {
 
     public ClientPlayerSettingUpdate() {
         UpdateTypes = new HashSet<PlayerSettingUpdateType>();
+        // (Silkbound 0.3.41) another player's crest, dress colour, team or targetable: resent when lost, as the
+        // server-bound update always was (a lost crest change left this game on the old crest)
+        IsReliable = true;
+        DropReliableDataIfNewerExists = true;
     }
 
     /// <inheritdoc />

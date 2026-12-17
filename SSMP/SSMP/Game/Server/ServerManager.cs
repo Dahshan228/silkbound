@@ -2077,9 +2077,12 @@ internal abstract class ServerManager : IServerManager {
 
             var crestType = playerSettingUpdate.CrestType;
 
-            Logger.Info(
-                $"Received crest update for player: ({id}, {playerData.Username}), from '{playerData.CrestType}' to '{crestType}'"
-            );
+            // (0.3.41) each player sends its crest every 2 s (ClientManager): a change only is news
+            if (playerData.CrestType != crestType) {
+                Logger.Info(
+                    $"Received crest update for player: ({id}, {playerData.Username}), from '{playerData.CrestType}' to '{crestType}'"
+                );
+            }
 
             playerData.CrestType = crestType;
 

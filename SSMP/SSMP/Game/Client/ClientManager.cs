@@ -1349,6 +1349,9 @@ internal class ClientManager : IClientManager {
     /// Callback method on the HeroController#Update method.
     /// </summary>
     /// <param name="self">The HeroController instance.</param>
+    /// <summary>(Silkbound 0.3.41) When this player's crest is sent again (unscaled time).</summary>
+    private float _crestRefreshAt;
+
     private void OnHeroControllerUpdate(HeroController self) {
         // Ignore player position updates on non-gameplay scenes
         var currentSceneName = SceneUtil.GetCurrentSceneName();
@@ -1359,6 +1362,14 @@ internal class ClientManager : IClientManager {
         // If we are not connected, there is nothing to send to
         if (!_netClient.IsConnected) {
             return;
+        }
+
+        // (Silkbound 0.3.41) this player's crest again every 2 s: a crest change lost on the way (the server's relay of it
+        // was never resent, and a resend can come after a newer change) left the others on the old crest's sprites and
+        // slashes until the next change; now they are right within 2 s whatever was lost
+        if (Time.unscaledTime >= _crestRefreshAt) {
+            _crestRefreshAt = Time.unscaledTime + 2f;
+            _netClient.UpdateManager.AddPlayerSettingUpdate(crestType: CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID));
         }
 
         var heroTransform = HeroController.instance.transform;
@@ -1471,7 +1482,10 @@ internal class ClientManager : IClientManager {
             if (!_playerData.TryGetValue(settingUpdate.Id, out var playerData)) {
                 Logger.Warn($"Received crest update, but player with ID: {settingUpdate.Id} is not in local mapping");
             } else {
-                Logger.Info($"Received crest update for player: {settingUpdate.Id}, {settingUpdate.CrestType}");
+                // (0.3.41) the crest comes again every 2 s: a change only is news
+                if (playerData.CrestType != settingUpdate.CrestType) {
+                    Logger.Info($"Received crest update for player: {settingUpdate.Id}, {settingUpdate.CrestType}");
+                }
                 playerData.CrestType = settingUpdate.CrestType;
             }
         }
