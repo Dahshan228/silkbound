@@ -70,6 +70,12 @@ internal class BossRuleServerAddon : ServerAddon {
             var others = InRoom(picked.Scene).Where(p => p != id).ToArray();
             if (others.Length > 0) _sender.SendCollectionData(BossPacketId.RandomChildren, picked, others);
         });
+        // (Silkbound, remote fishing) a fisher's lure goes to the room's other players, named by its sender
+        receiver.RegisterPacketHandler<LurePlace>(BossPacketId.LurePlace, (id, place) => {
+            place.Player = id;
+            var others = InRoom(place.Scene).Where(p => p != id).ToArray();
+            if (others.Length > 0) _sender.SendCollectionData(BossPacketId.LurePlace, place, others);
+        });
         receiver.RegisterPacketHandler<CutsceneState>(BossPacketId.CutsceneState, (id, state) => {
             var others = InRoom(state.Scene).Where(p => p != id).ToArray();
             if (others.Length > 0) _sender.SendCollectionData(BossPacketId.CutsceneState, state, others);

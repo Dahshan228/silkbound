@@ -27,11 +27,12 @@ internal enum BossPacketId {
     WorldRumble,
     Rebind,
     Report,
-    RandomChildren
+    RandomChildren,
+    LurePlace
 }
 
 internal abstract class BossPacket : IPacketData {
-    public bool IsReliable => true;
+    public virtual bool IsReliable => true;
 
     public virtual bool DropReliableDataIfNewerExists => false;
 
@@ -68,6 +69,8 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.Rebind => new PacketDataCollection<RebindMessage>(),
         // (Silkbound 0.3.40) a collection: two timers can pick in one frame
         BossPacketId.RandomChildren => new PacketDataCollection<RandomChildrenPicked>(),
+        // (Silkbound, remote fishing) a collection: the server can pass two fishers' places to one player in one send
+        BossPacketId.LurePlace => new PacketDataCollection<LurePlace>(),
         _ => new Outcome()
     };
 
@@ -80,6 +83,41 @@ internal abstract class BossPacket : IPacketData {
         var ids = new ushort[packet.ReadByte()];
         for (var i = 0; i < ids.Length; i++) ids[i] = packet.ReadUShort();
         return ids;
+    }
+}
+
+/// <summary>
+/// (Silkbound, remote fishing) Where a fisher's Linecaster lure is now (<see cref="LureShare"/>), 15 times a second
+/// while it is out, then once more with <see cref="Out"/> false. Not reliable: a lost place is replaced a moment later.
+/// The server sets <see cref="Player"/> to the sender's id and passes it to the room.
+/// </summary>
+internal class LurePlace : BossPacket {
+    public string Scene = "";
+    public ushort Player;
+    public float X, Y, Angle;
+    public bool FlipX, Hooked, Out;
+
+    public override bool IsReliable => false;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Scene);
+        packet.Write(Player);
+        packet.Write(X);
+        packet.Write(Y);
+        packet.Write(Angle);
+        packet.Write((byte) ((FlipX ? 1 : 0) | (Hooked ? 2 : 0) | (Out ? 4 : 0)));
+    }
+
+    public override void ReadData(IPacket packet) {
+        Scene = packet.ReadString();
+        Player = packet.ReadUShort();
+        X = packet.ReadFloat();
+        Y = packet.ReadFloat();
+        Angle = packet.ReadFloat();
+        var flags = packet.ReadByte();
+        FlipX = (flags & 1) != 0;
+        Hooked = (flags & 2) != 0;
+        Out = (flags & 4) != 0;
     }
 }
 
