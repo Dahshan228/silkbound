@@ -3,6 +3,25 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.41
+
+- **The Seafarer crest in co-op** ([#11](https://github.com/Dahshan228/silkbound/issues/11)). Your friend now sees
+  your Seafarer attacks: slashes, hooks, tears and the heavy tear's rend, the downstab, the dash, Needle Art and the
+  alternating bind. Before, wearing it stopped your attacks from reaching the other game and left your old crest's
+  look on you there.
+- **Every move of your hero shows for your friend.** Animations the mod didn't know by name were never sent (128 of
+  them, from sitting and looking around to the Sea of Sorrow's ship escape); they all play in the other game now.
+- **Older crests' special moves show too:** the Wanderer's recoil stab and the Architect's charged down slash and
+  charged dash.
+- **A crest change can't get lost.** On a bad connection the other player could keep seeing your old crest until you
+  changed again; it now corrects itself within two seconds.
+- **The Pirate Captain's last words on Treasure Island play in both games**, and the Seafarer crest shrine appears for
+  both players.
+- **The Blue Whale stays in one piece** for the friend: its head stays on its shell, it can be hit where you see it,
+  and its face is no longer hidden behind the shell after a dive (thanks Jacobious52).
+- Fixes a rare error when grass was brushed by a friend's slash.
+- Works on Silksong 1.1.33404 (the 16 December update).
+
 ## 0.3.40
 
 - **The Town Assault ends for both players.** Talking to the beaten Pirate Captain now plays his last words in both
