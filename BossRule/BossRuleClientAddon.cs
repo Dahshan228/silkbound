@@ -75,7 +75,10 @@ internal class BossRuleClientAddon : ClientAddon {
             _spectate.OnOutcome(packet);
             var kind = (OutcomeKind) packet.Kind;
             if (kind is OutcomeKind.Won or OutcomeKind.Wiped) _gate?.CancelFollowStart(packet.Scene);
-            if (kind == OutcomeKind.Won) _gate?.EndFollowed(packet.Scene);
+            if (kind == OutcomeKind.Won) {
+                _gate?.EndFollowed(packet.Scene);
+                _gate?.Won(packet.Scene);
+            }
         });
 
         // print only (a gate's friend's ground bell up 0.69 s after the host's): each arena follow message with its

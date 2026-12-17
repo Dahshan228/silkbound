@@ -124,6 +124,16 @@ internal sealed class StartGate {
         if (_followStartPending is { } pending && pending.Scene == scene) _followStartPending = null;
     }
 
+    /// <summary>
+    /// (coop) The fight in this room was won (the server's outcome): nothing is left to hold. A game whose own start never
+    /// went through stayed armed through the whole fight (its copy of the start FSM took the scene host's state, past the
+    /// start), so the win's flag after it reloaded the room as won in another game (Tick): the friend's Grey Warrior
+    /// corpse vanished 74 ms after the death.
+    /// </summary>
+    public void Won(string scene) {
+        if (_entry?.Scene == scene) Disarm();
+    }
+
     // The start packet can arrive before this player crosses the arena trigger or its FSM reaches a start state.
     // Keep the notification until we can apply it, so the local gate stays open and the fight can still start here.
     private void TryFollowStart() {
@@ -255,8 +265,9 @@ internal sealed class StartGate {
         // (coop) the fight was won in another game after this room loaded (its flag arrived late: the Bell Beast's comes
         // after its silk heart memory), so the room still had the boss and its start: a friend back from a bench fought
         // it again. No start here: the room loads again, as won, by the door the hero came in by. Only once the room is
-        // played: a transition begun while a load runs is dropped by the game, which would leave the room unarmed.
-        if (!_entry.Flag.Contains(":") && PlayerData.instance is { } pd && pd.GetBool(_entry.Flag) &&
+        // played: a transition begun while a load runs is dropped by the game, which would leave the room unarmed. Not
+        // while the server says the fight is on here: the flag is that fight's own end, its won outcome on the way (Won).
+        if (!HasFollowStart && !_entry.Flag.Contains(":") && PlayerData.instance is { } pd && pd.GetBool(_entry.Flag) &&
             GameManager.SilentInstance is { } gm && gm.GameState == GlobalEnums.GameState.PLAYING &&
             gm.sceneName == _scene && !string.IsNullOrEmpty(gm.entryGateName)) {
             Debug.Log($"[BossRule] {_entry.Boss} ({_entry.Flag}) was won in another game: {_scene} loads again, as won");
