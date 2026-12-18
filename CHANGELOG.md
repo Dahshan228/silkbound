@@ -3,36 +3,35 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
-## Next
+## 0.3.42
 
-- **Fishing shows for your friend.** When you cast the Linecaster, the other players see you cast, your lure fly out
-  and sit in the water, the line between you, and the reel-in, with its splash, nibbles, bite and the catch on the line.
-  Your friend's lure sounds play quieter than your own, and only your own lure shakes your screen, so a bite is never
-  mistaken for yours. Your friend also sees the Blue Angel's intro where you
-  hooked it, not at the far edge of the room.
-- **Tools that change your pose show it.** Tools that play their own pose on Hornet (the Linecaster among them) left
-  you standing still in your friend's game.
-- **A boss's corpse stays for your friend.** After a boss fight the room could reload in the friend's game the moment
-  the boss died, taking its corpse with it (the Grey Warrior's, for one).
-- **Things that appear mid-room and change at once are shared**, such as an enemy brought out and killed straight
-  away; before, that change could stay in one game.
 - **The Sea of Sorrow's opening plays for everyone.** When one player binds at the chapel shrine in the Bay, the
   pirates' harpoons take every player in the room, and you all wake up together. Before, only the player who bound
   was taken; the other stayed behind.
 - **Sea of Sorrow trips take the whole room.** When one player buys a trip from the boatbug on the dock, rows back from
-  an island, sets off in the submersible or goes out to the boatbug's fishing game, everyone there goes along and arrives
-  together (on the fishing boat you stand side by side).
-- **A hidden Hornet stays hidden for your friend.** When the game swaps your Hornet for a stand-in (a crest shrine, the
-  tied-up Hornet, arriving by boat), your friend no longer sees a second Hornet standing next to it.
-- **The flea caravan's ride shows in Greymoor and at the Judge's arena too**, not only the first time.
-- **Name tags stack** when players stand close, instead of running into one unreadable word.
-- **Your friend sees your needle's element.** Flintslate's fire and Pollip's poison (with the Sea of Sorrow's salt too)
-  tint your slashes and burst from them in your friend's game, as in yours; before, they saw a plain needle.
+  an island, sets off in the submersible or goes out to the boatbug's fishing game, everyone there goes along and
+  arrives together (on the fishing boat you stand side by side).
+- **Fishing shows for your friend.** When you cast the Linecaster, the other players see you cast, your lure fly out
+  and sit in the water, the line between you, and the reel-in, with its splash, nibbles, bite and the catch on the
+  line. Your friend's lure sounds play quieter than your own, and only your own lure shakes your screen, so a bite is
+  never mistaken for yours. Your friend also sees the Blue Angel's intro where you hooked it, not at the far edge of
+  the room.
+- **Your friend sees your needle's element.** Flintslate's fire and Pollip's poison (with the Sea of Sorrow's salt
+  too) tint your slashes and burst from them in your friend's game, as in yours; before, they saw a plain needle.
 - **A salt death looks like one for your friend**, the Hornet crusted in salt, not an ordinary death.
 - **Your dress colour stays on through every crest's moves.** With any crest but the Hunter's, your slashes and the
-  crest's own moves flashed Hornet's red and back, on your own screen and your friend's, and so did your own Hornet while
-  fishing. A friend who had just come in
-  could also show in your colour instead of theirs until they moved.
+  crest's own moves flashed Hornet's red and back, on your own screen and your friend's, and so did your own Hornet
+  while fishing. A friend who had just come in could also show in your colour instead of theirs until they moved.
+- **A hidden Hornet stays hidden for your friend.** When the game swaps your Hornet for a stand-in (a crest shrine,
+  the tied-up Hornet, arriving by boat), your friend no longer sees a second Hornet standing next to it.
+- **Name tags stack** when players stand close, instead of running into one unreadable word.
+- **Tools that change your pose show it.** Tools that play their own pose on Hornet (the Linecaster among them) left
+  you standing still in your friend's game.
+- **The flea caravan's ride shows in Greymoor and at the Judge's arena too**, not only the first time.
+- **A boss's corpse stays for your friend.** After a boss fight the room could reload in the friend's game the moment
+  the boss died, taking its corpse with it (the Grey Warrior's, for one).
+- **Things that appear mid-room and change at once are shared**, such as an enemy brought out and killed straight
+  away; before, that change could stay in one game.
 
 ## 0.3.41
 
