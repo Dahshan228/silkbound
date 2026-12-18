@@ -125,6 +125,19 @@ internal sealed class StartGate {
     }
 
     /// <summary>
+    /// (Silkbound) The side a hero leaves by to come in at this gate, as a door's transition gives it (TransitionPoint's
+    /// gate position): its walk-in comes from it. Without one the hero kept the walk of its last room change, and one that
+    /// last went the other way walked straight back out through the gate it came in at (seen in the test harness's warps:
+    /// Bone_East_25 left1 to Bone_East_27 and back, the submersible's top1 to the last dock).
+    /// </summary>
+    internal static GlobalEnums.GatePosition LeaveFor(string entryGate) =>
+        entryGate.StartsWith("left") ? GlobalEnums.GatePosition.right
+        : entryGate.StartsWith("right") ? GlobalEnums.GatePosition.left
+        : entryGate.StartsWith("top") ? GlobalEnums.GatePosition.bottom
+        : entryGate.StartsWith("bot") ? GlobalEnums.GatePosition.top
+        : GlobalEnums.GatePosition.door;
+
+    /// <summary>
     /// (coop) The fight in this room was won (the server's outcome): nothing is left to hold. A game whose own start never
     /// went through stayed armed through the whole fight (its copy of the start FSM took the scene host's state, past the
     /// start), so the win's flag after it reloaded the room as won in another game (Tick): the friend's Grey Warrior
@@ -272,7 +285,9 @@ internal sealed class StartGate {
             gm.sceneName == _scene && !string.IsNullOrEmpty(gm.entryGateName)) {
             Debug.Log($"[BossRule] {_entry.Boss} ({_entry.Flag}) was won in another game: {_scene} loads again, as won");
             Disarm();
-            gm.BeginSceneTransition(new GameManager.SceneLoadInfo { SceneName = gm.sceneName, EntryGateName = gm.entryGateName });
+            gm.BeginSceneTransition(new GameManager.SceneLoadInfo {
+                SceneName = gm.sceneName, EntryGateName = gm.entryGateName, HeroLeaveDirection = LeaveFor(gm.entryGateName)
+            });
             return;
         }
 

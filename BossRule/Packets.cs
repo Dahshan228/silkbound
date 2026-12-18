@@ -29,7 +29,7 @@ internal enum BossPacketId {
     Report,
     RandomChildren,
     LurePlace,
-    BoatTrip,
+    RideTrip,
     HeroShown
 }
 
@@ -73,7 +73,7 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.RandomChildren => new PacketDataCollection<RandomChildrenPicked>(),
         // (Silkbound, remote fishing) a collection: the server can pass two fishers' places to one player in one send
         BossPacketId.LurePlace => new PacketDataCollection<LurePlace>(),
-        BossPacketId.BoatTrip => new BoatTrip(),
+        BossPacketId.RideTrip => new RideTrip(),
         // (Silkbound) a collection: the server can pass two hidden heroes' words to one player in one send
         BossPacketId.HeroShown => new PacketDataCollection<HeroShown>(),
         _ => new Outcome()
@@ -152,34 +152,34 @@ internal class HeroShown : BossPacket {
 }
 
 /// <summary>
-/// (Silkbound) A boatbug trip one player set off (<see cref="BoatRides"/>): the boat's FSM state it left from, where it
-/// goes and by which door, and where the rider stands. The server passes it to the room.
+/// (Silkbound) A trip one player set off on a Sea of Sorrow vehicle (<see cref="Rides"/>): the vehicle's FSM state it
+/// left from, the values that say where it goes ("fsm:name=value", "pd:name=value"), and where the rider stands. The
+/// server passes it to the room.
 /// </summary>
-internal class BoatTrip : BossPacket {
-    public string Scene = "", Boat = "", State = "", Target = "", Door = "";
-    public bool Special, FacingRight;
+internal class RideTrip : BossPacket {
+    public string Scene = "", Vehicle = "", State = "";
+    public string[] Values = [];
+    public bool FacingRight;
     public float X, Y;
 
     public override void WriteData(IPacket packet) {
         packet.Write(Scene);
-        packet.Write(Boat);
+        packet.Write(Vehicle);
         packet.Write(State);
-        packet.Write(Target);
-        packet.Write(Door);
-        packet.Write((byte) ((Special ? 1 : 0) | (FacingRight ? 2 : 0)));
+        packet.Write((byte) Values.Length);
+        foreach (var value in Values) packet.Write(value);
+        packet.Write(FacingRight);
         packet.Write(X);
         packet.Write(Y);
     }
 
     public override void ReadData(IPacket packet) {
         Scene = packet.ReadString();
-        Boat = packet.ReadString();
+        Vehicle = packet.ReadString();
         State = packet.ReadString();
-        Target = packet.ReadString();
-        Door = packet.ReadString();
-        var flags = packet.ReadByte();
-        Special = (flags & 1) != 0;
-        FacingRight = (flags & 2) != 0;
+        Values = new string[packet.ReadByte()];
+        for (var i = 0; i < Values.Length; i++) Values[i] = packet.ReadString();
+        FacingRight = packet.ReadBool();
         X = packet.ReadFloat();
         Y = packet.ReadFloat();
     }

@@ -262,8 +262,8 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<FightFrame>(BossPacketId.Fight, FightFollow.Received);
         // (Silkbound, remote fishing) the other players' lures and lines
         receiver.RegisterPacketHandler<LurePlace>(BossPacketId.LurePlace, LureShare.Received);
-        // (Silkbound) a boatbug trip another player in the room set off
-        receiver.RegisterPacketHandler<BoatTrip>(BossPacketId.BoatTrip, BoatRides.Received);
+        // (Silkbound) a vehicle trip another player in the room set off
+        receiver.RegisterPacketHandler<RideTrip>(BossPacketId.RideTrip, Rides.Received);
         // (Silkbound) whether the other players' games show their heroes
         receiver.RegisterPacketHandler<HeroShown>(BossPacketId.HeroShown, HeroShows.Received);
         HeroShows.PlayerObject = id => LureShare.PlayerObject?.Invoke(id);
@@ -306,7 +306,7 @@ internal class BossRuleClientAddon : ClientAddon {
             FightFollow.Send = frame => sender.SendCollectionData(BossPacketId.Fight, frame);
             FightFollow.SceneHost = () => clientApi.ClientManager.IsSceneHost;
             LureShare.Send = place => sender.SendCollectionData(BossPacketId.LurePlace, place);
-            BoatRides.Send = trip => sender.SendSingleData(BossPacketId.BoatTrip, trip);
+            Rides.Send = trip => sender.SendSingleData(BossPacketId.RideTrip, trip);
             HeroShows.Send = shown => sender.SendCollectionData(BossPacketId.HeroShown, shown);
         };
         clientApi.ClientManager.DisconnectEvent += () => {
@@ -325,8 +325,8 @@ internal class BossRuleClientAddon : ClientAddon {
             FightFollow.Send = null;
             FightFollow.SceneHost = null;
             LureShare.Send = null;
-            BoatRides.Send = null;
-            BoatRides.Unhook();
+            Rides.Send = null;
+            Rides.Unhook();
             HeroShows.Send = null;
             HeroShows.Reset();
             LureShare.Clear();
@@ -401,7 +401,7 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) PerformWake.Tick();
         if (_connected) RandomChildren.Tick();
         if (_connected) LureShare.Tick();
-        if (_connected) BoatRides.Tick();
+        if (_connected) Rides.Tick();
         if (_connected) HeroShows.Tick();
     }
 

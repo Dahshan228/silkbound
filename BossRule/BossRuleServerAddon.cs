@@ -82,10 +82,10 @@ internal class BossRuleServerAddon : ServerAddon {
             var others = InRoom(shown.Scene).Where(p => p != id).ToArray();
             if (others.Length > 0) _sender.SendCollectionData(BossPacketId.HeroShown, shown, others);
         });
-        // (Silkbound) a boatbug trip takes the room's other players along (BoatRides)
-        receiver.RegisterPacketHandler<BoatTrip>(BossPacketId.BoatTrip, (id, trip) => {
+        // (Silkbound) a vehicle's trip takes the room's other players along (Rides)
+        receiver.RegisterPacketHandler<RideTrip>(BossPacketId.RideTrip, (id, trip) => {
             var others = InRoom(trip.Scene).Where(p => p != id).ToArray();
-            if (others.Length > 0) _sender.SendSingleData(BossPacketId.BoatTrip, trip, others);
+            if (others.Length > 0) _sender.SendSingleData(BossPacketId.RideTrip, trip, others);
         });
         receiver.RegisterPacketHandler<CutsceneState>(BossPacketId.CutsceneState, (id, state) => {
             var others = InRoom(state.Scene).Where(p => p != id).ToArray();

@@ -893,7 +893,7 @@
     ],
     "values": [],
     "how": "ride",
-    "note": "Submersible travel map fade to dive; each hero travels on their own screen transition without pulling teammates.",
+    "note": "The submersible's travel map, then the fade and dive (Cinematic_Submarine_travel) to the picked room. Not followed here: Rides takes everyone aboard along on a trip one player sets off (the user's call, 2026-12-17), from Fade Start, with the map's pick (Target Location, This Location, To Scene).",
     "follow": false
   },
   {
@@ -921,7 +921,7 @@
     ],
     "values": [],
     "how": "ride",
-    "note": "The boatbug ferry between the town dock (Bay Boatbug Shop) and the islands (Bay Boatbug Boat). Not followed here: BoatRides takes the whole room along on a trip one player sets off (the user's call, 2026-12-17), from these departure states. Its island boats exist only until the submersible is unlocked (bay_travel_boat: DeactivateIfPlayerdataTrue UnlockedBaySubmersible).",
+    "note": "The boatbug ferry between the town dock (Bay Boatbug Shop) and the islands (Bay Boatbug Boat). Not followed here: Rides takes the whole room along on a trip one player sets off (the user's call, 2026-12-17), from these departure states. Its island boats exist only until the submersible is unlocked (bay_travel_boat: DeactivateIfPlayerdataTrue UnlockedBaySubmersible).",
     "follow": false
   }
 ]
