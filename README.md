@@ -2,9 +2,15 @@
   <img src="Launcher/Assets/silkbound-icon.png" alt="Silkbound" width="136" />
 </p>
 
-<h1 align="center">Silkbound</h1>
+<h1 align="center">Silkbound — Hollow Knight: Silksong Co-op Mod</h1>
 
 <p align="center"><strong>Play all of Hollow Knight: Silksong together, from the opening to the credits.</strong></p>
+
+<p align="center">
+  <a href="https://dahshan228.github.io/silkbound/">Website</a> &bull;
+  <a href="https://github.com/Dahshan228/silkbound/releases/latest">Latest Release</a> &bull;
+  <a href="https://www.nexusmods.com/hollowknightsilksong/mods/1509">Nexus Mods</a>
+</p>
 
 <p align="center">
   <a href="https://ko-fi.com/dahshan228"><img src="https://img.shields.io/badge/Ko--fi-Support_Silkbound-499ea3?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Support Silkbound on Ko-fi" /></a>
