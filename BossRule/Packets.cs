@@ -105,6 +105,9 @@ internal class LurePlace : BossPacket {
     /// the most recent ones ride each place, so a short one (a nibble) is not lost between places.</summary>
     public ushort Seq;
     public string[] States = [];
+    /// <summary>Whether the fisher's line is the taut thread (fishing, hooked), and its place, turn and stretch then.</summary>
+    public bool Taut;
+    public float TautX, TautY, TautAngle, TautScaleX, TautScaleY;
 
     public override bool IsReliable => false;
 
@@ -114,7 +117,14 @@ internal class LurePlace : BossPacket {
         packet.Write(X);
         packet.Write(Y);
         packet.Write(Angle);
-        packet.Write((byte) ((FlipX ? 1 : 0) | (Hooked ? 2 : 0) | (Out ? 4 : 0)));
+        packet.Write((byte) ((FlipX ? 1 : 0) | (Hooked ? 2 : 0) | (Out ? 4 : 0) | (Taut ? 8 : 0)));
+        if (Taut) {
+            packet.Write(TautX);
+            packet.Write(TautY);
+            packet.Write(TautAngle);
+            packet.Write(TautScaleX);
+            packet.Write(TautScaleY);
+        }
         packet.Write(Seq);
         packet.Write((byte) States.Length);
         foreach (var state in States) packet.Write(state);
@@ -130,6 +140,14 @@ internal class LurePlace : BossPacket {
         FlipX = (flags & 1) != 0;
         Hooked = (flags & 2) != 0;
         Out = (flags & 4) != 0;
+        Taut = (flags & 8) != 0;
+        if (Taut) {
+            TautX = packet.ReadFloat();
+            TautY = packet.ReadFloat();
+            TautAngle = packet.ReadFloat();
+            TautScaleX = packet.ReadFloat();
+            TautScaleY = packet.ReadFloat();
+        }
         Seq = packet.ReadUShort();
         States = new string[packet.ReadByte()];
         for (var i = 0; i < States.Length; i++) States[i] = packet.ReadString();

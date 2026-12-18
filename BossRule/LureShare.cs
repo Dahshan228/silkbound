@@ -33,7 +33,10 @@ internal static class LureShare {
         public float X, Y, Angle, HeardAt, OutEndedAt = float.NegativeInfinity;
         public bool FlipX, Hooked, Out;
         public PlayMakerFSM? Fsm;
-        public GameObject? Catch;
+        public GameObject? Catch, TautLine, NibbleFx, HookFx;
+        public PlayMakerFSM? TautFsm;
+        public bool Taut;
+        public float TautX, TautY, TautAngle, TautScaleX, TautScaleY;
         public ushort Seq, Applied;
         public bool AppliedAny;
         public string[] States = [];
@@ -52,6 +55,10 @@ internal static class LureShare {
     private static PlayMakerFSM? _ownLureFsm;
     private static Action<FsmState>? _ownLureHandler;
     private static ushort _seq;
+    // the hero's taut thread (Linecaster Thread Taut: the line while fishing and hooked) and its own FSM's states
+    private static Transform? _ownTaut;
+    private static PlayMakerFSM? _ownTautFsm;
+    private static Action<FsmState>? _ownTautHandler;
     private static readonly List<string> Recent = new();
     private const int StatesSent = 8;
     private static float _nextSend;
@@ -79,6 +86,12 @@ internal static class LureShare {
         remote.Out = true;
         remote.Seq = place.Seq;
         remote.States = place.States;
+        remote.Taut = place.Taut;
+        remote.TautX = place.TautX;
+        remote.TautY = place.TautY;
+        remote.TautAngle = place.TautAngle;
+        remote.TautScaleX = place.TautScaleX;
+        remote.TautScaleY = place.TautScaleY;
         remote.X = place.X;
         remote.Y = place.Y;
         remote.Angle = place.Angle;
@@ -104,7 +117,7 @@ internal static class LureShare {
     public static void Forget(ushort player) {
         if (!Remotes.TryGetValue(player, out var remote)) return;
         Remotes.Remove(player);
-        foreach (var go in new[] { remote.Lure, remote.Line, remote.Points, remote.ReelPoint }) {
+        foreach (var go in new[] { remote.Lure, remote.Line, remote.Points, remote.ReelPoint, remote.TautLine, remote.NibbleFx, remote.HookFx }) {
             if (go) Object.Destroy(go);
         }
     }
@@ -131,7 +144,11 @@ internal static class LureShare {
             Send(new LurePlace {
                 Scene = GameManager.SilentInstance?.sceneName ?? "", X = t.position.x, Y = t.position.y,
                 Angle = t.eulerAngles.z, FlipX = t.lossyScale.x < 0f, Hooked = _hookedVar?.Value ?? false, Out = true,
-                Seq = _seq, States = Recent.ToArray()
+                Seq = _seq, States = Recent.ToArray(),
+                Taut = _ownTaut && _ownTaut!.gameObject.activeInHierarchy,
+                TautX = _ownTaut ? _ownTaut!.position.x : 0f, TautY = _ownTaut ? _ownTaut!.position.y : 0f,
+                TautAngle = _ownTaut ? _ownTaut!.eulerAngles.z : 0f,
+                TautScaleX = _ownTaut ? _ownTaut!.lossyScale.x : 1f, TautScaleY = _ownTaut ? _ownTaut!.lossyScale.y : 1f
             });
         } else if (_sending) {
             _sending = false;
@@ -153,6 +170,20 @@ internal static class LureShare {
         };
         _ownLureFsm!.Fsm.StateChanged += _ownLureHandler;
         _ownLureHandler(_ownLureFsm.Fsm.ActiveState ?? new FsmState(_ownLureFsm.Fsm) { Name = _ownLureFsm.ActiveStateName });
+
+        // the taut thread's own states too (its pull, nibble, hook and attack flashes), as "taut:<state>"
+        var taut = _hero ? _hero!.transform.Find("Tool Effects/Linecaster Thread Taut") : null;
+        if (taut == _ownTaut && _ownTautFsm) return;
+        if (_ownTautFsm && _ownTautHandler != null) _ownTautFsm!.Fsm.StateChanged -= _ownTautHandler;
+        _ownTaut = taut;
+        _ownTautFsm = taut ? taut!.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control") : null;
+        if (!_ownTautFsm) return;
+        _ownTautHandler = state => {
+            _seq++;
+            Recent.Add("taut:" + state.Name);
+            if (Recent.Count > StatesSent) Recent.RemoveAt(0);
+        };
+        _ownTautFsm!.Fsm.StateChanged += _ownTautHandler;
     }
 
     /// <summary>This game's hero's FSM that runs the Linecaster (the tool_attacks template: its lure is the
@@ -187,6 +218,17 @@ internal static class LureShare {
         }
 
         if (!remote.Line && !MakeLine(remote, player!)) return;
+        // the taut thread while the fisher's line is taut (fishing, hooked): straight, its own glints; else the loose one
+        if (remote.Taut && (remote.TautLine || MakeTaut(remote))) {
+            var tt = remote.TautLine!.transform;
+            tt.position = new Vector3(remote.TautX, remote.TautY, tt.position.z);
+            tt.rotation = Quaternion.Euler(0f, 0f, remote.TautAngle);
+            tt.localScale = new Vector3(remote.TautScaleX, remote.TautScaleY, 1f);
+            if (!remote.TautLine.activeSelf) remote.TautLine.SetActive(true);
+            if (remote.Line!.activeSelf) remote.Line.SetActive(false);
+            return;
+        }
+        if (remote.TautLine && remote.TautLine!.activeSelf) remote.TautLine.SetActive(false);
         var start = remote.ReelPoint!.transform.position;
         var end = remote.Attach ? remote.Attach!.position : t.position;
         var (x1, y1, x2, y2) = LureRule.MidPoints(start.x, start.y, end.x, end.y, remote.Hooked);
@@ -267,13 +309,21 @@ internal static class LureShare {
 
     /// <summary>The stand-in plays the states its fisher's lure entered since the last it played, in order.</summary>
     private static void PlayStates(Remote remote) {
-        if (remote.Fsm == null || remote.States.Length == 0) return;
+        if (remote.States.Length == 0) return;
         var first = (ushort) (remote.Seq - remote.States.Length + 1);
         for (var i = 0; i < remote.States.Length; i++) {
             var seq = (ushort) (first + i);
             var ahead = (ushort) (seq - remote.Applied);
             if (remote.AppliedAny && (ahead == 0 || ahead > 0x7FFF)) continue;
-            Enter(remote, remote.States[i]);
+            var state = remote.States[i];
+            if (state.StartsWith("taut:")) {
+                TautTold(remote, state.Substring(5));
+                continue;
+            }
+            Enter(remote, state);
+            // the rod's flash at the remote Hornet, as the fisher's hero shows it on a nibble and a bite
+            if (state is "Nibble" or "False Nibble") Flash(remote.NibbleFx);
+            if (state == "Hooked") Flash(remote.HookFx);
         }
         remote.Applied = remote.Seq;
         remote.AppliedAny = true;
@@ -292,7 +342,7 @@ internal static class LureShare {
         ShowCatch(remote, CatchStates.Contains(state));
         remote.Played.Add(state);
         if (remote.Played.Count > 40) remote.Played.RemoveAt(0);
-        if (remote.Fsm!.Fsm.GetState(state) is not { } told) return;
+        if (remote.Fsm?.Fsm.GetState(state) is not { } told) return;
         foreach (var action in told.Actions) {
             if (!action.Enabled || !LookActions.Contains(action.GetType().Name) || !Within(action, remote.Lure!)) continue;
             try {
@@ -353,6 +403,46 @@ internal static class LureShare {
         remote.Catch = bug;
     }
 
+    /// <summary>A copy of this game's hero's own taut thread (Linecaster Thread Taut: a sprite with its own glint FSM),
+    /// at the scene's root, placed each frame as the fisher's is.</summary>
+    private static bool MakeTaut(Remote remote) {
+        var hero = HeroController.SilentInstance;
+        var taut = hero ? hero!.transform.Find("Tool Effects/Linecaster Thread Taut") : null;
+        if (!taut) return false;
+        var copy = Object.Instantiate(taut!.gameObject);
+        copy.name = "Linecaster Thread Taut (remote)";
+        copy.transform.SetParent(null, false);
+        remote.TautLine = copy;
+        remote.TautFsm = copy.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        return true;
+    }
+
+    /// <summary>The fisher's taut thread entered a state: its copy here plays it by the event that leads there (its own
+    /// glints run by themselves).</summary>
+    private static void TautTold(Remote remote, string state) {
+        remote.Played.Add("taut:" + state);
+        var told = state switch { "Pull" => "PULL", "Nibble" => "NIBBLE", "Hook" => "HOOK", "Attack" => "ATTACK", "Settle" => "UNHOOK", _ => null };
+        if (told != null && remote.TautFsm && remote.TautFsm!.isActiveAndEnabled) remote.TautFsm.SendEvent(told);
+    }
+
+    /// <summary>A copy of one of this game's hero's rod effects (a sprite that plays and switches itself off), on the
+    /// remote Hornet where this hero has it (mirrored by her facing), off until <see cref="Flash"/>.</summary>
+    private static GameObject? RodEffect(HeroController hero, GameObject player, string name) {
+        var source = hero.transform.Find("Tool Effects/" + name);
+        if (!source) return null;
+        var fx = Object.Instantiate(source!.gameObject, player.transform, false);
+        fx.name = name + " (remote)";
+        fx.transform.localPosition = hero.transform.InverseTransformPoint(source.position);
+        fx.SetActive(false);
+        return fx;
+    }
+
+    private static void Flash(GameObject? fx) {
+        if (!fx) return;
+        fx!.SetActive(false);
+        fx.SetActive(true);
+    }
+
     /// <summary>The line: a copy of this game's hero's loose thread (a CubicBezierSpline mesh), its four points ours,
     /// from the remote Hornet's reel point (this hero's, mirrored by the remote's facing) to the stand-in.</summary>
     private static bool MakeLine(Remote remote, GameObject player) {
@@ -361,6 +451,8 @@ internal static class LureShare {
         var reel = hero ? hero!.transform.Find("Tool Effects/Linecaster Reel Point") : null;
         if (!thread || !reel || thread!.GetComponent<CubicBezierSpline>() == null) return false;
 
+        remote.NibbleFx = RodEffect(hero!, player, "Linecaster Nibble Effect");
+        remote.HookFx = RodEffect(hero!, player, "Linecaster Hook Effect");
         remote.ReelPoint = new GameObject("Lure Reel Point");
         remote.ReelPoint.transform.SetParent(player.transform, false);
         remote.ReelPoint.transform.localPosition = hero!.transform.InverseTransformPoint(reel!.position);
