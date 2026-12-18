@@ -264,6 +264,9 @@ internal abstract class SlashBase : ParryableEffect {
                 effect.localScale = Vector3.one;
                 if (type == SlashType.Up) effect.localEulerAngles = new Vector3(0f, 0f, -90f);
                 else if (type is SlashType.Down or SlashType.DownAlt or SlashType.DownSpike) effect.localEulerAngles = new Vector3(0f, 0f, 45f);
+                // kept where it is, under the player's Attacks: the copied slash is destroyed when its clip ends, and the
+                // pool's effect (longer than the slash) went with it, cut short and gone from the pool
+                if (slashObj.transform.parent is { parent: { } attacks }) effect.SetParent(attacks, true);
             }
             config.ExtraSlashAudio.SpawnAndPlayOneShot(slashObj.transform.position);
         } catch (Exception e) {

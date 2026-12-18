@@ -138,6 +138,11 @@ internal static class Rides {
         _following = true;
         try {
             fsm.SetStateAsUpdate(trip.State);
+        } catch (Exception e) {
+            // the hero's control was taken above for the ride: a ride that never started gives it back
+            Debug.Log($"[BossRule] {vehicle.Name} trip from {trip.Scene} could not start here: {e.GetBaseException().Message}");
+            hero.RegainControl();
+            return;
         } finally {
             _following = false;
         }
