@@ -672,11 +672,44 @@
   });
 
   // Drag & window controls
-  document.getElementById("drag-handle").addEventListener("mousedown", e => {
-    if (e.button === 0 && !e.target.closest("button")) post("windowControl", { action: "drag" });
+  const MAXIMIZE_ICON = `<svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`;
+  const RESTORE_ICON = `<svg viewBox="0 0 12 12"><path d="M3.8 3.6V2h6.2v6.2H8.4" fill="none" stroke="currentColor" stroke-width="1.1"/><rect x="2" y="3.8" width="6.4" height="6.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>`;
+  const btnMax = document.getElementById("btn-max");
+  const dragHandle = document.getElementById("drag-handle");
+  let dragOrigin = null;
+
+  function updateMaximizeButton(maximized) {
+    const label = maximized ? "Restore" : "Maximize";
+    btnMax.title = label;
+    btnMax.setAttribute("aria-label", label);
+    btnMax.innerHTML = maximized ? RESTORE_ICON : MAXIMIZE_ICON;
+  }
+
+  dragHandle.addEventListener("mousedown", e => {
+    if (e.button === 0 && !e.target.closest("button") && e.detail <= 1) {
+      dragOrigin = { x: e.screenX, y: e.screenY };
+    }
+  });
+  window.addEventListener("mousemove", e => {
+    if (!dragOrigin) return;
+    if ((e.buttons & 1) === 0) {
+      dragOrigin = null;
+      return;
+    }
+    if (Math.hypot(e.screenX - dragOrigin.x, e.screenY - dragOrigin.y) >= 4) {
+      dragOrigin = null;
+      post("windowControl", { action: "drag" });
+    }
+  });
+  window.addEventListener("mouseup", () => { dragOrigin = null; });
+  dragHandle.addEventListener("dblclick", e => {
+    if (e.button === 0 && !e.target.closest("button")) {
+      dragOrigin = null;
+      post("windowControl", { action: "maximize" });
+    }
   });
   document.getElementById("btn-min").addEventListener("click", () => post("windowControl", { action: "minimize" }));
-  document.getElementById("btn-max").addEventListener("click", () => post("windowControl", { action: "maximize" }));
+  btnMax.addEventListener("click", () => post("windowControl", { action: "maximize" }));
   document.getElementById("btn-close").addEventListener("click", () => post("windowControl", { action: "close" }));
 
   // WebView2 bridge
@@ -705,6 +738,9 @@
         break;
       case "dragOverlay":
         els.dropOverlay.classList.toggle("hidden", !msg.payload.visible);
+        break;
+      case "windowState":
+        updateMaximizeButton(!!msg.payload.maximized);
         break;
       case "droppedZip": {
         const inst = selectedInstall();
@@ -750,6 +786,11 @@
   const TABS = ["home", "versions", "coop", "settings"];
 
   document.addEventListener("keydown", e => {
+    if (e.key === "F11") {
+      e.preventDefault();
+      post("windowControl", { action: "maximize" });
+      return;
+    }
     const activeTag = document.activeElement?.tagName;
     if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
       if (e.key === "Escape" || e.key === "Enter") document.activeElement.blur();

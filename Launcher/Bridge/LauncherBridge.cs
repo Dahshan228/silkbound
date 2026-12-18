@@ -62,6 +62,7 @@ internal sealed class LauncherBridge
                 case "init":
                     RefreshState();
                     EmitSnapshot();
+                    NotifyWindowStateChanged(_window.WindowState == WindowState.Maximized);
                     _ = EnsureGameAudioAsync();
                     _ = RefreshUpdatesAsync();
                     break;
@@ -609,14 +610,24 @@ internal sealed class LauncherBridge
         }
     }
 
+    public void NotifyWindowStateChanged(bool maximized) =>
+        PostMessage("windowState", new { maximized });
+
     private void HandleWindowControl(string action)
     {
-        _window.Dispatcher.Invoke(() =>
+        _window.Dispatcher.InvokeAsync(() =>
         {
             switch (action)
             {
                 case "drag":
-                    try { _window.DragMove(); } catch { }
+                    if (_window is MainWindow mw)
+                    {
+                        mw.BeginDrag();
+                    }
+                    else
+                    {
+                        try { _window.DragMove(); } catch { }
+                    }
                     break;
                 case "minimize":
                     _window.WindowState = WindowState.Minimized;
