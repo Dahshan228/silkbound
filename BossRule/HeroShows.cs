@@ -14,6 +14,8 @@ namespace BossRule;
 /// go out as hers (SSMP ToolPose).
 /// The hidden game says so 4 times a second while she is hidden, once when she shows again; each other game in the
 /// room hides that player's sprite until 1 s after the last word (a lost "shown" or a game gone mid-scene undoes itself).
+/// Name tags go with their heroes, in every game: the hidden one's own tag too (it hung over the tied-up stand-in, across
+/// the captain's dialogue frame, user 2026-12-18).
 /// </summary>
 internal static class HeroShows {
     /// <summary>Sends this game's hero's shown state (null while not connected).</summary>
@@ -28,6 +30,7 @@ internal static class HeroShows {
     private static readonly Dictionary<ushort, float> HiddenHeard = new();
     private static readonly Dictionary<ushort, (MeshRenderer Sprite, GameObject? Name)> HiddenHere = new();
     private static bool _sentHidden;
+    private static GameObject? _ownNameOff;
     private static float _nextSend;
 
     /// <summary>A word from another player's game.</summary>
@@ -39,6 +42,7 @@ internal static class HeroShows {
 
     /// <summary>Once per frame while connected: this game's word, and the others' sprites shown or hidden.</summary>
     public static void Tick() {
+        if (HeroController.SilentInstance is { } hero) OwnName(hero, Shows(hero));
         SendOwn();
         var now = Time.unscaledTime;
         foreach (var id in HiddenHeard.Keys.Concat(HiddenHere.Keys).Distinct().ToList()) {
@@ -60,6 +64,7 @@ internal static class HeroShows {
         foreach (var id in HiddenHere.Keys.ToList()) Show(id);
         HiddenHeard.Clear();
         _sentHidden = false;
+        _ownNameOff = null;   // SSMP takes the local tag away when the connection ends
     }
 
     /// <summary>Their sprite off, and their name tag (SSMP's Username, on their container) with it: two heroes hidden
@@ -81,6 +86,20 @@ internal static class HeroShows {
         if (hidden.Sprite != null) hidden.Sprite.enabled = true;
         if (hidden.Name != null) hidden.Name.SetActive(true);
         Debug.Log($"[BossRule] Player {id}'s hero shown again");
+    }
+
+    /// <summary>This game's own tag (SSMP's Username on the hero) off while she is hidden, back once she shows; held off
+    /// each frame, since SSMP turns it on again at a scene's start.</summary>
+    private static void OwnName(HeroController hero, bool shown) {
+        if (!shown) {
+            if (hero.transform.Find("Username")?.gameObject is { activeSelf: true } name) {
+                name.SetActive(false);
+                _ownNameOff = name;
+            }
+        } else if (_ownNameOff != null) {
+            _ownNameOff.SetActive(true);
+            _ownNameOff = null;
+        }
     }
 
     private static void SendOwn() {
