@@ -403,6 +403,7 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) LureShare.Tick();
         if (_connected) Rides.Tick();
         if (_connected) HeroShows.Tick();
+        if (_connected) NameTags.Tick();
     }
 
     /// <summary>
