@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silkbound — Hollow Knight: Silksong Co-op Mod (GitHub)</title>
+  <meta name="description" content="Silkbound is an open-source 2–4 player co-op multiplayer mod for Hollow Knight: Silksong on Steam and Xbox Game Pass. Shared save, shared economy, boss scaling, Rebind rescues, and one-click Windows launcher on GitHub (Dahshan228/silkbound)." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://dahshan228.github.io/silkbound/" />
+  <link rel="icon" type="image/png" href="assets/silkbound-icon.png" />
+  <link rel="icon" type="image/x-icon" href="assets/silkbound.ico" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Silkbound" />
+  <meta property="og:title" content="Silkbound — Hollow Knight: Silksong Co-op Mod" />
+  <meta property="og:description" content="Play all of Hollow Knight: Silksong together (2–4 players) on one shared save and world. Crossplay between Steam and PC Game Pass with an official Windows launcher." />
+  <meta property="og:url" content="https://dahshan228.github.io/silkbound/" />
+  <meta property="og:image" content="https://dahshan228.github.io/silkbound/images/launcher.png" />
+  <meta property="og:image:alt" content="Silkbound Launcher for Hollow Knight: Silksong Co-op" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Silkbound — Hollow Knight: Silksong Co-op Mod" />
+  <meta name="twitter:description" content="2–4 player co-op multiplayer mod for Hollow Knight: Silksong with shared save, economy, boss scaling, and Steam + Game Pass crossplay." />
+  <meta name="twitter:image" content="https://dahshan228.github.io/silkbound/images/launcher.png" />
+
+  <link rel="stylesheet" href="styles.css" />
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Silkbound",
+      "alternateName": [
+        "Silkbound Co-op Mod",
+        "Dahshan228/silkbound"
+      ],
+      "description": "Open-source 2–4 player cooperative multiplayer mod for Hollow Knight: Silksong with shared save progression, shared economy, scaled boss fights, Rebind cocoon rescues, Sea of Sorrow DLC support, and Steam + Xbox Game Pass crossplay.",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareVersion": "0.3.41",
+      "url": "https://dahshan228.github.io/silkbound/",
+      "codeRepository": "https://github.com/Dahshan228/silkbound",
+      "downloadUrl": "https://github.com/Dahshan228/silkbound/releases/latest",
+      "releaseNotes": "https://github.com/Dahshan228/silkbound/blob/main/CHANGELOG.md",
+      "license": "https://github.com/Dahshan228/silkbound/blob/main/LICENSE",
+      "screenshot": [
+        "https://dahshan228.github.io/silkbound/images/launcher.png",
+        "https://dahshan228.github.io/silkbound/images/boss-arena-wait.png",
+        "https://dahshan228.github.io/silkbound/images/rebind-rescue.png",
+        "https://dahshan228.github.io/silkbound/images/coop-saltbreak-manor.png",
+        "https://dahshan228.github.io/silkbound/images/multiplayer-menu.png"
+      ],
+      "author": {
+        "@type": "Person",
+        "name": "Ali Eldahshan",
+        "url": "https://github.com/Dahshan228"
+      },
+      "sameAs": [
+        "https://github.com/Dahshan228/silkbound",
+        "https://www.nexusmods.com/hollowknightsilksong/mods/1509"
+      ]
+    }
+  </script>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true">
+    <div class="sea-glow"></div>
+    <canvas id="embers-canvas"></canvas>
+    <div class="vignette"></div>
+    <img class="crest-watermark" src="assets/silkbound-crest.png" alt="" />
+  </div>
+
+  <div class="site-shell">
+    <header class="topbar">
+      <a class="brand-link" href="#top">
+        <img src="assets/silkbound-icon.png" alt="Silkbound icon" width="34" height="34" />
+        <span>Silkbound</span>
+      </a>
+      <nav class="topnav" aria-label="Primary navigation">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/Dahshan228/silkbound">GitHub</a>
+        <a href="https://github.com/Dahshan228/silkbound/releases/latest">Releases</a>
+        <a href="https://www.nexusmods.com/hollowknightsilksong/mods/1509">Nexus Mods</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <div class="eyebrow">Hollow Knight: Silksong &bull; Open-Source Co-op Mod</div>
+          <h1 id="hero-title">Silkbound</h1>
+          <p class="hero-sub">
+            Play all of <strong>Hollow Knight: Silksong</strong> together from the opening to the credits.
+            Two to four players share one save, one world, one economy, bosses, and cutscenes—with
+            crossplay between <strong>Steam</strong> and <strong>Xbox Game Pass</strong>.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/Dahshan228/silkbound/releases/latest/download/SilkboundLauncher.exe">
+              Download Launcher (.exe)
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/Dahshan228/silkbound">
+              View Source on GitHub
+            </a>
+            <a class="btn btn-ghost" href="https://www.nexusmods.com/hollowknightsilksong/mods/1509">
+              Nexus Mods
+            </a>
+          </div>
+          <div class="meta-strip">
+            <span>Windows 10 / 11</span>
+            <span>Silksong 1.1 &amp; Sea of Sorrow DLC</span>
+            <span>Repo: <a href="https://github.com/Dahshan228/silkbound">Dahshan228/silkbound</a></span>
+          </div>
+        </div>
+
+        <figure class="hero-media">
+          <img src="images/launcher.png" alt="Silkbound Launcher on Windows showing one-click install, updates, and dress colour picker" width="1280" height="720" />
+          <figcaption>Silkbound Launcher: one-click install, updates, save backups, and dress colour picker</figcaption>
+        </figure>
+      </section>
+
+      <section id="features" class="section" aria-labelledby="features-heading">
+        <h2 id="features-heading">Co-op Features</h2>
+        <p class="section-lead">
+          Silkbound builds on <a href="https://github.com/Extremelyd1/SSMP">SSMP</a> and continues
+          <a href="https://github.com/Ceplargo/SilksongTogether">Silksong Together</a> so a full playthrough feels native for everyone in the room.
+        </p>
+
+        <div class="grid-3">
+          <article class="card">
+            <h3>Start Together</h3>
+            <p>
+              Wait in the lobby Waiting Room until everyone connects, then start the run—and even the opening cutscene—at the same moment. Join via invite code (Steam &harr; Game Pass crossplay), Steam invite, or direct IP.
+            </p>
+          </article>
+          <article class="card">
+            <h3>One World, One Save</h3>
+            <p>
+              Story progress, quests, doors, levers, and pickups stay synchronized on the host's save without altering guests' solo saves. Each player keeps their own masks, silk, bench, crest, tools, and dress colour.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Shared Economy</h3>
+            <p>
+              One shared wallet of rosaries and shell shards. Enemy drops, caches, deposits, shops, and quest rewards stay synced, and a death cocoon is visible to everyone.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Co-op Boss Fights</h3>
+            <p>
+              Arenas wait for every player to arrive before triggering, bosses scale health (+50% per extra player by default, configurable in chat), and downed teammates spectate until victory or a full party wipe.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Rebind Rescues</h3>
+            <p>
+              Run out of masks while a friend is in the same room and you bind into a cocoon instead of dying immediately—a teammate can stand inside the ring and Bind to revive you.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Synced Enemies &amp; Cutscenes</h3>
+            <p>
+              Enemies, black-threaded void attacks, grabbers, and cutscenes stay aligned across screens, with controller-ready native multiplayer menus and Sea of Sorrow DLC support.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="screenshots" class="section" aria-labelledby="screenshots-heading">
+        <h2 id="screenshots-heading">In-Game Screenshots</h2>
+        <p class="section-lead">Shared exploration, boss arena waiting, cocoon rescues, and native menus inside Pharloom.</p>
+        <div class="gallery">
+          <figure class="shot">
+            <img src="images/boss-arena-wait.png" alt="Boss arena waiting for all co-op players to arrive" loading="lazy" width="1280" height="720" />
+            <figcaption>Boss fights wait until every player reaches the arena.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/rebind-rescue.png" alt="Binding at a downed teammate's cocoon to revive them in Silksong co-op" loading="lazy" width="1280" height="720" />
+            <figcaption>Rebind: rescue a downed teammate from their cocoon using silk.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/coop-saltbreak-manor.png" alt="Two Hornet players arriving at Saltbreak Manor in Sea of Sorrow" loading="lazy" width="1280" height="720" />
+            <figcaption>Explore Pharloom and Sea of Sorrow together on one shared save.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="images/multiplayer-menu.png" alt="Native in-game Silkbound multiplayer menu with player name and dress colour" loading="lazy" width="1280" height="720" />
+            <figcaption>Native multiplayer menus with custom name and dress colour.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="install" class="section" aria-labelledby="install-heading">
+        <h2 id="install-heading">Install &amp; Play</h2>
+        <p class="section-lead">Requires Windows 10 or 11 and Hollow Knight: Silksong on Steam or the Xbox app (PC Game Pass). All players must run the same Silkbound version.</p>
+        <div class="grid-2">
+          <article class="card">
+            <h3>With Silkbound Launcher (Recommended)</h3>
+            <ol>
+              <li>Download <code>SilkboundLauncher.exe</code> from <a href="https://github.com/Dahshan228/silkbound/releases/latest">GitHub Releases</a> and run it.</li>
+              <li>Let the launcher detect your Steam or Game Pass install (or pick the folder manually).</li>
+              <li>Click <strong>Install</strong>, then <strong>Play</strong>. Launching through Steam/Xbox (or <strong>Play Vanilla</strong>) leaves the base game untouched.</li>
+            </ol>
+          </article>
+          <article class="card">
+            <h3>Manual Zip Install</h3>
+            <ol>
+              <li>Back up your saves in <code>%USERPROFILE%\AppData\LocalLow\Team Cherry\Hollow Knight Silksong</code>.</li>
+              <li>Download <code>SilksongCoop-&lt;version&gt;.zip</code> from <a href="https://github.com/Dahshan228/silkbound/releases/latest">GitHub Releases</a>.</li>
+              <li>Extract into your Silksong game folder so <code>winhttp.dll</code> sits next to <code>Hollow Knight Silksong.exe</code>, then launch the game and choose <strong>Start Multiplayer</strong>.</li>
+            </ol>
+          </article>
+        </div>
+        <div class="notice">
+          <strong>Important:</strong> Silkbound bundles its own modified copy of SSMP. Do not install official SSMP alongside Silkbound, and report Silkbound bugs on the
+          <a href="https://github.com/Dahshan228/silkbound/issues">Silkbound GitHub Issues</a> page rather than to SSMP or Silksong Together.
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div>
+        <strong>Silkbound</strong> by <a href="https://github.com/Dahshan228">Dahshan228</a> &bull; Open-source (MIT &amp; LGPL-2.1) &bull; Unofficial fan project
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/Dahshan228/silkbound">GitHub Repository</a>
+        <a href="https://github.com/Dahshan228/silkbound/releases">All Releases</a>
+        <a href="https://github.com/Dahshan228/silkbound/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://www.nexusmods.com/hollowknightsilksong/mods/1509">Nexus Mods</a>
+        <a href="https://ko-fi.com/dahshan228">Ko-fi</a>
+      </div>
+    </footer>
+  </div>
+
+  <script src="embers.js" defer></script>
+</body>
+</html>
