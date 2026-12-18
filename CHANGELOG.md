@@ -6,7 +6,9 @@ What changed in each Silkbound release, newest first. Silkbound continues
 ## Next
 
 - **Fishing shows for your friend.** When you cast the Linecaster, the other players see you cast, your lure fly out
-  and sit in the water, the line between you, and the reel-in. Your friend also sees the Blue Angel's intro where you
+  and sit in the water, the line between you, and the reel-in, with its splash, nibbles, bite and the catch on the line.
+  Your friend's lure sounds play quieter than your own, and only your own lure shakes your screen, so a bite is never
+  mistaken for yours. Your friend also sees the Blue Angel's intro where you
   hooked it, not at the far edge of the room.
 - **Tools that change your pose show it.** Tools that play their own pose on Hornet (the Linecaster among them) left
   you standing still in your friend's game.
@@ -17,13 +19,15 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **The Sea of Sorrow's opening plays for everyone.** When one player binds at the chapel shrine in the Bay, the
   pirates' harpoons take every player in the room, and you all wake up together. Before, only the player who bound
   was taken; the other stayed behind.
-- **Boat trips take the whole room.** When one player buys a trip from the boatbug on the dock, or rows back from an
-  island, everyone in that room gets on the boat with them and arrives together.
+- **Sea of Sorrow trips take the whole room.** When one player buys a trip from the boatbug on the dock, rows back from
+  an island, sets off in the submersible or goes out to the boatbug's fishing game, everyone there goes along and arrives
+  together (on the fishing boat you stand side by side).
 - **A hidden Hornet stays hidden for your friend.** When the game swaps your Hornet for a stand-in (a crest shrine, the
   tied-up Hornet, arriving by boat), your friend no longer sees a second Hornet standing next to it.
 - **The flea caravan's ride shows in Greymoor and at the Judge's arena too**, not only the first time.
 - **Your dress colour stays on through every crest's moves.** With any crest but the Hunter's, your slashes and the
-  crest's own moves flashed Hornet's red and back, on your own screen and your friend's. A friend who had just come in
+  crest's own moves flashed Hornet's red and back, on your own screen and your friend's, and so did your own Hornet while
+  fishing. A friend who had just come in
   could also show in your colour instead of theirs until they moved.
 
 ## 0.3.41

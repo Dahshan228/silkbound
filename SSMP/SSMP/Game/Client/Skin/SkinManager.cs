@@ -139,6 +139,11 @@ internal class SkinManager {
         }
 
         SetDressHue(spriteAnimator, dressHue);
+        // the hero's own other sprites of Hornet herself: a tool's pose (Tool Hornet: the Linecaster's cast, charge and
+        // fishing), the poison screw attack, the cursed bind; in the player's own game she was red through each of them
+        foreach (var part in playerObject.GetComponentsInChildren<tk2dSpriteAnimator>(true)) {
+            if (part != spriteAnimator && part.name.Contains("Hornet")) SetDressHue(part, dressHue);
+        }
     }
 
     /// <summary>
@@ -149,15 +154,28 @@ internal class SkinManager {
     /// never reached, so the dress turned red for each of those moves and back after (user, 2026-12-17).
     /// </summary>
     private static void SetDressHue(tk2dSpriteAnimator spriteAnimator, float? hue) {
+        // it runs in the hero's start hook, before the other players' Hornet is made from the hero: one sprite that threw
+        // (a hero part never drawn) left that undone, and no other player showed at all
+        try {
+            SetDressHueOn(spriteAnimator, hue);
+        } catch (System.Exception e) {
+            Logger.Debug($"Dress colour not set on {spriteAnimator.name}: {e.GetBaseException().Message}");
+        }
+    }
+
+    private static void SetDressHueOn(tk2dSpriteAnimator spriteAnimator, float? hue) {
         if (spriteAnimator.GetComponent<tk2dSprite>() is not { } sprite) return;
         // a player object not drawn yet has no collection, and the sprite's material update needs one: it threw there, the
         // dress never took, and the other player kept the copy of this game's own hero material (this player's colour)
-        if (sprite.Collection == null && spriteAnimator.Library?.GetClipByName("Idle")?.frames is [{ } first, ..]) {
+        if (sprite.Collection == null && (spriteAnimator.Library?.GetClipByName("Idle") ?? spriteAnimator.Library?.clips?.FirstOrDefault(c => c?.frames is { Length: > 0 }))?.frames is [{ } first, ..]) {
             sprite.SetSprite(first.spriteCollection, first.spriteId);
         }
+        if (sprite.Collection == null) return;
         if (hue is { } shift) {
-            sprite.SetFloat(HueShiftId, shift);
-            sprite.EnableKeyword("CAN_HUESHIFT");
+            // each stores its value first, then updates the material: a sprite not built yet (a tool sprite still off:
+            // the poison screw attack's) throws there, and takes both when it builds
+            try { sprite.SetFloat(HueShiftId, shift); } catch (System.NullReferenceException) { }
+            try { sprite.EnableKeyword("CAN_HUESHIFT"); } catch (System.NullReferenceException) { }
         } else {
             sprite.DisableKeyword("CAN_HUESHIFT");
         }

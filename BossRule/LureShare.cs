@@ -16,8 +16,9 @@ namespace BossRule;
 /// game's own lure, with everything that acts taken off (no hits, no noise, no physics, no FSM), and the line from the
 /// remote Hornet to it. The stand-in keeps the lure's tag, so what looks for a lure finds it: the Blue Angel's intro put
 /// its effects at x = 0 in every game but the fisher's.
-/// ponytail: the lure's splashes, sounds and the taut thread's glints are not shown; the fished-up reelbugs stay the
-/// fisher's.
+/// (Silkbound) The stand-in keeps the lure's own FSM, switched off: the fisher's game sends the states its lure enters, and
+/// the stand-in plays each one's look and sound only (its splash, plops, nibbles, the hook's flash and loop, the particles,
+/// its sprite), never what acts on the world (noise for enemies, events to a hero, physics, the reelbug enemy it catches).
 /// </summary>
 internal static class LureShare {
     /// <summary>Sends this game's lure place (null while not connected).</summary>
@@ -31,6 +32,13 @@ internal static class LureShare {
         public Transform? Attach;
         public float X, Y, Angle, HeardAt, OutEndedAt = float.NegativeInfinity;
         public bool FlipX, Hooked, Out;
+        public PlayMakerFSM? Fsm;
+        public GameObject? Catch;
+        public ushort Seq, Applied;
+        public bool AppliedAny;
+        public string[] States = [];
+        public readonly List<FsmStateAction> InState = new();
+        public readonly List<string> Played = new();   // the states played, newest last (the tester's probe reads them)
     }
 
     private static readonly Dictionary<ushort, Remote> Remotes = new();
@@ -40,6 +48,12 @@ internal static class LureShare {
     private static FsmGameObject? _lureVar;
     private static FsmBool? _spawnedVar, _hookedVar;
     private static bool _sending;
+    // this game's own lure's states as its FSM enters them (Control), the newest last, numbered
+    private static PlayMakerFSM? _ownLureFsm;
+    private static Action<FsmState>? _ownLureHandler;
+    private static ushort _seq;
+    private static readonly List<string> Recent = new();
+    private const int StatesSent = 8;
     private static float _nextSend;
 
     private static readonly AccessTools.FieldRef<CubicBezierSpline, Transform> StartPoint =
@@ -63,6 +77,8 @@ internal static class LureShare {
         }
 
         remote.Out = true;
+        remote.Seq = place.Seq;
+        remote.States = place.States;
         remote.X = place.X;
         remote.Y = place.Y;
         remote.Angle = place.Angle;
@@ -110,15 +126,33 @@ internal static class LureShare {
             if (Time.unscaledTime < _nextSend) return;
             _nextSend = Time.unscaledTime + LureRule.SendEvery;
             _sending = true;
+            WatchOwnLure(lure!);
             var t = lure.transform;
             Send(new LurePlace {
                 Scene = GameManager.SilentInstance?.sceneName ?? "", X = t.position.x, Y = t.position.y,
-                Angle = t.eulerAngles.z, FlipX = t.lossyScale.x < 0f, Hooked = _hookedVar?.Value ?? false, Out = true
+                Angle = t.eulerAngles.z, FlipX = t.lossyScale.x < 0f, Hooked = _hookedVar?.Value ?? false, Out = true,
+                Seq = _seq, States = Recent.ToArray()
             });
         } else if (_sending) {
             _sending = false;
             Send(new LurePlace { Scene = GameManager.SilentInstance?.sceneName ?? "", Out = false });
         }
+    }
+
+    /// <summary>This game's lure's own FSM watched: each state it enters is numbered and kept among the newest sent.</summary>
+    private static void WatchOwnLure(GameObject lure) {
+        if (_ownLureFsm && _ownLureFsm!.gameObject == lure) return;
+        if (_ownLureFsm && _ownLureHandler != null) _ownLureFsm!.Fsm.StateChanged -= _ownLureHandler;
+        _ownLureFsm = lure.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        if (!_ownLureFsm) return;
+        Recent.Clear();
+        _ownLureHandler = state => {
+            _seq++;
+            Recent.Add(state.Name);
+            if (Recent.Count > StatesSent) Recent.RemoveAt(0);
+        };
+        _ownLureFsm!.Fsm.StateChanged += _ownLureHandler;
+        _ownLureHandler(_ownLureFsm.Fsm.ActiveState ?? new FsmState(_ownLureFsm.Fsm) { Name = _ownLureFsm.ActiveStateName });
     }
 
     /// <summary>This game's hero's FSM that runs the Linecaster (the tool_attacks template: its lure is the
@@ -144,6 +178,7 @@ internal static class LureShare {
         t.rotation = Quaternion.Euler(0f, 0f, remote.Angle);
         var s = t.localScale;
         t.localScale = new Vector3(Mathf.Abs(s.x) * (remote.FlipX ? -1f : 1f), s.y, s.z);
+        PlayStates(remote);
 
         var player = PlayerObject?.Invoke(id);
         if (!player) {
@@ -164,7 +199,8 @@ internal static class LureShare {
     }
 
     /// <summary>The stand-in: this game's own lure prefab (the hero FSM's Caster Throw spawn), made under a hidden
-    /// parent so nothing on it wakes, then stripped to its look: its sprite, its tag and its Thread Attach Point.</summary>
+    /// parent so nothing on it wakes, then stripped to its look: its sprite, its tag, its Thread Attach Point, its sounds
+    /// (at <see cref="RemoteVolume"/>), its effect parts, and its own FSM switched off (<see cref="Enter"/>).</summary>
     private static bool MakeLure(ushort id, Remote remote) {
         if (!FindToolFsm()) return false;
         var prefab = _toolFsm!.FsmStates.FirstOrDefault(s => s.Name == "Caster Throw")?.Actions
@@ -175,25 +211,146 @@ internal static class LureShare {
         hidden.SetActive(false);
         var lure = Object.Instantiate(prefab, hidden.transform);
         lure!.name = $"Linecaster Lure (remote {id})";
+        // what its Init switches off (its damager and colliders, the hook's flash); no part touches the world
         foreach (Transform child in lure.transform) {
-            if (child.name != "Thread Attach Point") child.gameObject.SetActive(false);
+            if (child.name is "Enemy Damager" or "Hook Effect" or "Attack Effect" || child.name.StartsWith("Collider")) child.gameObject.SetActive(false);
         }
+        foreach (var c in lure.GetComponentsInChildren<Collider2D>(true)) Object.DestroyImmediate(c);
+        foreach (var p in lure.GetComponentsInChildren<ParticleSystem>(true)) p.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        foreach (var a in lure.GetComponentsInChildren<AudioSource>(true)) a.volume *= RemoteVolume;
 
-        // behaviours first (some require the body or a collider), the sprite and its mesh kept
+        // behaviours first (some require the body or a collider), the sprite, its mesh, its sounds and its FSM kept
+        var fsm = lure.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
         foreach (var c in lure.GetComponents<Component>().Reverse()) {
-            if (c is Transform or MeshFilter or MeshRenderer or tk2dSprite) continue;
+            if (c is Transform or MeshFilter or MeshRenderer or tk2dSprite or tk2dSpriteAnimator or AudioSource || c == fsm) continue;
             try { Object.DestroyImmediate(c); } catch (Exception) { if (c is Behaviour b) b.enabled = false; }
         }
 
-        foreach (var c in lure.GetComponents<Collider2D>()) c.enabled = false;
-        if (lure.GetComponent<Rigidbody2D>() is { } body) body.simulated = false;
-
+        // switched off before it wakes: its Awake readies it (Init), its Start (the running) never comes
+        if (fsm) fsm!.enabled = false;
         lure.transform.SetParent(null, false);
         Object.Destroy(hidden);
+        if (fsm) {
+            if (!fsm!.Fsm.Initialized) fsm.Fsm.Init(fsm);
+            foreach (var action in fsm.FsmStates.SelectMany(s => s.Actions)) {
+                foreach (var field in action.GetType().GetFields()) {
+                    if (field.FieldType == typeof(FsmFloat) && field.Name.Equals("volume", StringComparison.OrdinalIgnoreCase) &&
+                        field.GetValue(action) is FsmFloat { UseVariable: false } volume) volume.Value *= RemoteVolume;
+                }
+            }
+            remote.Fsm = fsm;
+        }
         lure.transform.position = new Vector3(remote.X, remote.Y, prefab!.transform.position.z);
         remote.Lure = lure;
         remote.Attach = lure.transform.Find("Thread Attach Point");
+        // every state told so far plays (the first place carries the cast's first ones: its kind's sprite)
+        remote.Applied = (ushort) (remote.Seq - remote.States.Length);
+        remote.AppliedAny = true;
         return true;
+    }
+
+    /// <summary>The other players' lure sounds, against the fisher's own (the user's call, 2026-12-17: quieter): a bite
+    /// heard over there is not taken for one's own; the screen's shake and the pad's rumble stay the fisher's.</summary>
+    private const float RemoteVolume = 0.5f;
+
+    /// <summary>The action types a stand-in plays of its fisher's lure's states: sounds, particles, its own parts on or
+    /// off, its sprite, a splash spawned, and the variables those name. Nothing that makes noise for enemies, sends a
+    /// hero an event, shakes the screen or moves a body.</summary>
+    private static readonly HashSet<string> LookActions = [
+        "AudioPlaySimple", "AudioPlayRandom", "AudioPlayInState", "AudioStop", "PlayAudioEvent", "PlayAudioEventRandom",
+        "PlayAudioEventV2", "PlayParticleEmitter", "PlayParticleEmitterInState", "StopParticleEmitter", "ActivateGameObject",
+        "SetMeshRenderer", "Tk2dSpriteSetId", "SetGameObject", "SpawnObjectFromGlobalPool"
+    ];
+
+    /// <summary>The states in which a caught reelbug hangs on the fisher's lure (Set Reelbug's spawn, parented to it).</summary>
+    private static readonly HashSet<string> CatchStates = ["Set Reelbug", "Set Boss", "SFX Type", "SFX Water", "Reel Start", "Reeling"];
+
+    /// <summary>The stand-in plays the states its fisher's lure entered since the last it played, in order.</summary>
+    private static void PlayStates(Remote remote) {
+        if (remote.Fsm == null || remote.States.Length == 0) return;
+        var first = (ushort) (remote.Seq - remote.States.Length + 1);
+        for (var i = 0; i < remote.States.Length; i++) {
+            var seq = (ushort) (first + i);
+            var ahead = (ushort) (seq - remote.Applied);
+            if (remote.AppliedAny && (ahead == 0 || ahead > 0x7FFF)) continue;
+            Enter(remote, remote.States[i]);
+        }
+        remote.Applied = remote.Seq;
+        remote.AppliedAny = true;
+        foreach (var action in remote.InState.ToList()) {
+            try { action.OnUpdate(); } catch (Exception) { remote.InState.Remove(action); }
+        }
+    }
+
+    /// <summary>One state of the fisher's lure, on its stand-in: the last state's lasting actions end (a hook's loop, its
+    /// particles), then this one's look and sound play.</summary>
+    private static void Enter(Remote remote, string state) {
+        foreach (var action in remote.InState) {
+            try { action.OnExit(); } catch (Exception) { /* its part may be gone */ }
+        }
+        remote.InState.Clear();
+        ShowCatch(remote, CatchStates.Contains(state));
+        remote.Played.Add(state);
+        if (remote.Played.Count > 40) remote.Played.RemoveAt(0);
+        if (remote.Fsm!.Fsm.GetState(state) is not { } told) return;
+        foreach (var action in told.Actions) {
+            if (!action.Enabled || !LookActions.Contains(action.GetType().Name) || !Within(action, remote.Lure!)) continue;
+            try {
+                action.Finished = false;
+                action.OnEnter();
+            } catch (Exception e) {
+                Debug.Log($"[BossRule] A remote lure's {action.GetType().Name} ({state}) did not play: {e.GetBaseException().Message}");
+                continue;
+            }
+            if (action is SpawnObjectFromGlobalPool { storeObject.Value: { } made }) {
+                foreach (var a in made.GetComponentsInChildren<AudioSource>()) a.volume *= RemoteVolume;
+            }
+            if (!action.Finished) remote.InState.Add(action);
+        }
+    }
+
+    /// <summary>Whether an action acts on the stand-in only (it or its parts); a spawn only for an effect (no enemy:
+    /// Set Reelbug's reelbug is shown by <see cref="ShowCatch"/>).</summary>
+    private static bool Within(FsmStateAction action, GameObject lure) {
+        if (action is SpawnObjectFromGlobalPool spawn) {
+            var prefab = spawn.gameObject.Value;
+            return prefab && !prefab!.GetComponentInChildren<HealthManager>(true) && !prefab.name.Contains("Reelbug");
+        }
+        foreach (var field in action.GetType().GetFields()) {
+            var target = field.GetValue(action) switch {
+                FsmOwnerDefault owner => action.Fsm.GetOwnerDefaultTarget(owner),
+                FsmGameObject { UseVariable: false } go => go.Value,
+                _ => null
+            };
+            if (target && target != lure && !target!.transform.IsChildOf(lure.transform)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>The caught reelbug on the stand-in while its fisher reels it in: a look-only copy of the lure's Set
+    /// Reelbug spawn (the game's reelbug, its sprite only), at the lure as the fisher's hangs.</summary>
+    private static void ShowCatch(Remote remote, bool shown) {
+        if (!shown) {
+            if (remote.Catch) Object.Destroy(remote.Catch);
+            remote.Catch = null;
+            return;
+        }
+        if (remote.Catch || remote.Fsm == null) return;
+        var prefab = remote.Fsm.Fsm.GetState("Set Reelbug")?.Actions.OfType<SpawnObjectFromGlobalPool>()
+            .Select(a => a.gameObject.Value).FirstOrDefault(go => go);
+        if (!prefab) return;
+        var hidden = new GameObject("Reelbug Stand-in Maker");
+        hidden.SetActive(false);
+        var bug = Object.Instantiate(prefab, hidden.transform);
+        bug!.name = "Reelbug (remote catch)";
+        foreach (var c in bug.GetComponentsInChildren<Component>(true).Reverse()) {
+            if (c is Transform or MeshFilter or MeshRenderer or tk2dSprite or tk2dSpriteAnimator or SpriteRenderer) continue;
+            try { Object.DestroyImmediate(c); } catch (Exception) { if (c is Behaviour b) b.enabled = false; }
+        }
+        bug.transform.SetParent(remote.Lure!.transform, false);
+        bug.transform.localPosition = Vector3.zero;
+        Object.Destroy(hidden);
+        remote.Catch = bug;
     }
 
     /// <summary>The line: a copy of this game's hero's loose thread (a CubicBezierSpline mesh), its four points ours,

@@ -101,6 +101,10 @@ internal class LurePlace : BossPacket {
     public ushort Player;
     public float X, Y, Angle;
     public bool FlipX, Hooked, Out;
+    /// <summary>The lure's own FSM's states (Control), the newest last, numbered so the newest is <see cref="Seq"/>:
+    /// the most recent ones ride each place, so a short one (a nibble) is not lost between places.</summary>
+    public ushort Seq;
+    public string[] States = [];
 
     public override bool IsReliable => false;
 
@@ -111,6 +115,9 @@ internal class LurePlace : BossPacket {
         packet.Write(Y);
         packet.Write(Angle);
         packet.Write((byte) ((FlipX ? 1 : 0) | (Hooked ? 2 : 0) | (Out ? 4 : 0)));
+        packet.Write(Seq);
+        packet.Write((byte) States.Length);
+        foreach (var state in States) packet.Write(state);
     }
 
     public override void ReadData(IPacket packet) {
@@ -123,6 +130,9 @@ internal class LurePlace : BossPacket {
         FlipX = (flags & 1) != 0;
         Hooked = (flags & 2) != 0;
         Out = (flags & 4) != 0;
+        Seq = packet.ReadUShort();
+        States = new string[packet.ReadByte()];
+        for (var i = 0; i < States.Length; i++) States[i] = packet.ReadString();
     }
 }
 
