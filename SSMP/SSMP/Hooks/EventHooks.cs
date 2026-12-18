@@ -251,9 +251,9 @@ public static class EventHooks {
 
     /// <summary>
     /// Event that executes when HeroController.Die is called
-    /// The first parameter is nonLethal, the second is frostDeath.
+    /// The first parameter is nonLethal, the second the death type (HeroController.DeathTypes: 0 normal, 1 frost, 2 salt).
     /// </summary>
-    public static event Action<bool, bool>? HeroControllerDie;
+    public static event Action<bool, int>? HeroControllerDie;
 
     /// <summary>
     /// Event that is called when HeroController.UseLavaBell is called.
@@ -665,8 +665,7 @@ public static class EventHooks {
         bool nonLethal,
         int deathType  // HeroController.DeathTypes (private enum): 0 Normal, 1 Frost, 2 Salt
     ) {
-        // ponytail: a Salt death (Sea of Sorrow) plays the normal death for others; send the type when its look is known
-        HeroControllerDie?.Invoke(nonLethal, deathType == 1);
+        HeroControllerDie?.Invoke(nonLethal, deathType);
 
         return orig(self, nonLethal, deathType);
     }

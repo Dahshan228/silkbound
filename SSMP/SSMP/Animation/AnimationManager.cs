@@ -2140,7 +2140,7 @@ internal class AnimationManager {
     // /// <summary>
     // /// Callback method for when the local player dies.
     // /// </summary>
-    private void OnDeath(bool nonLethal, bool frostDeath) {
+    private void OnDeath(bool nonLethal, int deathType) {
         // If we are not connected, there is nothing to send to
         if (!_netClient.IsConnected) {
             return;
@@ -2150,7 +2150,8 @@ internal class AnimationManager {
 
         // Let the server know that we have died
         byte[] effectInfo = [
-            (byte)(frostDeath ? 1 : 0)
+            // (Silkbound) the death's type as is: 1 frost, 2 the Sea of Sorrow's salt (Death plays each)
+            (byte) (deathType is 1 or 2 ? deathType : 0)
         ];
         _netClient.UpdateManager.UpdatePlayerAnimation(AnimationClip.Death, 0, effectInfo);
     }

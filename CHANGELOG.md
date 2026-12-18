@@ -26,6 +26,9 @@ What changed in each Silkbound release, newest first. Silkbound continues
   tied-up Hornet, arriving by boat), your friend no longer sees a second Hornet standing next to it.
 - **The flea caravan's ride shows in Greymoor and at the Judge's arena too**, not only the first time.
 - **Name tags stack** when players stand close, instead of running into one unreadable word.
+- **Your friend sees your needle's element.** Flintslate's fire and Pollip's poison (with the Sea of Sorrow's salt too)
+  tint your slashes and burst from them in your friend's game, as in yours; before, they saw a plain needle.
+- **A salt death looks like one for your friend**, the Hornet crusted in salt, not an ordinary death.
 - **Your dress colour stays on through every crest's moves.** With any crest but the Hunter's, your slashes and the
   crest's own moves flashed Hornet's red and back, on your own screen and your friend's, and so did your own Hornet while
   fishing. A friend who had just come in

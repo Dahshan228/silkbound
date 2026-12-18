@@ -172,7 +172,7 @@ internal sealed class PauseManager {
     /// </summary>
     /// <param name="nonLethal">Whether the death was non-lethal.</param>
     /// <param name="frostDeath">Whether the death was caused by frost.</param>
-    private void HeroControllerDieHook(bool nonLethal, bool frostDeath) {
+    private void HeroControllerDieHook(bool nonLethal, int deathType) {
         ImmediateUnpauseIfPaused();
     }
 

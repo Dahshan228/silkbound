@@ -38,12 +38,15 @@ internal abstract class SlashBase : ParryableEffect {
             slashEffects.Add(SlashEffect.BeastRageMode);
         }
 
-        // ponytail: plain Salt (Sea of Sorrow) sends no slash effect yet; add a SlashEffect when its look is known
+        // the needle's element, as its flags: Fire (Flintslate), Poison (Pollip), the Sea of Sorrow's Salt, and Salt with either
         var currentElement = HeroController.instance.NailImbuement.GetCurrentElement(includeNailArt: true);
         if (currentElement is NailElements.Fire or NailElements.FireSalt) {
             slashEffects.Add(SlashEffect.Flintslate);
         } else if (currentElement is NailElements.Poison or NailElements.PoisonSalt) {
             slashEffects.Add(SlashEffect.FlintslatePollip);
+        }
+        if (currentElement is NailElements.Salt or NailElements.FireSalt or NailElements.PoisonSalt) {
+            slashEffects.Add(SlashEffect.Salt);
         }
 
         if (Gameplay.LongNeedleTool.IsEquipped) {
@@ -238,8 +241,34 @@ internal abstract class SlashBase : ParryableEffect {
         }
 
         FixRemoteAttack(slashObj);
+        ShowImbuement(slashObj, type, slashEffects);
+    }
 
-        // TODO: nail imbued from NailAttackBase
+    /// <summary>
+    /// (Silkbound) The needle's element on the copied slash, as the game's own slash shows it (NailAttackBase.SetNailImbuement
+    /// and OnPlaySlash): the element's tint on the slash, its slash effect spawned on it (turned for an up or down slash)
+    /// and its slash sound. The element was sent (Flintslate, Pollip, now Salt) but never shown: the other players saw a
+    /// plain slash through every fire, poison and salt needle.
+    /// </summary>
+    private static void ShowImbuement(GameObject slashObj, SlashType type, ISet<SlashEffect> slashEffects) {
+        var salt = slashEffects.Contains(SlashEffect.Salt);
+        var element = slashEffects.Contains(SlashEffect.Flintslate) ? salt ? NailElements.FireSalt : NailElements.Fire
+            : slashEffects.Contains(SlashEffect.FlintslatePollip) ? salt ? NailElements.PoisonSalt : NailElements.Poison
+            : salt ? NailElements.Salt : NailElements.None;
+        if (element == NailElements.None || HeroController.SilentInstance is not { } hero) return;
+        try {
+            if (hero.NailImbuement.GetConfig(element) is not { } config) return;
+            if (slashObj.GetComponent<tk2dSprite>() is { } sprite) sprite.color = config.NailTintColor;
+            if (config.SlashEffect) {
+                var effect = config.SlashEffect.Spawn(slashObj.transform, Vector3.zero, Quaternion.identity).transform;
+                effect.localScale = Vector3.one;
+                if (type == SlashType.Up) effect.localEulerAngles = new Vector3(0f, 0f, -90f);
+                else if (type is SlashType.Down or SlashType.DownAlt or SlashType.DownSpike) effect.localEulerAngles = new Vector3(0f, 0f, 45f);
+            }
+            config.ExtraSlashAudio.SpawnAndPlayOneShot(slashObj.transform.position);
+        } catch (Exception e) {
+            Logger.Debug($"(coop) a slash's {element} look did not show: {e.GetBaseException().Message}");
+        }
     }
 
     /// <summary>
@@ -596,5 +625,7 @@ internal abstract class SlashBase : ParryableEffect {
         HeavyTear,
         /// <summary>(Silkbound 0.3.41) The Architect's charged dash (Dash Stab Charged, <see cref="DashSlash"/>).</summary>
         Charged,
+        /// <summary>(Silkbound) The Sea of Sorrow's Salt on the needle (with Flintslate or Pollip for their salt mixes).</summary>
+        Salt,
     }
 }

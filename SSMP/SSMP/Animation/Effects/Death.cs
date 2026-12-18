@@ -36,37 +36,45 @@ internal class Death : AnimationEffect {
 
     /// <inheritdoc/>
     public override void Play(GameObject playerObject, CrestType crestType, byte[]? effectInfo) {
-        // Play frost death if applicable (effect info contains a single byte with the value '1')
+        // the game's death type (HeroController.DeathTypes): 1 frost, (Silkbound) 2 the Sea of Sorrow's salt; a salt death
+        // played as a plain one for the others before
         if (effectInfo is [1]) {
-            MonoBehaviourUtil.Instance.StartCoroutine(PlayFrostDeath(playerObject));
+            var frost = HeroController.instance.heroDeathFrostPrefab;
+            MonoBehaviourUtil.Instance.StartCoroutine(PlayCrystalDeath(playerObject, frost, "Hornet_Frosted", "Particle_Crystal Slow", "Particle_Crystal Final", 3f, 3f));
             return;
-        } 
+        }
+        if (effectInfo is [2]) {
+            var salt = HeroController.instance.heroDeathSaltPrefab;
+            MonoBehaviourUtil.Instance.StartCoroutine(PlayCrystalDeath(playerObject, salt, "Hornet_Frost_Death", "Particle_Crystal Slow (2)", "Particle_Crystal Slow (3)", 1f, 1.5f));
+            return;
+        }
 
         // Otherwise just play the normal animation
         MonoBehaviourUtil.Instance.StartCoroutine(PlayDeath(playerObject));
     }
 
     /// <summary>
-    /// Plays the frost death animation.
+    /// Plays a crystal death (frost; Silkbound: the Sea of Sorrow's salt, from its own prefab).
     /// </summary>
     /// <param name="playerObject">The GameObject representing the player.</param>
-    private static IEnumerator PlayFrostDeath(GameObject playerObject) {
-        // Find frost death prefab
-        var prefab = HeroController.instance.heroDeathFrostPrefab;
+    /// <param name="prefab">The game's death prefab for that kind (frost, salt).</param>
+    /// <param name="figureName">Its encased Hornet; <paramref name="slowName"/>, <paramref name="finalName"/>: its crystal growth.</param>
+    /// <param name="growthTime">How long the crystals grow; <paramref name="figureTime"/>: how long the figure stands before
+    /// its fade (the salt death's own: crusted by 1 s, fading from 1.5 s on, gone by 2.5 s; frost's: 3 s and 3 s).</param>
+    private static IEnumerator PlayCrystalDeath(GameObject playerObject, GameObject? prefab, string figureName, string slowName, string finalName,
+        float growthTime, float figureTime) {
         if (prefab == null) {
             yield break;
         }
 
         // Play freeze audio
         var fsm = prefab.LocateMyFSM("Hero Death Anim");
-        var audio = fsm.GetFirstAction<AudioPlayerOneShotSingle>("Start");
-        AudioUtil.PlayAudio(audio, playerObject);
+        if (fsm != null && fsm.GetFirstAction<AudioPlayerOneShotSingle>("Start") is { } audio) AudioUtil.PlayAudio(audio, playerObject);
 
         // Spawn the two crystal growth particle systems
-        var localCrystalSlow = prefab.FindGameObjectInChildren("Particle_Crystal Slow");
-        var localCrystalFinal = prefab.FindGameObjectInChildren("Particle_Crystal Final");
+        var localCrystalSlow = prefab.FindGameObjectInChildren(slowName);
+        var localCrystalFinal = prefab.FindGameObjectInChildren(finalName);
 
-        const float growthTime = 3f;
         var crystalSlow = EffectUtils.SpawnGlobalPoolObject(
             localCrystalSlow, 
             playerObject.transform, 
@@ -80,13 +88,9 @@ internal class Death : AnimationEffect {
             true
         );
 
-        if (crystalSlow == null || crystalFinal == null) {
-            yield break;
-        }
-
-        // Reset their positions
-        crystalSlow.transform.localPosition = new Vector3(-0.32f, 0, -2.22f);
-        crystalFinal.transform.localPosition = new Vector3(-0.22f, -0.04f, -2.2f);
+        // Reset their positions (a prefab without one of them plays the rest)
+        if (crystalSlow != null) crystalSlow.transform.localPosition = new Vector3(-0.32f, 0, -2.22f);
+        if (crystalFinal != null) crystalFinal.transform.localPosition = new Vector3(-0.22f, -0.04f, -2.2f);
 
         yield return new WaitForSeconds(growthTime);
 
@@ -104,21 +108,22 @@ internal class Death : AnimationEffect {
         HidePlayer(playerObject);
 
         // Spawn the frosted hornet object
-        const int frostedDuration = 3;
-        var localFrostDeath = prefab.FindGameObjectInChildren("Hornet_Frosted");
+        var localFrostDeath = prefab.FindGameObjectInChildren(figureName);
         var frostDeath = EffectUtils.SpawnGlobalPoolObject(
             localFrostDeath, 
             playerObject.transform, 
-            frostedDuration + 1.1f
+            figureTime + 1.1f
         );
         if (frostDeath == null) {
             yield break;
         }
 
         frostDeath.transform.localPosition = playerObject.transform.position + new Vector3(0.11f, 0, -0.18f);
+        // (Silkbound) shown in full: the salt prefab's figure is clear until its own Animator, not copied, draws it
+        if (frostDeath.GetComponent<SpriteRenderer>() is { } figure) figure.color = new Color(figure.color.r, figure.color.g, figure.color.b, 1f);
 
         // Fade out and play particles
-        yield return new WaitForSeconds(frostedDuration);
+        yield return new WaitForSeconds(figureTime);
         frostDeath.AddComponent<SimpleFadeOut>();
         SpawnCocoonParticles(frostDeath);
     }
