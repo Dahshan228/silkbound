@@ -43,13 +43,15 @@ jobs:
           mkdir -p release-assets
           gh release download "$TAG" --repo "${{ github.repository }}" --pattern "SilksongCoop-${VERSION}.zip" --dir release-assets
 
-          # Nexus also quarantines an archive inside an archive: the Nexus copy drops the SSMP source zip
-          # and points to the same source (LGPL-2.1) on GitHub instead.
-          if zip -qd "$ZIP" 'SSMP-source-*.zip'; then
-            printf 'The source code of the modified SSMP in this download (LGPL-2.1):\nhttps://github.com/%s/tree/%s/SSMP\nIt is also in the release zip on https://github.com/%s/releases/tag/%s\n' \
-              "${{ github.repository }}" "$TAG" "${{ github.repository }}" "$TAG" > SSMP-SOURCE.txt
-            zip -qj "$ZIP" SSMP-SOURCE.txt
-          fi
+          # Nexus also quarantines the loader (winhttp.dll, its one antivirus hit) and archives inside
+          # archives, so the Nexus zip is only the plugins, as Nexus mods ship: players install BepInEx 5
+          # from Nexus (mod 26). The SSMP source (LGPL-2.1) is linked instead of zipped in.
+          mkdir nexus
+          unzip -q "$ZIP" 'BepInEx/plugins/*' THIRD-PARTY-NOTICES.txt VERSION.txt -d nexus
+          printf 'The source code of the modified SSMP in this download (LGPL-2.1):\nhttps://github.com/%s/tree/%s/SSMP\nIt is also in the release zip on https://github.com/%s/releases/tag/%s\n' \
+            "${{ github.repository }}" "$TAG" "${{ github.repository }}" "$TAG" > nexus/SSMP-SOURCE.txt
+          rm "$ZIP"
+          (cd nexus && zip -qr "../$ZIP" .)
 
           BODY="$(gh release view "$TAG" --repo "${{ github.repository }}" --json body -q .body || true)"
           # Prefer the "## What's new" section when present so Nexus changelogs stay focused on patch notes
@@ -73,8 +75,8 @@ jobs:
           file_id: "8590086"
           filename: release-assets/SilksongCoop-${{ steps.prep.outputs.version }}.zip
           version: ${{ steps.prep.outputs.version }}
-          display_name: "Silkbound Co-op (Manual Install Zip)"
-          description: "Extract into your Silksong folder (winhttp.dll next to the game's exe). Includes BepInEx and Silkbound's own SSMP: don't add official SSMP. One-click launcher (Windows, Linux): github.com/Dahshan228/silkbound/releases"
+          display_name: "Silkbound Co-op (plugins, needs BepInEx 5)"
+          description: "Silkbound's plugins. Needs BepInEx 5 (Nexus mod 26) first; then extract this into your Silksong folder. Don't add official SSMP. One-click launcher (Windows, Linux, Game Pass): github.com/Dahshan228/silkbound/releases"
           category: main
           allow_mod_manager_download: "true"
           primary_mod_manager_download: "true"
