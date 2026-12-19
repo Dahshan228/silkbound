@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Silkbound — Hollow Knight: Silksong Co-op Mod (GitHub)</title>
-  <meta name="description" content="Silkbound is an open-source 2–4 player co-op multiplayer mod for Hollow Knight: Silksong on Steam and Xbox Game Pass. Shared save, shared economy, boss scaling, Rebind rescues, and one-click Windows launcher on GitHub (Dahshan228/silkbound)." />
+  <meta name="description" content="Silkbound is an open-source 2–4 player co-op multiplayer mod for Hollow Knight: Silksong on Steam and Xbox Game Pass, on Windows, Linux and the Steam Deck. Shared save, shared economy, boss scaling, Rebind rescues, and a one-click launcher for Windows and Linux on GitHub (Dahshan228/silkbound)." />
   <meta name="robots" content="index, follow" />
   <meta name="google-site-verification" content="v72ShIT1IvBSRdl9-okD8RUu5Q91wdvPkOkf5x8PMVM" />
   <link rel="canonical" href="https://dahshan228.github.io/silkbound/" />
@@ -14,7 +14,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Silkbound" />
   <meta property="og:title" content="Silkbound — Hollow Knight: Silksong Co-op Mod" />
-  <meta property="og:description" content="Play all of Hollow Knight: Silksong together (2–4 players) on one shared save and world. Crossplay between Steam and PC Game Pass with an official Windows launcher." />
+  <meta property="og:description" content="Play all of Hollow Knight: Silksong together (2–4 players) on one shared save and world. Crossplay between Steam and PC Game Pass, on Windows, Linux and the Steam Deck, with an official launcher." />
   <meta property="og:url" content="https://dahshan228.github.io/silkbound/" />
   <meta property="og:image" content="https://dahshan228.github.io/silkbound/images/launcher.png" />
   <meta property="og:image:alt" content="Silkbound Launcher for Hollow Knight: Silksong Co-op" />
@@ -37,7 +37,7 @@
       ],
       "description": "Open-source 2–4 player cooperative multiplayer mod for Hollow Knight: Silksong with shared save progression, shared economy, scaled boss fights, Rebind cocoon rescues, Sea of Sorrow DLC support, and Steam + Xbox Game Pass crossplay.",
       "applicationCategory": "GameApplication",
-      "operatingSystem": "Windows 10, Windows 11",
+      "operatingSystem": "Windows 10, Windows 11, Linux, SteamOS",
       "softwareVersion": "0.3.41",
       "url": "https://dahshan228.github.io/silkbound/",
       "codeRepository": "https://github.com/Dahshan228/silkbound",
@@ -109,7 +109,7 @@
             </a>
           </div>
           <div class="meta-strip">
-            <span>Windows 10 / 11</span>
+            <span>Windows 10 / 11 &middot; Linux &middot; Steam Deck</span>
             <span>Silksong 1.1 &amp; Sea of Sorrow DLC</span>
             <span>Repo: <a href="https://github.com/Dahshan228/silkbound">Dahshan228/silkbound</a></span>
           </div>
@@ -193,7 +193,7 @@
 
       <section id="install" class="section" aria-labelledby="install-heading">
         <h2 id="install-heading">Install &amp; Play</h2>
-        <p class="section-lead">Requires Windows 10 or 11 and Hollow Knight: Silksong on Steam or the Xbox app (PC Game Pass). All players must run the same Silkbound version.</p>
+        <p class="section-lead">Requires Hollow Knight: Silksong on Steam or the Xbox app (PC Game Pass) on Windows 10 or 11, or on Steam on Linux or the Steam Deck. All players must run the same Silkbound version, and Linux players join Windows players with the invite code.</p>
         <div class="grid-2">
           <article class="card">
             <h3>With Silkbound Launcher (Recommended)</h3>
@@ -204,11 +204,18 @@
             </ol>
           </article>
           <article class="card">
-            <h3>Manual Zip Install</h3>
+            <h3>Manual Zip Install (Windows)</h3>
             <ol>
               <li>Back up your saves in <code>%USERPROFILE%\AppData\LocalLow\Team Cherry\Hollow Knight Silksong</code>.</li>
               <li>Download <code>SilksongCoop-&lt;version&gt;.zip</code> from <a href="https://github.com/Dahshan228/silkbound/releases/latest">GitHub Releases</a>.</li>
               <li>Extract into your Silksong game folder so <code>winhttp.dll</code> sits next to <code>Hollow Knight Silksong.exe</code>, then launch the game and choose <strong>Start Multiplayer</strong>.</li>
+            </ol>
+          </article>
+          <article class="card">
+            <h3>On Linux or the Steam Deck</h3>
+            <ol>
+              <li>Download <code>SilkboundLauncher-linux-x64</code> from <a href="https://github.com/Dahshan228/silkbound/releases/latest">GitHub Releases</a>, make it runnable (Properties &rarr; Permissions &rarr; &ldquo;Is executable&rdquo;) and run it. It opens in your browser and installs, updates and starts Silkbound like the Windows launcher.</li>
+              <li>Or unzip <code>SilksongCoop-&lt;version&gt;.zip</code> into the game folder and set the game's Steam launch option to <code>./run_bepinex.sh %command%</code>, so Steam's own Play starts Silkbound (the Steam Deck's Game Mode).</li>
             </ol>
           </article>
         </div>
