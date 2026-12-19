@@ -3,6 +3,13 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.44
+
+- **Nexus and Thunderstore downloads.** Nothing changes in the game: 0.3.44 plays like 0.3.43. Nexus now carries
+  Silkbound's plugins on their own (install BepInEx 5 from Nexus first, or use the launcher), as other Silksong mods
+  ship there, so its download is no longer held back by Nexus's safety checks. The Thunderstore package no longer has
+  a zip inside it: the modified SSMP's source code is linked on GitHub instead.
+
 ## 0.3.43
 
 - **Linux and the Steam Deck.** Silkbound runs on the game's own Linux version, the one Steam installs on Linux and
