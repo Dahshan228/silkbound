@@ -37,36 +37,19 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
+          # Only the zip goes to Nexus: Nexus quarantines .exe uploads until a moderator reviews them,
+          # so the launcher is linked from the zip's description instead.
+          ZIP="release-assets/SilksongCoop-${VERSION}.zip"
           mkdir -p release-assets
-          gh release download "$TAG" \
-            --repo "${{ github.repository }}" \
-            --pattern "SilkboundLauncher.exe" \
-            --dir release-assets || true
-          gh release download "$TAG" \
-            --repo "${{ github.repository }}" \
-            --pattern "SilksongCoop-${VERSION}.zip" \
-            --dir release-assets || true
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "SilksongCoop-${VERSION}.zip" --dir release-assets
 
-          HAS_LAUNCHER="false"
-          HAS_ZIP="false"
-          [ -f "release-assets/SilkboundLauncher.exe" ] && HAS_LAUNCHER="true"
-          [ -f "release-assets/SilksongCoop-${VERSION}.zip" ] && HAS_ZIP="true"
-
-          if [ "$HAS_LAUNCHER" != "true" ] && [ "$HAS_ZIP" != "true" ]; then
-            echo "::error::Neither SilkboundLauncher.exe nor SilksongCoop-${VERSION}.zip was found on release ${TAG}."
-            exit 1
-          fi
-
-          # Nexus quarantines an archive inside an archive: the Nexus copy drops the SSMP source zip
+          # Nexus also quarantines an archive inside an archive: the Nexus copy drops the SSMP source zip
           # and points to the same source (LGPL-2.1) on GitHub instead.
-          if [ "$HAS_ZIP" = "true" ] && zip -qd "release-assets/SilksongCoop-${VERSION}.zip" 'SSMP-source-*.zip'; then
+          if zip -qd "$ZIP" 'SSMP-source-*.zip'; then
             printf 'The source code of the modified SSMP in this download (LGPL-2.1):\nhttps://github.com/%s/tree/%s/SSMP\nIt is also in the release zip on https://github.com/%s/releases/tag/%s\n' \
               "${{ github.repository }}" "$TAG" "${{ github.repository }}" "$TAG" > SSMP-SOURCE.txt
-            zip -qj "release-assets/SilksongCoop-${VERSION}.zip" SSMP-SOURCE.txt
+            zip -qj "$ZIP" SSMP-SOURCE.txt
           fi
-
-          echo "has_launcher=${HAS_LAUNCHER}" >> "$GITHUB_OUTPUT"
-          echo "has_zip=${HAS_ZIP}" >> "$GITHUB_OUTPUT"
 
           BODY="$(gh release view "$TAG" --repo "${{ github.repository }}" --json body -q .body || true)"
           # Prefer the "## What's new" section when present so Nexus changelogs stay focused on patch notes
@@ -80,33 +63,9 @@ jobs:
             echo "changelog<<${DELIM}"
             printf '%s\n' "$CHANGELOG"
             echo "${DELIM}"
-            echo "zip_changelog<<${DELIM}"
-            if [ "$HAS_LAUNCHER" != "true" ]; then
-              printf '%s\n' "$CHANGELOG"
-            fi
-            echo "${DELIM}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Upload SilkboundLauncher.exe to Nexus Mods
-        if: steps.prep.outputs.has_launcher == 'true'
-        uses: Nexus-Mods/upload-action@v1.0.0-beta.11
-        with:
-          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          mod_id: "1509"
-          file_id: "8590089"
-          filename: release-assets/SilkboundLauncher.exe
-          version: ${{ steps.prep.outputs.version }}
-          display_name: "Silkbound Launcher (Windows - Steam and Game Pass)"
-          description: "Recommended Windows launcher for Steam and Xbox Game Pass. One-click install & updates, automatic save backups, dress colour & name setup, and Play Vanilla launch option. Requires Windows 10/11."
-          category: main
-          allow_mod_manager_download: "false"
-          primary_mod_manager_download: "false"
-          archive_existing_version: "true"
-          update_mod_version: "true"
-          changelog: ${{ steps.prep.outputs.changelog }}
-
       - name: Upload SilksongCoop zip to Nexus Mods
-        if: steps.prep.outputs.has_zip == 'true'
         uses: Nexus-Mods/upload-action@v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
@@ -115,11 +74,10 @@ jobs:
           filename: release-assets/SilksongCoop-${{ steps.prep.outputs.version }}.zip
           version: ${{ steps.prep.outputs.version }}
           display_name: "Silkbound Co-op (Manual Install Zip)"
-          description: "Manual install archive. Extract into your Silksong game folder so winhttp.dll sits next to Hollow Knight Silksong.exe. Bundles Doorstop/BepInEx and Silkbound's modified SSMP — do NOT install official SSMP alongside it."
+          description: "Extract into your Silksong folder (winhttp.dll next to the game's exe). Includes BepInEx and Silkbound's own SSMP: don't add official SSMP. One-click launcher (Windows, Linux): github.com/Dahshan228/silkbound/releases"
           category: main
           allow_mod_manager_download: "true"
           primary_mod_manager_download: "true"
           archive_existing_version: "true"
           update_mod_version: "true"
-          # Only post mod changelog here if launcher wasn't uploaded, avoiding duplicate changelog entries
-          changelog: ${{ steps.prep.outputs.zip_changelog }}
+          changelog: ${{ steps.prep.outputs.changelog }}
