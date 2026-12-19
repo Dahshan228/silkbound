@@ -69,7 +69,7 @@ jobs:
         uses: Nexus-Mods/upload-action@v1.0.0-beta.11
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          mod_id: "1509"
+          mod_id: "34943853921765"
           file_id: "8590086"
           filename: release-assets/SilksongCoop-${{ steps.prep.outputs.version }}.zip
           version: ${{ steps.prep.outputs.version }}
