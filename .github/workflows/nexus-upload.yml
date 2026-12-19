@@ -75,7 +75,7 @@ jobs:
           file_id: "8590086"
           filename: release-assets/SilksongCoop-${{ steps.prep.outputs.version }}.zip
           version: ${{ steps.prep.outputs.version }}
-          display_name: "Silkbound Co-op (plugins, needs BepInEx 5)"
+          display_name: "Silkbound Co-op (plugins - needs BepInEx 5)"
           description: "Silkbound's plugins. Needs BepInEx 5 (Nexus mod 26) first; then extract this into your Silksong folder. Don't add official SSMP. One-click launcher (Windows, Linux, Game Pass): github.com/Dahshan228/silkbound/releases"
           category: main
           allow_mod_manager_download: "true"
