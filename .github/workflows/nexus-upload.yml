@@ -57,6 +57,14 @@ jobs:
             exit 1
           fi
 
+          # Nexus quarantines an archive inside an archive: the Nexus copy drops the SSMP source zip
+          # and points to the same source (LGPL-2.1) on GitHub instead.
+          if [ "$HAS_ZIP" = "true" ] && zip -qd "release-assets/SilksongCoop-${VERSION}.zip" 'SSMP-source-*.zip'; then
+            printf 'The source code of the modified SSMP in this download (LGPL-2.1):\nhttps://github.com/%s/tree/%s/SSMP\nIt is also in the release zip on https://github.com/%s/releases/tag/%s\n' \
+              "${{ github.repository }}" "$TAG" "${{ github.repository }}" "$TAG" > SSMP-SOURCE.txt
+            zip -qj "release-assets/SilksongCoop-${VERSION}.zip" SSMP-SOURCE.txt
+          fi
+
           echo "has_launcher=${HAS_LAUNCHER}" >> "$GITHUB_OUTPUT"
           echo "has_zip=${HAS_ZIP}" >> "$GITHUB_OUTPUT"
 
@@ -85,7 +93,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
           mod_id: "1509"
-          file_id: "3959"
+          file_id: "8590089"
           filename: release-assets/SilkboundLauncher.exe
           version: ${{ steps.prep.outputs.version }}
           display_name: "Silkbound Launcher (Windows - Steam and Game Pass)"
@@ -103,7 +111,7 @@ jobs:
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
           mod_id: "1509"
-          file_id: "3958"
+          file_id: "8590086"
           filename: release-assets/SilksongCoop-${{ steps.prep.outputs.version }}.zip
           version: ${{ steps.prep.outputs.version }}
           display_name: "Silkbound Co-op (Manual Install Zip)"
