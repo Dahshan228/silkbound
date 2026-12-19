@@ -51,7 +51,7 @@ public class ModSaveLifecycleTests {
     [Fact]
     public void Changing_a_locked_setting_is_refused() =>
         Assert.Equal(
-            "Item sharing is fixed for this save (on). For a new save, change ItemSharing in ssmp\\modsettings.json "
+            "Item sharing is fixed for this save (on). For a new save, change ItemSharing in ssmp/modsettings.json "
             + "before hosting.",
             ModSaveLifecycle.LockRefusal(true, true, false)
         );

@@ -30,7 +30,7 @@ internal static class Marks {
 
     public static void Init(ConfigFile config, ManualLogSource log, string pluginFolder) {
         _key = config.Bind("Mark", "Key", new KeyboardShortcut(KeyCode.F9),
-            "Marks this moment in every player's game: a screenshot and a record in BepInEx\\plugins\\BossRule\\marks");
+            "Marks this moment in every player's game: a screenshot and a record in BepInEx/plugins/BossRule/marks");
         _log = log;
         _folder = Path.Combine(pluginFolder, "marks");
         SharedReports.Init(_folder, log);

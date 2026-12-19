@@ -83,6 +83,6 @@ internal static class ModSaveLifecycle {
     public static string? LockRefusal(bool locked, bool current, bool requested) =>
         locked && current != requested
             ? $"Item sharing is fixed for this save ({(current ? "on" : "off")}). For a new save, change ItemSharing "
-              + "in ssmp\\modsettings.json before hosting."
+              + "in ssmp/modsettings.json before hosting."
             : null;
 }
