@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The launcher on Linux and the Steam Deck: the Windows launcher's page, services and bridge, shown in the
+         player's browser (LinuxLauncherHost) instead of a WebView2 window. publish.ps1 builds the release's
+         SilkboundLauncher-linux-x64. -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net9.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AssemblyName>SilkboundLauncher</AssemblyName>
+        <RootNamespace>SilkboundLauncher</RootNamespace>
+        <Version>0.3.42</Version>
+        <!-- as the Windows launcher: the same code builds to the same file, so the self-update skips an unchanged one -->
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <!-- no libicu needed (SteamOS and minimal systems): the launcher shows no locale-formatted text -->
+        <InvariantGlobalization>true</InvariantGlobalization>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Launcher\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+        <Compile Include="..\Launcher\Bridge\LauncherBridge.cs" Link="Bridge\LauncherBridge.cs" />
+        <Compile Include="..\Launcher\Bridge\ILauncherHost.cs" Link="Bridge\ILauncherHost.cs" />
+        <EmbeddedResource Include="..\Launcher\wwwroot\**\*" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" />
+        <EmbeddedResource Include="..\Launcher\Assets\silkbound-icon.png" LogicalName="silkbound-icon.png" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="AssetsTools.NET" Version="3.0.5" />
+        <PackageReference Include="Fmod5Sharp" Version="3.1.0" />
+        <PackageReference Include="NVorbis" Version="0.10.5" />
+    </ItemGroup>
+
+</Project>

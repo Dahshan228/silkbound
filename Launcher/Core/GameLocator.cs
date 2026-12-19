@@ -11,7 +11,16 @@ namespace SilkboundLauncher.Core;
 internal static partial class GameLocator
 {
     public const string SteamAppId = "1030300";
-    public const string SilksongExeName = "Hollow Knight Silksong.exe";
+    public static readonly string SilksongExeName = OperatingSystem.IsWindows() ? "Hollow Knight Silksong.exe" : "Hollow Knight Silksong";
+
+    /// <summary>
+    /// Doorstop's loader for an isolated install, from the game folder. Windows: winhttp.dll beside the exe (Windows only
+    /// loads it from there). Linux: libdoorstop.so inside Silkbound\, preloaded by its full path at launch, so nothing
+    /// lands beside the game.
+    /// </summary>
+    public static readonly string LoaderRelativePath = OperatingSystem.IsWindows()
+        ? "winhttp.dll"
+        : Path.Combine("Silkbound", "libdoorstop.so");
     public const string SteamFolderName = "Hollow Knight Silksong";
     public const string GamePassPackageName = "TeamCherry.HollowKnightSilksong";
     public const string GamePassDefaultAppId = "Hollow.Knight.Silksong";
@@ -88,7 +97,7 @@ internal static partial class GameLocator
         var doorstopIniPath = Path.Combine(normalizedRoot, "doorstop_config.ini");
         var doorstopIni = File.Exists(doorstopIniPath) ? File.ReadAllText(doorstopIniPath) : null;
         var doorstopEnabled = DoorstopConfig.ReadEnabled(doorstopIni);
-        var winhttpExists = File.Exists(Path.Combine(normalizedRoot, "winhttp.dll"));
+        var winhttpExists = File.Exists(Path.Combine(normalizedRoot, LoaderRelativePath));
 
         var isolatedRoot = Path.Combine(normalizedRoot, "Silkbound");
         var isolatedBepInEx = Path.Combine(isolatedRoot, "BepInEx");
@@ -165,7 +174,7 @@ internal static partial class GameLocator
             }
         }
 
-        foreach (var gp in FindGamePassCandidates())
+        foreach (var gp in OperatingSystem.IsWindows() ? FindGamePassCandidates() : [])
         {
             var inspected = InspectDirectory(
                 gp.RootPath,
@@ -195,6 +204,7 @@ internal static partial class GameLocator
 
     public static bool IsGameRunningAt(string gameRoot)
     {
+        if (!OperatingSystem.IsWindows()) return IsGameRunningAtLinux(gameRoot);
         try
         {
             var normalized = Path.GetFullPath(gameRoot).TrimEnd('\\', '/');
@@ -222,19 +232,63 @@ internal static partial class GameLocator
         return false;
     }
 
+    /// <summary>
+    /// Linux: a process's name is cut to 15 characters ("Hollow Knight S"), so the game is found by the file its
+    /// process runs (/proc/&lt;pid&gt;/exe), which also tells copies in different folders apart.
+    /// </summary>
+    private static bool IsGameRunningAtLinux(string gameRoot)
+    {
+        var exe = Path.Combine(Path.GetFullPath(gameRoot), SilksongExeName);
+        try
+        {
+            foreach (var proc in Directory.EnumerateDirectories("/proc"))
+            {
+                try
+                {
+                    if (new FileInfo(Path.Combine(proc, "exe")).LinkTarget == exe) return true;
+                }
+                catch
+                {
+                    // another user's process, or one that just ended
+                }
+            }
+        }
+        catch
+        {
+            // no /proc: treat as not running
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Where Steam keeps its files on Linux: the native package (~/.local/share/Steam, also reached through ~/.steam),
+    /// the Flatpak and the Snap. Links are followed, so one Steam found twice counts once.
+    /// </summary>
+    internal static IEnumerable<string> LinuxSteamRootCandidates(string home) =>
+    [
+        Path.Combine(home, ".local", "share", "Steam"),
+        Path.Combine(home, ".steam", "steam"),
+        Path.Combine(home, ".steam", "root"),
+        Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
+        Path.Combine(home, "snap", "steam", "common", ".local", "share", "Steam")
+    ];
+
     private static IEnumerable<(string Root, string? BuildId)> FindSteamCandidates()
     {
         var steamRoots = new List<string>();
-        foreach (var candidate in new[]
-        {
-            Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string,
-            Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath", null) as string,
-            Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam", "InstallPath", null) as string,
-            @"C:\Program Files (x86)\Steam"
-        })
+        foreach (var candidate in OperatingSystem.IsWindows()
+            ? new[]
+            {
+                Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string,
+                Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath", null) as string,
+                Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam", "InstallPath", null) as string,
+                @"C:\Program Files (x86)\Steam"
+            }
+            : LinuxSteamRootCandidates(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
+                .Select(p => Directory.Exists(p) ? new DirectoryInfo(p).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? p : null))
         {
             if (string.IsNullOrWhiteSpace(candidate)) continue;
-            var full = Path.GetFullPath(candidate.Replace('/', '\\'));
+            var full = Path.GetFullPath(OperatingSystem.IsWindows() ? candidate.Replace('/', '\\') : candidate);
             if (Directory.Exists(full) && !steamRoots.Contains(full, StringComparer.OrdinalIgnoreCase))
             {
                 steamRoots.Add(full);
@@ -273,6 +327,7 @@ internal static partial class GameLocator
         }
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static IEnumerable<(string RootPath, string? PackageFamilyName, string? Version)> FindGamePassCandidates()
     {
         var results = new List<(string RootPath, string? PackageFamilyName, string? Version)>();
@@ -296,6 +351,7 @@ internal static partial class GameLocator
         return results;
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static (string? PackageFamilyName, string? InstallLocation, string? Version) FindGamePassPackageFamilyFromRegistry()
     {
         try

@@ -10,7 +10,7 @@ namespace SilkboundLauncher.Core;
 /// </summary>
 internal static class LauncherSelfUpdate
 {
-    public const string AssetName = "SilkboundLauncher.exe";
+    public static readonly string AssetName = OperatingSystem.IsWindows() ? "SilkboundLauncher.exe" : "SilkboundLauncher-linux-x64";
 
     public static ReleaseAssetInfo? Pick(IEnumerable<ReleaseInfo> releases, string ownSha256)
     {
@@ -29,7 +29,7 @@ internal static class LauncherSelfUpdate
     {
         for (var dir = Path.GetDirectoryName(exePath); dir != null; dir = Path.GetDirectoryName(dir))
         {
-            if (File.Exists(Path.Combine(dir, "SilkboundLauncher.csproj"))) return true;
+            if (Directory.EnumerateFiles(dir, "SilkboundLauncher*.csproj").Any()) return true;   // the Windows or Linux one
         }
         return false;
     }
@@ -47,6 +47,8 @@ internal static class LauncherSelfUpdate
     /// <summary>A running exe can be renamed but not replaced: it steps aside as .old, removed at the next start.</summary>
     public static void Swap(string newExe, string exePath)
     {
+        // a download never comes with Linux's run permission (rwxr-xr-x)
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(newExe, (UnixFileMode) 0b111_101_101);
         var old = exePath + ".old";
         File.Delete(old);
         File.Move(exePath, old);

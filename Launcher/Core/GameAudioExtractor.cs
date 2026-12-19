@@ -134,7 +134,8 @@ internal static class GameAudioExtractor
 
         foreach (var gameRoot in gameRootDirs.Where(d => !string.IsNullOrWhiteSpace(d)))
         {
-            var aaDir = Path.Combine(gameRoot, "Hollow Knight Silksong_Data", "StreamingAssets", "aa", "StandaloneWindows64");
+            var aaDir = Path.Combine(gameRoot, "Hollow Knight Silksong_Data", "StreamingAssets", "aa",
+                OperatingSystem.IsWindows() ? "StandaloneWindows64" : "StandaloneLinux64");
             if (!Directory.Exists(aaDir)) continue;
 
             foreach (var bundleName in UiAudioBundleNames)

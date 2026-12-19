@@ -15,9 +15,15 @@ internal sealed record SaveBackupResult(
 /// </summary>
 internal static class SaveBackupService
 {
+    // .NET's MyDocuments is the home folder itself on Linux: ~/Documents there, when it exists
     public static string DefaultBackupDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        OperatingSystem.IsWindows() || !Directory.Exists(LinuxDocuments)
+            ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            : LinuxDocuments,
         "Silkbound Backups");
+
+    private static string LinuxDocuments =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents");
 
     public static SaveBackupResult CreateBackup(string? sourceSaveDir = null, string? destinationDir = null)
     {

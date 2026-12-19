@@ -8,11 +8,41 @@ namespace SilkboundLauncher.Core;
 /// </summary>
 internal static class GameLauncher
 {
-    public static string BuildDoorstopArguments(string gameDir)
+    public static string PreloaderPath(string gameDir) =>
+        Path.Combine(Path.GetFullPath(gameDir), "Silkbound", "BepInEx", "core", "BepInEx.Preloader.dll");
+
+    public static string BuildDoorstopArguments(string gameDir) =>
+        $"--doorstop-enabled true --doorstop-target-assembly \"{PreloaderPath(gameDir)}\"";
+
+    /// <summary>
+    /// Linux: Doorstop reads its settings only from the environment, as BepInEx's run_bepinex.sh sets them. The loader
+    /// is preloaded by name from its folder on the library path, as that script does: the loader splits LD_PRELOAD at
+    /// spaces too, and the game's folder has them ("Hollow Knight Silksong"). Whatever was already preloaded or on the
+    /// library path (Steam's overlay, its runtime) stays after it.
+    /// </summary>
+    public static Dictionary<string, string> BuildLinuxDoorstopEnvironment(string gameDir, string? existingPreload, string? existingLibraryPath)
     {
-        var preloader = Path.Combine(Path.GetFullPath(gameDir), "Silkbound", "BepInEx", "core", "BepInEx.Preloader.dll");
-        return $"--doorstop-enabled true --doorstop-target-assembly \"{preloader}\"";
+        var loaderDir = Path.Combine(Path.GetFullPath(gameDir), "Silkbound");
+        return new Dictionary<string, string>
+        {
+            ["LD_PRELOAD"] = string.IsNullOrEmpty(existingPreload) ? "libdoorstop.so" : $"libdoorstop.so:{existingPreload}",
+            ["LD_LIBRARY_PATH"] = string.IsNullOrEmpty(existingLibraryPath) ? loaderDir : $"{loaderDir}:{existingLibraryPath}",
+            ["DOORSTOP_ENABLED"] = "1",
+            ["DOORSTOP_TARGET_ASSEMBLY"] = PreloaderPath(gameDir),
+            ["DOORSTOP_IGNORE_DISABLED_ENV"] = "0",
+            ["DOORSTOP_BOOT_CONFIG_OVERRIDE"] = "",
+            ["DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE"] = "",
+            ["DOORSTOP_MONO_DEBUG_ENABLED"] = "0",
+            ["DOORSTOP_MONO_DEBUG_ADDRESS"] = "127.0.0.1:10000",
+            ["DOORSTOP_MONO_DEBUG_SUSPEND"] = "0",
+            ["DOORSTOP_CLR_RUNTIME_CORECLR_PATH"] = ".so",
+            ["DOORSTOP_CLR_CORLIB_DIR"] = ""
+        };
     }
+
+    /// <summary>The Flatpak Steam's games live in its own folder and run inside its sandbox (its Steam, its saves).</summary>
+    public static bool IsFlatpakSteamInstall(string gameDir) =>
+        gameDir.Replace('\\', '/').Contains("/.var/app/com.valvesoftware.Steam/", StringComparison.Ordinal);
 
     public static async Task<string> LaunchAsync(DetectedGameInstall install, bool modded)
     {
@@ -32,12 +62,20 @@ internal static class GameLauncher
                 throw new InvalidOperationException(
                     "Legacy BepInEx install detected. Click Install / Update once to migrate into isolated Silkbound mode.");
             }
-            var isolatedPreloader = Path.Combine(install.RootPath, DoorstopConfig.DefaultTargetAssembly);
+            var isolatedPreloader = PreloaderPath(install.RootPath);
             if (install.InstallKind == ModInstallKind.TestMode && !File.Exists(isolatedPreloader))
             {
                 throw new InvalidOperationException(
                     "Test mode (CoopProbe) is using legacy BepInEx\\. Finish testing or install into Silkbound\\ before launching from here.");
             }
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            LaunchLinux(install, modded);
+            return modded
+                ? "Launched Hollow Knight: Silksong with Silkbound enabled."
+                : "Launched vanilla Hollow Knight: Silksong.";
         }
 
         var iniPath = Path.Combine(install.RootPath, "doorstop_config.ini");
@@ -105,6 +143,47 @@ internal static class GameLauncher
             Arguments = BuildDoorstopArguments(install.RootPath),
             UseShellExecute = false
         });
+    }
+
+    /// <summary>
+    /// Vanilla goes through Steam. Modded starts the game itself with Doorstop's environment, as the Windows launcher
+    /// starts the exe with Doorstop's arguments: Steam (running) still signs the game in through steam_appid.txt, so
+    /// the saves are the player's own. A Flatpak Steam's copy starts inside that Flatpak.
+    /// </summary>
+    private static void LaunchLinux(DetectedGameInstall install, bool modded)
+    {
+        if (!modded)
+        {
+            Process.Start(new ProcessStartInfo("xdg-open", $"steam://rungameid/{GameLocator.SteamAppId}") { UseShellExecute = false });
+            return;
+        }
+
+        if (install.Edition is GameEdition.Steam or GameEdition.Custom)
+        {
+            var appIdFile = Path.Combine(install.RootPath, "steam_appid.txt");
+            if (!File.Exists(appIdFile)) File.WriteAllText(appIdFile, GameLocator.SteamAppId);
+        }
+
+        var flatpak = IsFlatpakSteamInstall(install.RootPath);
+        var env = flatpak
+            ? BuildLinuxDoorstopEnvironment(install.RootPath, null, null)
+            : BuildLinuxDoorstopEnvironment(install.RootPath,
+                Environment.GetEnvironmentVariable("LD_PRELOAD"), Environment.GetEnvironmentVariable("LD_LIBRARY_PATH"));
+        ProcessStartInfo psi;
+        if (flatpak)
+        {
+            psi = new ProcessStartInfo("flatpak") { UseShellExecute = false, WorkingDirectory = install.RootPath };
+            psi.ArgumentList.Add("run");
+            foreach (var (key, value) in env) psi.ArgumentList.Add($"--env={key}={value}");
+            psi.ArgumentList.Add($"--command={install.ExecutablePath}");
+            psi.ArgumentList.Add("com.valvesoftware.Steam");
+        }
+        else
+        {
+            psi = new ProcessStartInfo(install.ExecutablePath) { UseShellExecute = false, WorkingDirectory = install.RootPath };
+            foreach (var (key, value) in env) psi.Environment[key] = value;
+        }
+        Process.Start(psi);
     }
 
     private static async Task<string> LaunchGamePassAsync(DetectedGameInstall install, bool modded)

@@ -115,6 +115,11 @@ html, body {
   pointer-events: none;
 }
 
+/* Linux: the page in a browser (bridge-browser.js), whose own window frame moves and closes it */
+html.browser-mode .titlebar {
+  display: none;
+}
+
 .titlebar-actions {
   display: flex;
   gap: 4px;

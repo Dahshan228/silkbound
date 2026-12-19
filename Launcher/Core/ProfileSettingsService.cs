@@ -24,10 +24,17 @@ internal static class ProfileSettingsService
 
     public static string GetSilksongSaveBaseDir()
     {
-        var localLow = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "AppData", "LocalLow", "Team Cherry", "Hollow Knight Silksong");
-        return localLow;
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (OperatingSystem.IsWindows())
+        {
+            return Path.Combine(home, "AppData", "LocalLow", "Team Cherry", "Hollow Knight Silksong");
+        }
+
+        // Unity's persistentDataPath on Linux; the Flatpak Steam's games keep theirs inside its own folder
+        var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } xdg ? xdg : Path.Combine(home, ".config");
+        var native = Path.Combine(config, "unity3d", "Team Cherry", "Hollow Knight Silksong");
+        var flatpak = Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".config", "unity3d", "Team Cherry", "Hollow Knight Silksong");
+        return !Directory.Exists(native) && Directory.Exists(flatpak) ? flatpak : native;
     }
 
     public static IReadOnlyList<string> DiscoverSettingsFiles(string? saveBaseDir = null)

@@ -14,6 +14,7 @@ public partial class MainWindow : Window
 {
     private const string VirtualHostOrigin = "https://silkbound.local/";
     private LauncherBridge? _bridge;
+    private WpfLauncherHost? _host;
 
     public MainWindow()
     {
@@ -289,7 +290,13 @@ public partial class MainWindow : Window
             core.AddWebResourceRequestedFilter(VirtualHostOrigin + "*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += OnWebResourceRequested;
 
-            _bridge = new LauncherBridge(this, core);
+            _host = new WpfLauncherHost(this, core);
+            _bridge = new LauncherBridge(_host);
+            Closed += (_, _) =>
+            {
+                _bridge.Dispose();
+                _host.Dispose();
+            };
             core.WebMessageReceived += (_, args) => _ = _bridge.HandleMessageAsync(args.WebMessageAsJson);
 
             if (!string.IsNullOrEmpty(App.VerifyRenderOutputPath))
@@ -332,7 +339,7 @@ public partial class MainWindow : Window
                     {
                         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, fs4);
                     }
-                    var audioRoles = string.Join(",", _bridge?.LoadedAudioRoles.OrderBy(r => r) ?? Enumerable.Empty<string>());
+                    var audioRoles = string.Join(",", _host?.Audio.LoadedRoles.OrderBy(r => r) ?? Enumerable.Empty<string>());
                     File.AppendAllText(logPath, $"AudioLoaded: [{audioRoles}]\nCaptured previews to {outPath}, {subPath}, {coopPath}, {settingsPath}\n");
                     Close();
                 };
@@ -364,42 +371,12 @@ public partial class MainWindow : Window
         var rel = uri[VirtualHostOrigin.Length..].Split('?', '#')[0];
         if (string.IsNullOrWhiteSpace(rel)) rel = "index.html";
 
-        var resPath = "SilkboundLauncher.wwwroot." + rel.Replace('/', '.').Replace('-', '_');
-        var asm = Assembly.GetExecutingAssembly();
-        var stream = asm.GetManifestResourceStream(resPath);
-
-        if (stream == null)
-        {
-            // Fallback match when embedded resource names preserve hyphens in filenames.
-            var exactSuffix = ".wwwroot." + rel.Replace('/', '.');
-            var matched = asm.GetManifestResourceNames()
-                .FirstOrDefault(n => n.Equals("SilkboundLauncher" + exactSuffix, StringComparison.OrdinalIgnoreCase));
-            if (matched != null)
-            {
-                stream = asm.GetManifestResourceStream(matched);
-            }
-        }
-
+        var (stream, contentType) = WebAssets.Open(rel);
         if (stream == null)
         {
             e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
             return;
         }
-
-        var contentType = Path.GetExtension(rel).ToLowerInvariant() switch
-        {
-            ".html" => "text/html; charset=utf-8",
-            ".css" => "text/css; charset=utf-8",
-            ".js" => "application/javascript; charset=utf-8",
-            ".svg" => "image/svg+xml",
-            ".png" => "image/png",
-            ".ttf" => "font/ttf",
-            ".woff2" => "font/woff2",
-            ".ogg" => "audio/ogg",
-            ".wav" => "audio/wav",
-            ".txt" => "text/plain; charset=utf-8",
-            _ => "application/octet-stream"
-        };
 
         e.Response = WebView.CoreWebView2.Environment.CreateWebResourceResponse(
             stream,
@@ -444,7 +421,7 @@ public partial class MainWindow : Window
         var zip = files?.FirstOrDefault(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
         if (!string.IsNullOrEmpty(zip))
         {
-            _ = _bridge.HandleDroppedZipAsync(zip);
+            _bridge.HandleDroppedZip(zip);
         }
     }
 

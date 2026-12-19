@@ -3,9 +3,6 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Windows;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Win32;
 using SilkboundLauncher.Core;
 
 namespace SilkboundLauncher.Bridge;
@@ -13,7 +10,7 @@ namespace SilkboundLauncher.Bridge;
 /// <summary>
 /// Handles JSON RPC messages between the WebView2 Silksong UI and C# launcher services.
 /// </summary>
-internal sealed class LauncherBridge
+internal sealed class LauncherBridge : IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -21,8 +18,7 @@ internal sealed class LauncherBridge
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
     };
 
-    private readonly Window _window;
-    private readonly CoreWebView2 _webView;
+    private readonly ILauncherHost _host;
     private LauncherState _state;
     private IReadOnlyList<DetectedGameInstall> _installs = [];
     private IReadOnlyList<ReleaseInfo> _releases = [];
@@ -30,24 +26,18 @@ internal sealed class LauncherBridge
     private bool _authRequired;
     private bool _busy;
     private readonly CancellationTokenSource _monitorCts = new();
-    private readonly LauncherAudioPlayer _audioPlayer = new();
 
-    public IReadOnlyCollection<string> LoadedAudioRoles => _audioPlayer.LoadedRoles;
-
-    public LauncherBridge(Window window, CoreWebView2 webView)
+    public LauncherBridge(ILauncherHost host)
     {
-        _window = window;
-        _webView = webView;
+        _host = host;
         _state = LauncherStateStore.Load();
         var cached = GameAudioExtractor.GetCachedAudioFiles();
-        if (cached.Count > 0) _audioPlayer.LoadClips(cached);
-        _window.Closed += (_, _) =>
-        {
-            _monitorCts.Cancel();
-            _audioPlayer.Dispose();
-        };
+        if (cached.Count > 0) _host.LoadSfx(cached);
         _ = MonitorRunningStateAsync(_monitorCts.Token);
     }
+
+    /// <summary>The window or page closed: the running-game watch stops.</summary>
+    public void Dispose() => _monitorCts.Cancel();
 
     public async Task HandleMessageAsync(string json)
     {
@@ -62,7 +52,7 @@ internal sealed class LauncherBridge
                 case "init":
                     RefreshState();
                     EmitSnapshot();
-                    NotifyWindowStateChanged(_window.WindowState == WindowState.Maximized);
+                    NotifyWindowStateChanged(_host.IsMaximized);
                     _ = EnsureGameAudioAsync();
                     _ = RefreshUpdatesAsync();
                     break;
@@ -161,7 +151,7 @@ internal sealed class LauncherBridge
                     var role = root.TryGetProperty("role", out var rp) ? rp.GetString() ?? "" : "";
                     if (_state.SoundEnabled && !string.IsNullOrEmpty(role))
                     {
-                        _audioPlayer.Play(role);
+                        _host.PlaySfx(role);
                     }
                     break;
                 }
@@ -176,13 +166,8 @@ internal sealed class LauncherBridge
     public void SetDragOverlay(bool visible) =>
         PostMessage("dragOverlay", new { visible });
 
-    public async Task HandleDroppedZipAsync(string zipPath)
-    {
-        await _window.Dispatcher.InvokeAsync(() =>
-        {
-            PostMessage("droppedZip", new { zipPath, fileName = Path.GetFileName(zipPath) });
-        });
-    }
+    public void HandleDroppedZip(string zipPath) =>
+        PostMessage("droppedZip", new { zipPath, fileName = Path.GetFileName(zipPath) });
 
     private DetectedGameInstall? SelectedInstall() =>
         _installs.FirstOrDefault(i => string.Equals(i.Id, _state.SelectedInstallId, StringComparison.OrdinalIgnoreCase))
@@ -250,7 +235,7 @@ internal sealed class LauncherBridge
             var cached = await Task.Run(() => GameAudioExtractor.EnsureExtracted(roots));
             if (cached.Count > 0)
             {
-                _audioPlayer.LoadClips(cached);
+                _host.LoadSfx(cached);
             }
         }
         catch
@@ -290,11 +275,11 @@ internal sealed class LauncherBridge
             var progress = new Progress<ProgressReport>(p => PostProgress(p.Stage, "Updating the launcher...", p.Percent));
             var downloaded = await GitHubReleaseService.DownloadAssetAsync(asset, token, progress);
             await Task.Run(() => LauncherSelfUpdate.Install(downloaded, asset, exe));
-            Process.Start(new ProcessStartInfo(exe, $"--updated-from {Environment.ProcessId}")
+            Process.Start(new ProcessStartInfo(exe, $"--updated-from {Environment.ProcessId} {_host.RestartArguments}".TrimEnd())
             {
                 WorkingDirectory = Path.GetDirectoryName(exe)!
             });
-            Application.Current.Shutdown();
+            _host.Shutdown();
         }
         catch (Exception ex)
         {
@@ -306,16 +291,13 @@ internal sealed class LauncherBridge
 
     private void BrowseGameFolder()
     {
-        var dialog = new OpenFolderDialog
-        {
-            Title = "Select Hollow Knight: Silksong folder"
-        };
-        if (dialog.ShowDialog(_window) != true) return;
+        var folder = _host.PickFolder("Select Hollow Knight: Silksong folder");
+        if (folder == null) return;
 
-        var inspected = GameLocator.InspectDirectory(dialog.FolderName, GameEdition.Custom);
+        var inspected = GameLocator.InspectDirectory(folder, GameEdition.Custom);
         if (inspected == null)
         {
-            EmitToast("error", $"\"{dialog.FolderName}\" does not contain {GameLocator.SilksongExeName}.");
+            EmitToast("error", $"\"{folder}\" does not contain {GameLocator.SilksongExeName}.");
             return;
         }
 
@@ -411,13 +393,8 @@ internal sealed class LauncherBridge
 
         if (string.IsNullOrWhiteSpace(zipPath))
         {
-            var dlg = new OpenFileDialog
-            {
-                Title = "Select Silkbound Release Archive (.zip)",
-                Filter = "Silkbound release zip (*.zip)|*.zip|All files (*.*)|*.*"
-            };
-            if (dlg.ShowDialog(_window) != true) return;
-            zipPath = dlg.FileName;
+            zipPath = _host.PickZip("Select Silkbound Release Archive (.zip)");
+            if (zipPath == null) return;
         }
 
         _busy = true;
@@ -510,7 +487,7 @@ internal sealed class LauncherBridge
             PostProgress("backup", "Backing up Silksong saves...", null);
             var res = await Task.Run(() => SaveBackupService.CreateBackup());
             EmitSnapshot();
-            EmitToast("ok", $"Backed up {res.FileCount} save files ({(res.SizeBytes / 1024.0):0} KB) to Documents\\Silkbound Backups.");
+            EmitToast("ok", $"Backed up {res.FileCount} save files ({(res.SizeBytes / 1024.0):0} KB) to {(OperatingSystem.IsWindows() ? "Documents\\Silkbound Backups" : SaveBackupService.DefaultBackupDir)}.");
         }
         catch (Exception ex)
         {
@@ -578,7 +555,7 @@ internal sealed class LauncherBridge
         if (kind == "backups")
         {
             Directory.CreateDirectory(SaveBackupService.DefaultBackupDir);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{SaveBackupService.DefaultBackupDir}\"") { UseShellExecute = true });
+            Reveal(SaveBackupService.DefaultBackupDir);
             return;
         }
 
@@ -596,53 +573,27 @@ internal sealed class LauncherBridge
             _ => install.RootPath
         };
 
-        if (File.Exists(target))
+        if (File.Exists(target) || Directory.Exists(target)) Reveal(target);
+        else EmitToast("info", $"Not created yet: {target}");
+    }
+
+    /// <summary>A file selected in its folder (Windows) or its folder (Linux: xdg-open selects nothing), or a folder.</summary>
+    private static void Reveal(string target)
+    {
+        if (OperatingSystem.IsWindows())
         {
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{target}\"") { UseShellExecute = true });
+            var args = File.Exists(target) ? $"/select,\"{target}\"" : $"\"{target}\"";
+            Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
+            return;
         }
-        else if (Directory.Exists(target))
-        {
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{target}\"") { UseShellExecute = true });
-        }
-        else
-        {
-            EmitToast("info", $"Not created yet: {target}");
-        }
+        var folder = File.Exists(target) ? Path.GetDirectoryName(target)! : target;
+        Process.Start(new ProcessStartInfo("xdg-open") { ArgumentList = { folder }, UseShellExecute = false });
     }
 
     public void NotifyWindowStateChanged(bool maximized) =>
         PostMessage("windowState", new { maximized });
 
-    private void HandleWindowControl(string action)
-    {
-        _window.Dispatcher.InvokeAsync(() =>
-        {
-            switch (action)
-            {
-                case "drag":
-                    if (_window is MainWindow mw)
-                    {
-                        mw.BeginDrag();
-                    }
-                    else
-                    {
-                        try { _window.DragMove(); } catch { }
-                    }
-                    break;
-                case "minimize":
-                    _window.WindowState = WindowState.Minimized;
-                    break;
-                case "maximize":
-                    _window.WindowState = _window.WindowState == WindowState.Maximized
-                        ? WindowState.Normal
-                        : WindowState.Maximized;
-                    break;
-                case "close":
-                    _window.Close();
-                    break;
-            }
-        });
-    }
+    private void HandleWindowControl(string action) => _host.WindowControl(action);
 
     private void PostProgress(string stage, string message, double? percent) =>
         PostMessage("progress", new { stage, message, percent });
@@ -653,6 +604,6 @@ internal sealed class LauncherBridge
     private void PostMessage(string type, object payload)
     {
         var wrapped = JsonSerializer.Serialize(new { type, payload }, JsonOptions);
-        _window.Dispatcher.InvokeAsync(() => _webView.PostWebMessageAsJson(wrapped));
+        _host.PostToPage(wrapped);
     }
 }

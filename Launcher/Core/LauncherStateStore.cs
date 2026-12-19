@@ -33,5 +33,7 @@ internal static class LauncherStateStore
     {
         Directory.CreateDirectory(AppDataDir);
         File.WriteAllText(StatePath, JsonSerializer.Serialize(state, JsonOptions));
+        // Linux: the file can hold the GitHub token (DpapiSecretStore), so only the user reads it (rw-------)
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(StatePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 }

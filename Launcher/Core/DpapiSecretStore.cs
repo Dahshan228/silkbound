@@ -38,9 +38,12 @@ internal static class DpapiSecretStore
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr LocalFree(IntPtr hMem);
 
+    // ponytail: Linux has no DPAPI; the token is kept as is (base64) in launcher.json, which only the user can read
+    // (LauncherStateStore); use the desktop's keyring (libsecret) if a token ever matters more than that
     public static string? Protect(string? plaintext)
     {
         if (string.IsNullOrWhiteSpace(plaintext)) return null;
+        if (!OperatingSystem.IsWindows()) return Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintext.Trim()));
         var bytes = Encoding.UTF8.GetBytes(plaintext.Trim());
         var inHandle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
         var outBlob = default(DataBlob);
@@ -68,6 +71,7 @@ internal static class DpapiSecretStore
         byte[] bytes;
         try { bytes = Convert.FromBase64String(base64); }
         catch { return null; }
+        if (!OperatingSystem.IsWindows()) return Encoding.UTF8.GetString(bytes);
 
         var inHandle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
         var outBlob = default(DataBlob);

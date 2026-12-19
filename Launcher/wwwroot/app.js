@@ -367,7 +367,9 @@
         </div>
 
         <div class="drop-zone">
-          <div class="drop-zone-text">Drag &amp; drop a <strong>SilksongCoop-*.zip</strong> anywhere here, or select an archive manually.</div>
+          <div class="drop-zone-text">${document.documentElement.classList.contains("browser-mode")
+            ? "Choose a <strong>SilksongCoop-*.zip</strong> with Install .Zip, or install a release below."
+            : "Drag &amp; drop a <strong>SilksongCoop-*.zip</strong> anywhere here, or select an archive manually."}</div>
           <div style="display:flex;gap:10px;">
             <button type="button" class="btn-outline" id="btn-check-updates">Check GitHub</button>
             <button type="button" class="btn-outline" id="btn-pick-zip">Install .Zip</button>

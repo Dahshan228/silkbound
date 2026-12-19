@@ -18,7 +18,7 @@
 
 Silkbound is a co-op mod for Hollow Knight: Silksong. Two to four players share one save and one world: the
 story, the map, the money, the bosses and the cutscenes. It runs on Windows, for the Steam and Xbox app (Game Pass)
-versions of the game, and Steam and Game Pass players can play together.
+versions of the game, and on Linux and the Steam Deck (Steam), and they can all play together.
 
 **Sea of Sorrow:** Silkbound supports Silksong 1.1 and its DLC from 0.3.38. Both players need the same game update
 (the join screen says which one the host has). The launcher offers each Silkbound update as soon as it's out.
@@ -37,7 +37,7 @@ for Silksong, and continues [Silksong Together](https://github.com/Ceplargo/Silk
 | ![Two players arriving at Saltbreak Manor in the Sea of Sorrow on a shared save](docs/images/coop-saltbreak-manor.png) | ![In-game Multiplayer menu with name and dress colour](docs/images/multiplayer-menu.png) |
 
 <p align="center">
-  <strong>Silkbound Launcher (Windows)</strong><br />
+  <strong>Silkbound Launcher (Windows and Linux)</strong><br />
   <img src="docs/images/launcher.png" alt="Silkbound Launcher with one-click updates and dress colour picker" width="680" />
 </p>
 
@@ -86,10 +86,11 @@ for Silksong, and continues [Silksong Together](https://github.com/Ceplargo/Silk
 
 ## Install
 
-You need Windows 10 or 11 and Hollow Knight: Silksong on Steam or the Xbox app (Game Pass). **Everyone who plays
-together needs the same version of Silkbound**, and the launcher keeps you on the latest one.
+You need Hollow Knight: Silksong on Steam or the Xbox app (Game Pass) on Windows 10 or 11, or on Steam on Linux or
+the Steam Deck. **Everyone who plays together needs the same version of Silkbound**, and the launcher keeps
+you on the latest one.
 
-### With the launcher (recommended)
+### With the launcher on Windows (recommended)
 
 1. Download `SilkboundLauncher.exe` from the [latest release](../../releases/latest) and run it. Windows may warn
    that it is from an unknown publisher: choose More info, then Run anyway.
@@ -116,6 +117,30 @@ F9 bug marks for a report. It keeps your settings and marks across updates.
 
 The zip's `INSTALL.txt` has the full guide, with troubleshooting. To update by hand, unzip the new version the same
 way.
+
+### On Linux or the Steam Deck
+
+Silkbound runs on the game's native Linux version (the one Steam installs there).
+
+**With the launcher:** download `SilkboundLauncher-linux-x64` from the [latest release](../../releases/latest), make
+it runnable (right-click it, Properties, Permissions, tick "Is executable", or `chmod +x SilkboundLauncher-linux-x64`)
+and start it. It opens in your browser, as a window of its own when Chrome, Chromium, Brave or Edge is installed, and
+then works as on Windows: it finds your Steam copy, installs and updates Silkbound, and **Play** starts the game with
+it (Steam keeps running the normal game, so no launch options are needed). It adds itself to your app menu. Closing
+its window closes it.
+
+**By hand** (and on the Steam Deck if you play in Game Mode: this way Steam's own Play button starts Silkbound). On the
+Steam Deck, do this in Desktop Mode; then play from Game Mode as usual.
+
+1. Back up your saves: copy `~/.config/unity3d/Team Cherry/Hollow Knight Silksong` somewhere safe.
+2. Download `SilksongCoop-<version>.zip` from the [latest release](../../releases/latest).
+3. Close the game and unzip everything into the game folder (in Steam: right-click the game, then Manage, then Browse
+   local files), so that `run_bepinex.sh` sits next to `Hollow Knight Silksong`.
+4. In Steam, open the game's Properties and set its Launch Options to `./run_bepinex.sh %command%`.
+5. Start the game from Steam. The main menu now shows **Start Multiplayer**.
+
+Join Windows players with the invite code, as everyone does. Clearing the Launch Options runs the normal game.
+`INSTALL.txt` has the details, and the launch option for players who run the game through Proton instead.
 
 ## Play
 

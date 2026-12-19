@@ -9,9 +9,10 @@ namespace SilkboundLauncher.Core;
 /// </summary>
 internal static class ArchiveInstaller
 {
+    // the zip's loader for this system: a release from before 0.3.43 has no libdoorstop.so, so Linux refuses it
     private static readonly string[] RequiredRelativeFiles =
     [
-        "winhttp.dll",
+        OperatingSystem.IsWindows() ? "winhttp.dll" : "libdoorstop.so",
         "BepInEx/core/BepInEx.Preloader.dll",
         "BepInEx/plugins/SSMP/SSMP.dll",
         "BepInEx/plugins/BossRule/BossRule.dll"
@@ -80,6 +81,12 @@ internal static class ArchiveInstaller
                 prefix = DetectArchivePrefix(archive.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).Select(e => e.FullName));
                 if (prefix == null)
                 {
+                    if (!OperatingSystem.IsWindows() &&
+                        archive.Entries.Any(e => e.Name.Equals("winhttp.dll", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        throw new InvalidOperationException(
+                            "This Silkbound release is from before Linux support: install 0.3.43 or newer.");
+                    }
                     throw new InvalidOperationException(
                         "Invalid Silkbound archive: missing required Doorstop, BepInEx, SSMP, or BossRule files.");
                 }
@@ -121,15 +128,24 @@ internal static class ArchiveInstaller
             }
             Directory.CreateDirectory(isolatedRoot);
 
-            CopyFileIfExists(Path.Combine(staging, "winhttp.dll"), Path.Combine(fullGameDir, "winhttp.dll"));
-            CopyFileIfExists(Path.Combine(staging, ".doorstop_version"), Path.Combine(fullGameDir, ".doorstop_version"));
+            if (OperatingSystem.IsWindows())
+            {
+                CopyFileIfExists(Path.Combine(staging, "winhttp.dll"), Path.Combine(fullGameDir, "winhttp.dll"));
+                CopyFileIfExists(Path.Combine(staging, ".doorstop_version"), Path.Combine(fullGameDir, ".doorstop_version"));
 
-            var stagedDoorstop = Path.Combine(staging, "doorstop_config.ini");
-            var existingDoorstop = Path.Combine(fullGameDir, "doorstop_config.ini");
-            var iniTemplate = File.Exists(existingDoorstop)
-                ? File.ReadAllText(existingDoorstop)
-                : File.Exists(stagedDoorstop) ? File.ReadAllText(stagedDoorstop) : null;
-            File.WriteAllText(existingDoorstop, DoorstopConfig.BuildIsolatedConfig(iniTemplate));
+                var stagedDoorstop = Path.Combine(staging, "doorstop_config.ini");
+                var existingDoorstop = Path.Combine(fullGameDir, "doorstop_config.ini");
+                var iniTemplate = File.Exists(existingDoorstop)
+                    ? File.ReadAllText(existingDoorstop)
+                    : File.Exists(stagedDoorstop) ? File.ReadAllText(stagedDoorstop) : null;
+                File.WriteAllText(existingDoorstop, DoorstopConfig.BuildIsolatedConfig(iniTemplate));
+            }
+            else
+            {
+                // Linux reads Doorstop's settings only from the launch's environment (GameLauncher): Steam's own
+                // launch, without them, stays vanilla with nothing in the game folder but Silkbound\
+                CopyFileIfExists(Path.Combine(staging, "libdoorstop.so"), Path.Combine(fullGameDir, GameLocator.LoaderRelativePath));
+            }
 
             var stagedBepInEx = Path.Combine(staging, "BepInEx");
             CopyDirectory(stagedBepInEx, Path.Combine(isolatedRoot, "BepInEx"));
@@ -153,6 +169,7 @@ internal static class ArchiveInstaller
 
     public static void RepairVanillaConfig(string gameDir)
     {
+        if (!OperatingSystem.IsWindows()) return;   // Linux keeps no Doorstop file in the game folder
         var fullGameDir = Path.GetFullPath(gameDir);
         var current = GameLocator.InspectDirectory(fullGameDir, GameEdition.Custom);
         if (current is { IsTestMode: true })
