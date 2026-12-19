@@ -10,7 +10,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <AssemblyName>SilkboundLauncher</AssemblyName>
         <RootNamespace>SilkboundLauncher</RootNamespace>
-        <Version>0.3.42</Version>
+        <Version>0.3.43</Version>
         <!-- as the Windows launcher: the same code builds to the same file, so the self-update skips an unchanged one -->
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
         <!-- no libicu needed (SteamOS and minimal systems): the launcher shows no locale-formatted text -->

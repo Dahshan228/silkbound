@@ -3,6 +3,18 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.43
+
+- **Linux and the Steam Deck.** Silkbound runs on the game's own Linux version, the one Steam installs on Linux and
+  the Steam Deck, and Linux players play with Windows players (Steam or Game Pass) as everyone does, with the invite
+  code. The zip carries the Linux loader: unzip it into the game folder and set the game's launch option to
+  `./run_bepinex.sh %command%` (INSTALL.txt has the steps, the Steam Deck's too).
+- **The launcher on Linux.** `SilkboundLauncher-linux-x64` does what the Windows launcher does: it finds your Steam
+  copy, installs and updates Silkbound, and starts the game with it while Steam keeps starting the normal game. It
+  opens in your browser, as a window of its own when Chrome, Chromium, Brave or Edge is installed.
+- **A hidden Hornet's name tag hides with her.** When the game hides your Hornet (tied up in the Sea of Sorrow's
+  opening, at a crest shrine, arriving by boat), her name no longer hangs over the stand-in.
+
 ## 0.3.42
 
 - **The Sea of Sorrow's opening plays for everyone.** When one player binds at the chapel shrine in the Bay, the
