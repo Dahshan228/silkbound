@@ -32,4 +32,12 @@ public class RebindRuleTests {
         Assert.True(RebindRule.AtCocoon(2.4f, 0f));
         Assert.False(RebindRule.AtCocoon(1.8f, 1.8f));
     }
+
+    [Fact]
+    public void Remote_downs_only_apply_to_the_current_room() {
+        Assert.True(RebindRule.SameScene("Coral_27", "Coral_27"));
+        Assert.False(RebindRule.SameScene("Room_Prev", "Coral_27"));
+        Assert.False(RebindRule.SameScene("", "Coral_27"));
+        Assert.False(RebindRule.SameScene("Coral_27", null));
+    }
 }

@@ -67,4 +67,23 @@ public class ArenaWaveTests {
         Assert.Null(ArenaWave.Parse("Battle Scene"));
         Assert.Null(ArenaWave.Parse("Battle Scene|x"));
     }
+
+    [Fact]
+    public void Takeover_ignores_inactive_unstarted_or_completed_arenas() {
+        Assert.Equal(TakeoverWaveAction.None, ArenaWave.ForTakeover(false, true, false, false, 0, 0));
+        Assert.Equal(TakeoverWaveAction.None, ArenaWave.ForTakeover(true, false, false, false, 0, 0));
+        Assert.Equal(TakeoverWaveAction.None, ArenaWave.ForTakeover(true, true, true, false, 0, 0));
+    }
+
+    [Fact]
+    public void Takeover_waits_while_a_waves_start_delay_is_pending() =>
+        Assert.Equal(TakeoverWaveAction.WaitStartDelay, ArenaWave.ForTakeover(true, true, false, true, 0, 0));
+
+    [Fact]
+    public void Takeover_advances_cleared_waves_and_reconciles_remaining_ones() {
+        Assert.Equal(TakeoverWaveAction.EndWave, ArenaWave.ForTakeover(true, true, false, false, 0, 0));
+        Assert.Equal(TakeoverWaveAction.EndWave, ArenaWave.ForTakeover(true, true, false, false, 1, 1));
+        Assert.Equal(TakeoverWaveAction.ReconcileCount, ArenaWave.ForTakeover(true, true, false, false, 2, 1));
+        Assert.Equal(TakeoverWaveAction.ReconcileCount, ArenaWave.ForTakeover(true, true, false, false, 3, 0));
+    }
 }

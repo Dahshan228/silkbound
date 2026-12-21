@@ -109,6 +109,20 @@ internal sealed class Spectate {
         if (watching) _leftWhileWatching = true;
     }
 
+    /// <summary>(Rebind) Another player left the room or the session: no longer watching this room's fight.</summary>
+    public void Forget(ushort id) {
+        if (_watchers.Remove(id)) SetShown(_client, id, true);
+    }
+
+    /// <summary>The local player changed scenes: fight tracking from the previous room no longer applies.</summary>
+    public void OnSceneChanged(string scene) {
+        if (_scene == null || _scene == scene) return;
+        foreach (var id in _watchers.Where(id => id != _self).ToList()) SetShown(_client, id, true);
+        var wasWatching = _watching;
+        End();
+        if (wasWatching) StopWatching();
+    }
+
     public static void LeavingPrefix() => Leaving = true;
 
     /// <summary>

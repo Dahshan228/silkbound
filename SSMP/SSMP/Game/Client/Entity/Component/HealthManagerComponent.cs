@@ -1031,8 +1031,40 @@ internal class HealthManagerComponent : EntityComponent {
     /// <summary>(Silkbound 0.3.27) The copy died and was kept, switched off (KeepsDeadCopies).</summary>
     private bool _copyKeptDead;
 
+    /// <summary>(coop) While following a scene host, the copy's synced health dropped to 0 or below from a living state.</summary>
+    private bool _copyDiedByHp;
+
     /// <summary>(Silkbound 0.3.27) This game followed the scene host on the copy (InitializeClient) until a takeover.</summary>
     private bool _followed;
+
+    /// <summary>
+    /// (coop) Retires this entity's original at scene-host takeover if it belongs to a <c>BattleWave</c> and already died
+    /// while following the previous scene host. Returns <c>true</c> when retired so <see cref="Entity.MakeHost"/> keeps
+    /// it out of the wave without re-enabling it or running a duplicate native death.
+    /// </summary>
+    internal bool TryRetireDeadWaveOriginal(bool inBattleWave, bool copyMissing) {
+        var client = _healthManager.Client;
+        if (!TakeoverBattleEnemies.RetiresWaveOriginal(
+                inBattleWave,
+                _copyKeptDead,
+                client != null && client.isDead,
+                copyMissing,
+                _copyDiedByHp)) {
+            return false;
+        }
+
+        _followed = false;
+        _copyKeptDead = false;
+        ApplyHp(0, triggerHostDeath: false);
+        _copyDiedByHp = false;
+        if (_healthManager.Host is { } host) {
+            host.SetIsDead(true);
+            DeferredParentResets.SetActive(host.gameObject, false);
+            host.transform.SetParent(null, worldPositionStays: true);
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// (Silkbound 0.3.27) The health a game takes the enemy at: after following it, its copy's (what this player saw,
@@ -1066,6 +1098,12 @@ internal class HealthManagerComponent : EntityComponent {
         var wasAlive = GetCurrentHp() > 0;
 
         _lastHp = newHp;
+
+        if (newHp > 0) {
+            _copyDiedByHp = false;
+        } else if (IsControlled && wasAlive) {
+            _copyDiedByHp = true;
+        }
 
         if (_healthManager.Host != null) {
             _healthManager.Host.hp = newHp;

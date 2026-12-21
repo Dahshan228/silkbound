@@ -33,6 +33,7 @@ internal static class ArenaWaves {
     private sealed class Progress {
         public int Kicked = -1;
         public BattleWave? Pending;
+        public bool NeedsReconcile;
     }
 
     private static readonly ConditionalWeakTable<BattleScene, Progress> Local = new();
@@ -133,7 +134,8 @@ internal static class ArenaWaves {
     /// Prefix on <c>BattleScene.WaveEnd</c>: in a following game the arena's own count does not move its waves on (it
     /// counts SSMP's hidden originals); the scene host's waves do.
     /// </summary>
-    public static bool WaveEndPrefix(BattleScene __instance) => !Following(__instance);
+    public static bool WaveEndPrefix(BattleScene __instance) =>
+        !Following(__instance) && !(Local.TryGetValue(__instance, out var progress) && progress.Pending != null);
 
     /// <summary>The scene host's arena at path in room started that wave: this game's follows at the next look.</summary>
     public static void Received(string room, string text) {
@@ -144,12 +146,69 @@ internal static class ArenaWaves {
     }
 
     /// <summary>
+    /// (coop) This game just became the scene host: reconcile running BattleScenes after dead wave copies' originals
+    /// were retired, advancing or ending any wave whose completion was blocked while following.
+    /// </summary>
+    public static void OnSceneHostChanged(bool sceneHost) {
+        if (!sceneHost) return;
+        foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+            ReconcileBattle(battle);
+        }
+    }
+
+    private static void ReconcileBattle(BattleScene battle) {
+        var progress = Local.GetOrCreateValue(battle);
+        var started = StartGate.BattleStarted(battle);
+        var completed = StartGate.BattleCompleted(battle);
+        var live = CountWaveEnemies(battle);
+        var action = ArenaWave.ForTakeover(
+            battle.isActiveAndEnabled,
+            started,
+            completed,
+            progress.Pending != null,
+            live,
+            battle.enemiesToNext);
+        if (action == TakeoverWaveAction.WaitStartDelay) {
+            progress.NeedsReconcile = true;
+            return;
+        }
+
+        progress.NeedsReconcile = false;
+        if (action == TakeoverWaveAction.None) return;
+
+        battle.currentEnemies = live;
+        if (action == TakeoverWaveAction.EndWave) {
+            Debug.Log($"[BossRule] Arena {PathOf(battle.transform)} advancing after scene-host takeover " +
+                      $"(wave {battle.currentWave}, live {live} <= {battle.enemiesToNext})");
+            battle.WaveEnd();
+        }
+    }
+
+    private static int CountWaveEnemies(BattleScene battle) {
+        var count = 0;
+        for (var i = 0; i <= battle.currentWave && i < battle.waves.Count; i++) {
+            var wave = battle.waves[i];
+            if (wave != null) count += wave.transform.childCount;
+        }
+
+        return count;
+    }
+
+    /// <summary>
     /// Once per frame: the scene host's game sends its running arenas' waves every second; a following game's arenas take
     /// their steps every 0.2 s.
     /// </summary>
     public static void Tick() {
         var room = GameManager.SilentInstance?.sceneName;
         NewRoom(room);
+        if (room != null && ArenaWins.SceneHost?.Invoke() == true) {
+            foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+                if (Local.TryGetValue(battle, out var progress) && progress.NeedsReconcile && progress.Pending == null) {
+                    ReconcileBattle(battle);
+                }
+            }
+        }
+
         if (room == null || ArenaWins.CatalogRoom?.Invoke(room) != false) return;
         if (ArenaWins.SceneHost?.Invoke() == true && Time.unscaledTime >= _nextSend) {
             _nextSend = Time.unscaledTime + 1f;

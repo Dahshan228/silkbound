@@ -1,3 +1,5 @@
+using System;
+
 namespace BossRule;
 
 /// <summary>(Silkbound) Rebind's choices that need no game: whether a death becomes a down, whether a Bind is at a cocoon.</summary>
@@ -8,6 +10,10 @@ internal static class RebindRule {
     /// </summary>
     public static bool MayGoDown(bool enabled, bool nonLethal, bool friendUp, int usedHere, int perFight) =>
         enabled && !nonLethal && friendUp && usedHere < perFight;
+
+    /// <summary>Whether a room-scoped Rebind message matches the room the local player is currently in.</summary>
+    public static bool SameScene(string? messageScene, string? currentScene) =>
+        !string.IsNullOrEmpty(messageScene) && string.Equals(messageScene, currentScene, StringComparison.Ordinal);
 
     /// <summary>
     /// A down goes on the hazard's safe ground only when a hazard hit is what killed: one taken in the death's own frame

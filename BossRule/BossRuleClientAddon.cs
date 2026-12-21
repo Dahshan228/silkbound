@@ -55,8 +55,14 @@ internal class BossRuleClientAddon : ClientAddon {
         _rebind = new Rebind(clientApi.ClientManager, m => sender.SendCollectionData(BossPacketId.Rebind, m),
             () => _cutscenes?.Playing == true);
         receiver.RegisterPacketHandler<RebindMessage>(BossPacketId.Rebind, m => _rebind.Received(m));
-        clientApi.ClientManager.PlayerLeaveSceneEvent += player => _rebind.Forget(player.Id);
-        clientApi.ClientManager.PlayerDisconnectEvent += player => _rebind.Forget(player.Id);
+        clientApi.ClientManager.PlayerLeaveSceneEvent += player => {
+            _rebind.Forget(player.Id);
+            _spectate.Forget(player.Id);
+        };
+        clientApi.ClientManager.PlayerDisconnectEvent += player => {
+            _rebind.Forget(player.Id);
+            _spectate.Forget(player.Id);
+        };
         receiver.RegisterPacketHandler<FightStarted>(BossPacketId.FightStarted, packet => {
             _spectate.OnFightStarted(packet);
             _gate?.FollowStart(packet.Scene, packet.Flag);
@@ -137,6 +143,7 @@ internal class BossRuleClientAddon : ClientAddon {
         ArenaWins.SceneHost = MultiHits.SceneHost;
         ArenaWins.NotSceneHost = GroundBells.NotSceneHost;
         ArenaWins.CatalogRoom = scene => _bosses.Any(e => e.Scene == scene);
+        clientApi.ClientManager.SceneHostChangedEvent += ArenaWaves.OnSceneHostChanged;
         receiver.RegisterPacketHandler<ArenaFollow>(BossPacketId.ArenaFollow, packet => {
             Debug.Log($"[BossRule] ArenaFollow received: {packet.State} ({packet.Scene})");
             // (0.3.21) another player's set state that keeps a game static (the Lech's wound): this game keeps it
@@ -356,6 +363,8 @@ internal class BossRuleClientAddon : ClientAddon {
         // The room's entries are set at once, so a start before the first look arms the gate (StartGate.ArmOnStart)
         SceneManager.activeSceneChanged += (_, next) => {
             _gate.Disarm();
+            _rebind.OnSceneChanged();
+            _spectate.OnSceneChanged(next.name);
             TeammateIndicators.Clear();
             LureShare.Clear();
             StartGate.Loaded.Clear();

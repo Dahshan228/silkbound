@@ -1459,7 +1459,8 @@ internal class Entity {
 
         // If the client object is null, we don't have to care about doing anything for the host object anymore
         if (Object.Client == null) {
-            if (Object.Host != null) {
+            var retired = RetireDeadBattleWaveOriginal(copyMissing: !_hasParent);
+            if (!retired && Object.Host != null) {
                 DeferredParentResets.SetActive(Object.Host, false);
             }
 
@@ -1467,7 +1468,9 @@ internal class Entity {
 
             foreach (var component in _components.Values) {
                 component.IsControlled = false;
-                component.InitializeHost(sceneHostEpoch);
+                if (!retired || component is not HealthManagerComponent) {
+                    component.InitializeHost(sceneHostEpoch);
+                }
             }
 
             //Logger.Debug("  Client object null, enabling host object and returning");
@@ -1479,6 +1482,16 @@ internal class Entity {
         // stopped the whole takeover (the final plan2, 2026-11-05: Tut_03 after the host left, NOTES 347)
         if (Object.Host == null && HidesGoneOriginals()) {
             Logger.Info($"Entity {Id} ({Type}, '{Object.Client.name}'): its original is gone at the takeover; its copy hidden");
+            DeferredParentResets.SetActive(Object.Client, false);
+            _isControlled = false;
+            foreach (var component in _components.Values) {
+                component.IsControlled = false;
+            }
+
+            return;
+        }
+
+        if (RetireDeadBattleWaveOriginal(copyMissing: false)) {
             DeferredParentResets.SetActive(Object.Client, false);
             _isControlled = false;
             foreach (var component in _components.Values) {
@@ -1712,6 +1725,21 @@ internal class Entity {
         foreach (var component in _components.Values) {
             component.InitializeHost(sceneHostEpoch);
         }
+    }
+
+    /// <summary>
+    /// (coop) Retires this entity's original if it belongs to a <c>BattleWave</c> and already died while following.
+    /// </summary>
+    private bool RetireDeadBattleWaveOriginal(bool copyMissing) {
+        if (Object.Host == null ||
+            !_components.TryGetValue(EntityComponentType.Health, out var component) ||
+            component is not HealthManagerComponent health) {
+            return false;
+        }
+
+        var parent = Object.Host.transform.parent;
+        var inBattleWave = parent != null && parent.GetComponent<BattleWave>() != null;
+        return health.TryRetireDeadWaveOriginal(inBattleWave, copyMissing);
     }
 
     /// <summary>(Silkbound) Whether an FSM of the object or its parts holds a grab check (GrabHandover).</summary>

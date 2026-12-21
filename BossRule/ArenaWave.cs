@@ -3,6 +3,8 @@ namespace BossRule;
 /// <summary>What a following game does with one of its wave arenas for the scene host's (ArenaWaves).</summary>
 internal enum WaveStep { None, Start, Wave }
 
+internal enum TakeoverWaveAction { None, WaitStartDelay, ReconcileCount, EndWave }
+
 /// <summary>
 /// (coop) The step an ordinary wave arena takes in a game that does not run its room, for the wave the scene host's
 /// arena reached. Unity-free, so it is tested without the game.
@@ -18,6 +20,22 @@ internal static class ArenaWave {
         completed || pending || hostWave < 0 || hostWave >= waveCount ? WaveStep.None
         : !started ? kicked < 0 && canStart ? WaveStep.Start : WaveStep.None
         : kicked < hostWave ? WaveStep.Wave : WaveStep.None;
+
+    /// <summary>
+    /// After this game becomes the scene host, whether a running <c>BattleScene</c> should wait for an in-flight
+    /// wave's start delay, reconcile its remaining enemy count, or advance/end the current wave immediately.
+    /// </summary>
+    public static TakeoverWaveAction ForTakeover(
+        bool activeAndEnabled,
+        bool started,
+        bool completed,
+        bool startPending,
+        int liveEnemies,
+        int enemiesToNext) {
+        if (!activeAndEnabled || !started || completed) return TakeoverWaveAction.None;
+        if (startPending) return TakeoverWaveAction.WaitStartDelay;
+        return liveEnemies <= enemiesToNext ? TakeoverWaveAction.EndWave : TakeoverWaveAction.ReconcileCount;
+    }
 
     // A whole room's span plus clearance allows for normal jumps and offscreen entrances.
     public static bool Escaped(float dx, float dy, float width, float height) =>

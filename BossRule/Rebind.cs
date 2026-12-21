@@ -223,6 +223,7 @@ internal sealed class Rebind {
 
         if (!m.Yours) {
             if (kind == RebindKind.Down) {
+                if (!RebindRule.SameScene(m.Scene, GameManager.SilentInstance?.sceneName)) return;
                 if (!_client.TryGetPlayer(m.Player, out var p) || p?.PlayerObject is not { } obj) return;
                 _downed.Add(m.Player);
                 Spectate.SetShown(_client, m.Player, false);
@@ -269,6 +270,14 @@ internal sealed class Rebind {
         hero.RefillHealthToMax();
         _send(new RebindMessage { Kind = (byte) RebindKind.Risen, Scene = _downScene });
         Debug.Log("[BossRule] Rebind: the boss was beaten while down: back in");
+    }
+
+    /// <summary>The local player changed scenes: remote downs and rescue state from the old room no longer apply.</summary>
+    public void OnSceneChanged() {
+        foreach (var id in _downed.ToList()) Forget(id);
+        StopRescue();
+        _doneHeal = 0;
+        RebindLook.Clear();
     }
 
     /// <summary>A listed boss fight started: its rescues count from 0.</summary>
