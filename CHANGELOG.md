@@ -3,6 +3,19 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.45
+
+- **See where your friends are.** When another player is off screen or in another room, a small marker at the edge
+  of your screen points their way, with their name, in their dress colour. On the map (the quick map and the full
+  map) each player has a pin where they really are. The new "Indicators" row on the Multiplayer screen picks Off,
+  In-Game, Map or Both (Both by default). Thanks to Maronus for this one (PR #12).
+- **Rebind works after earlier rescues.** If you left a room while a friend was still down or watching a fight,
+  your game kept thinking they were down. Your next death then skipped the Rebind and sent you straight to a bench.
+  Leaving a room now clears it.
+- **Gauntlets finish when the host goes to a bench.** If the player running the room died and respawned at a bench
+  mid-gauntlet, the other player could kill every enemy and the gauntlet still never ended. Now the waves carry on
+  and the arena opens.
+
 ## 0.3.44
 
 - **Nexus and Thunderstore downloads.** Nothing changes in the game: 0.3.44 plays like 0.3.43. Nexus now carries
