@@ -30,7 +30,8 @@ internal enum BossPacketId {
     RandomChildren,
     LurePlace,
     RideTrip,
-    HeroShown
+    HeroShown,
+    PlayerScene
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -76,6 +77,8 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.RideTrip => new RideTrip(),
         // (Silkbound) a collection: the server can pass two hidden heroes' words to one player in one send
         BossPacketId.HeroShown => new PacketDataCollection<HeroShown>(),
+        // (Silkbound) the scene and map zone a player is in, for the teammate markers' cross-scene direction
+        BossPacketId.PlayerScene => new PlayerScene(),
         _ => new Outcome()
     };
 
@@ -688,5 +691,52 @@ internal class RandomChildrenPicked : BossPacket {
         Scene = packet.ReadString();
         Path = packet.ReadString();
         Children = packet.ReadString();
+    }
+}
+
+/// <summary>
+/// (Silkbound) The scene and map zone a player is in, for the teammate markers' cross-scene direction: from that
+/// player's game to the server (the server sets <see cref="Player"/> to the sender's id, as it does for
+/// <see cref="HeroShown"/>), and from the server to the other players, with a snapshot to one who joins. An empty
+/// <see cref="Scene"/> means they left it; <see cref="MapZone"/> -1 means their game had no map zone to name.
+/// <see cref="HasMapPos"/> carries their exact place on the unified map while their scene is mapped, and
+/// <see cref="HasAnchor"/> the last mapped place they stood (with <see cref="AnchorScene"/>) before entering an
+/// unmapped interior (a hut, a Bellway): kept, never overwritten there, so nested unmapped rooms still aim right.
+/// The fields after <see cref="MapZone"/> are appended, so the wire order of the rest of the packets is untouched.
+/// </summary>
+internal class PlayerScene : BossPacket {
+    public ushort Player;
+    public string Scene = "";
+    public int MapZone = -1;
+    public bool HasMapPos;
+    public float MapX, MapY;
+    public bool HasAnchor;
+    public string AnchorScene = "";
+    public float AnchorX, AnchorY;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Player);
+        packet.Write(Scene);
+        packet.Write(MapZone);
+        packet.Write(HasMapPos);
+        packet.Write(MapX);
+        packet.Write(MapY);
+        packet.Write(HasAnchor);
+        packet.Write(AnchorScene);
+        packet.Write(AnchorX);
+        packet.Write(AnchorY);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Player = packet.ReadUShort();
+        Scene = packet.ReadString();
+        MapZone = packet.ReadInt();
+        HasMapPos = packet.ReadBool();
+        MapX = packet.ReadFloat();
+        MapY = packet.ReadFloat();
+        HasAnchor = packet.ReadBool();
+        AnchorScene = packet.ReadString();
+        AnchorX = packet.ReadFloat();
+        AnchorY = packet.ReadFloat();
     }
 }

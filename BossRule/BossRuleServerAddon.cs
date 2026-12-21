@@ -87,6 +87,53 @@ internal class BossRuleServerAddon : ServerAddon {
             var others = InRoom(trip.Scene).Where(p => p != id).ToArray();
             if (others.Length > 0) _sender.SendSingleData(BossPacketId.RideTrip, trip, others);
         });
+        // (Silkbound) where each player is on the map, for the teammate markers' cross-scene direction: a game names
+        // its scene and map zone, the server keeps it and passes it to the others; one who joins gets a snapshot
+        var scenes = new Dictionary<ushort, PlayerScene>();
+        void SendScene(PlayerScene scene, params ushort[] to) {
+            if (to.Length > 0) _sender.SendSingleData(BossPacketId.PlayerScene, scene, to);
+        }
+        void BroadcastScene(PlayerScene scene) {
+            var others = serverApi.ServerManager.Players.Where(p => p.Id != scene.Player).Select(p => p.Id).ToArray();
+            SendScene(scene, others);
+        }
+        receiver.RegisterPacketHandler<PlayerScene>(BossPacketId.PlayerScene, (id, scene) => {
+            scene.Player = id;
+            if (scene.Scene.Length == 0) scenes.Remove(id);
+            else scenes[id] = scene;
+            BroadcastScene(scene);
+        });
+        serverApi.ServerManager.PlayerConnectEvent += player => {
+            foreach (var known in scenes.Values) {
+                if (known.Player != player.Id && known.Scene.Length > 0) SendScene(known, player.Id);
+            }
+        };
+        // SSMP names the room a player enters, so the others hear it even before that game's own word. Its leave
+        // event fires just before on every room change: the leave only tells the others, it never drops the cached
+        // entry, so the anchor (their last mapped place) survives into the next room's packet
+        serverApi.ServerManager.PlayerEnterSceneEvent += player => {
+            if (player.CurrentScene.Length == 0) return;
+            var known = scenes.TryGetValue(player.Id, out var cached) ? cached : null;
+            if (known != null && known.Scene == player.CurrentScene) return;   // that game's own word is fresher
+            // SSMP's word: a live map place only holds for the scene it was read in, but the anchor survives
+            // every transition, so an unmapped interior keeps its doorway
+            var scene = new PlayerScene {
+                Player = player.Id,
+                Scene = player.CurrentScene,
+                MapZone = -1,
+                HasAnchor = known?.HasAnchor ?? false,
+                AnchorScene = known?.AnchorScene ?? "",
+                AnchorX = known?.AnchorX ?? 0f,
+                AnchorY = known?.AnchorY ?? 0f
+            };
+            scenes[player.Id] = scene;
+            BroadcastScene(scene);
+        };
+        serverApi.ServerManager.PlayerLeaveSceneEvent += player => {
+            if (!scenes.TryGetValue(player.Id, out var known) || known.Scene != player.CurrentScene) return;
+            BroadcastScene(new PlayerScene { Player = player.Id, Scene = "", MapZone = -1 });
+        };
+        serverApi.ServerManager.PlayerDisconnectEvent += player => scenes.Remove(player.Id);
         receiver.RegisterPacketHandler<CutsceneState>(BossPacketId.CutsceneState, (id, state) => {
             var others = InRoom(state.Scene).Where(p => p != id).ToArray();
             if (others.Length > 0) _sender.SendCollectionData(BossPacketId.CutsceneState, state, others);
