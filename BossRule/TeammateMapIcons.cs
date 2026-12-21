@@ -125,12 +125,7 @@ internal static class TeammateMapIcons {
         _measured = null;
         _compass = null;
         _pinsShown = null;
-        _logged = false;
-        foreach (var pin in Pins.Values) {
-            if (pin.Root != null) Object.Destroy(pin.Root);
-        }
-
-        Pins.Clear();
+        DestroyPins();
         Row.Clear();
         Group.Clear();
         if (_dot != null) {
@@ -329,6 +324,15 @@ internal static class TeammateMapIcons {
         if (icon.activeSelf) icon.SetActive(false);
     }
 
+    private static void DestroyPins() {
+        _logged = false;
+        foreach (var pin in Pins.Values) {
+            if (pin.Root != null) Object.Destroy(pin.Root);
+        }
+
+        Pins.Clear();
+    }
+
     /// <summary>
     /// Reads the game's compass head once per map object: its size, its ink's offset from the anchor the game places
     /// it at, layer, sorting and z, so the pins match it (the visible figure clearly smaller, its hem on the head's
@@ -340,7 +344,11 @@ internal static class TeammateMapIcons {
         var renderer = icon != null ? icon.GetComponentInChildren<Renderer>(true) : null;
         var lossy = Mathf.Abs(gameMap.transform.lossyScale.y);
         var height = renderer != null && lossy > 1e-4f ? renderer.bounds.size.y / lossy : 0f;
-        if (height > 0f) _measured = gameMap;   // wait for active compass bounds (unmapped interiors start with 0)
+        if (height > 0f) {
+            _measured = gameMap;   // wait for active compass bounds (unmapped interiors start with 0)
+            // Drop any fallback pins built before compass bounds existed so they rebuild at the measured scale/sorting.
+            if (Pins.Count > 0) DestroyPins();
+        }
         _compassHeight = height;
         // the head's sprite offset from its anchor: its bottom is the line a pin's dress hem sits on
         _minYOffset = renderer != null && icon != null && lossy > 1e-4f

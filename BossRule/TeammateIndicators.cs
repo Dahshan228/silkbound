@@ -163,8 +163,7 @@ internal static class TeammateIndicators {
         foreach (var marker in Markers.Values) {
             marker.Wanted = false;
             marker.Placed = false;
-            marker.DoorShown = false;
-            marker.DoorScene = "";
+            ResetDoor(marker);
             marker.Alpha = 0f;
             if (marker.Root.activeSelf) marker.Root.SetActive(false);
         }
@@ -232,7 +231,10 @@ internal static class TeammateIndicators {
             var cross = !player.IsInLocalScene || player.PlayerObject == null;
             // a hero its own game hides (a stand-in plays its part or a boss watcher hides) gets no marker, unless
             // they are Rebind-downed in this room and waiting for rescue at their cocoon
-            if (!cross && !SpriteShows(player.PlayerObject!) && !Rebind.IsDowned(player.Id)) continue;
+            if (!cross && !SpriteShows(player.PlayerObject!) && !Rebind.IsDowned(player.Id)) {
+                if (Markers.TryGetValue(player.Id, out var hidden)) ResetDoor(hidden);
+                continue;
+            }
 
             if (!Markers.TryGetValue(player.Id, out var marker)) marker = Add(player.Id);
             Look(marker, player);
@@ -243,7 +245,10 @@ internal static class TeammateIndicators {
                 _playerScenes.TryGetValue(player.Id, out var known);
                 // a room transition briefly reports them in this room before their object arrives: skip, never
                 // draw a fake room-centre arrow pointing left or right
-                if (known != null && known.Scene == scene && !player.IsInLocalScene) continue;
+                if (known != null && known.Scene == scene && !player.IsInLocalScene) {
+                    ResetDoor(marker);
+                    continue;
+                }
 
                 var resolved = false;
                 // Priority 1: a doorway in this room that leads straight to their room (or to the room an
@@ -289,6 +294,7 @@ internal static class TeammateIndicators {
                                 // a corridor exit: pinned to its gate's own edge at the doorway's coordinate
                                 // while the archway is on screen (the arrow points straight out through it,
                                 // never backwards up close), else an arrow toward the doorway
+                                ResetDoor(marker);
                                 var onScreen = TeammateIndicatorLayout.InView(v.x, v.y, v.z);
                                 var gate = GateEdge(doorInfo.Gate, v.x, v.y);
                                 var dx = v.x - 0.5f;
@@ -315,6 +321,7 @@ internal static class TeammateIndicators {
                 }
 
                 if (!resolved) {
+                    ResetDoor(marker);
                     if (!hasLocalAim) continue;
 
                     var target = default(Vector2);
@@ -348,6 +355,7 @@ internal static class TeammateIndicators {
                         TeammateIndicatorLayout.DominantEdge(x, y));
                 }
             } else {
+                ResetDoor(marker);
                 view = camera.WorldToViewportPoint(player.PlayerObject!.transform.position);
                 if (!float.IsFinite(view.x) || !float.IsFinite(view.y) || !float.IsFinite(view.z)) continue;
             }
@@ -385,6 +393,11 @@ internal static class TeammateIndicators {
         PlaceDoors(_doorMarkers, size, dt);
 
         Fade(dt);
+    }
+
+    private static void ResetDoor(Marker marker) {
+        marker.DoorShown = false;
+        marker.DoorScene = "";
     }
 
     /// <summary>A canvas of this mod's own, as SSMP's UI is scaled, with no ray caster (it never takes a click).</summary>
