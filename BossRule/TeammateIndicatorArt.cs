@@ -93,8 +93,7 @@ internal static class TeammateIndicatorArt {
     /// <summary>An embedded PNG as a sprite, found by its file name whatever the project's root namespace is.</summary>
     private static Sprite? Load(string file) {
         var assembly = typeof(TeammateIndicatorArt).Assembly;
-        var name = Array.Find(assembly.GetManifestResourceNames(),
-            n => n.EndsWith(file, StringComparison.OrdinalIgnoreCase));
+        var name = TeammateIndicatorLayout.MatchResourceName(assembly.GetManifestResourceNames(), file);
         if (name == null || assembly.GetManifestResourceStream(name) is not { } stream) return null;
         using (stream)
         using (var memory = new MemoryStream()) {

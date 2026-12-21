@@ -86,7 +86,9 @@ internal static class TeammateMapIcons {
     private static Sprite? _dot;
     private static int _mark;
     private static IClientManager? _client;
-    private static bool _mapOpen;
+    private static bool _quickMapOpen;
+    private static bool _worldMapOpen;
+    private static bool _worldMapZoomed;
     private static GameMap? _measured;
     private static float _scale = 0.15f;
     private static float _z;
@@ -98,12 +100,15 @@ internal static class TeammateMapIcons {
     private static float _centerYOffset;
     private static float _pinOffsetY;
     private static bool? _compass;
+    private static bool? _pinsShown;
     private static bool _faceFlipped;
     private static bool _logged;
     private static Material? _nameMaterial;
     private static FieldInfo? _entries;
     private static PropertyInfo? _icon;
     private static MethodInfo? _updateIcons;
+
+    private static bool IsMapOpen => TeammateIndicatorLayout.IsSceneMapOpen(_quickMapOpen, _worldMapOpen, _worldMapZoomed);
 
     /// <summary>Connected: the pins may show on the map from now.</summary>
     public static void Connect(IClientManager client) {
@@ -114,9 +119,12 @@ internal static class TeammateMapIcons {
     /// <summary>The connection ended: every pin goes.</summary>
     public static void Disconnect() {
         _client = null;
-        _mapOpen = false;
+        _quickMapOpen = false;
+        _worldMapOpen = false;
+        _worldMapZoomed = false;
         _measured = null;
         _compass = null;
+        _pinsShown = null;
         _logged = false;
         foreach (var pin in Pins.Values) {
             if (pin.Root != null) Object.Destroy(pin.Root);
@@ -143,21 +151,25 @@ internal static class TeammateMapIcons {
 
     /// <summary>Once per frame while connected: the pins follow the open map.</summary>
     public static void Tick() {
-        if (!_mapOpen) {
+        if (!IsMapOpen) {
             Hide();
             return;
         }
 
-        // the Indicators mode's Map side is off: our pins go, SSMP's own compass icons stand in for them
-        if (!IndicatorMenu.MapEnabled) {
-            Hide();
-            return;
-        }
-
-        // the viewer's own Compass is the gate: with it every teammate shows, without it no one does
         var compass = HasCompass();
         CompassChanged(compass);
-        if (!compass) {
+        var settings = _client?.ServerSettings;
+        var showPins = TeammateIndicatorLayout.ShouldShowMapPins(
+            IndicatorMenu.MapEnabled,
+            settings?.AlwaysShowMapIcons ?? false,
+            settings?.OnlyBroadcastMapIconWithCompass ?? true,
+            compass);
+        if (_pinsShown != showPins) {
+            var first = _pinsShown == null;
+            _pinsShown = showPins;
+            if (!first && _client != null) RefreshNative();
+        }
+        if (!showPins) {
             Hide();
             return;
         }
@@ -191,29 +203,41 @@ internal static class TeammateMapIcons {
     }
 
     /// <summary>
-    /// The full world map opened (GameMap.PositionCompassAndCorpse: its compass is placed). The game also calls it on
-    /// death, to place the corpse marker on a map that is not showing, so only an active map opens.
+    /// The full world map opened (GameMap.WorldMap / PositionCompassAndCorpse): active only while zoomed in to the
+    /// scene map, not on the zoomed-out wide map or during death positioning.
     /// </summary>
     public static void Opened(GameMap __instance) {
-        if (__instance != null && __instance.gameObject.activeInHierarchy) _mapOpen = true;
+        if (__instance != null && __instance.gameObject.activeInHierarchy) _worldMapOpen = true;
+    }
+
+    /// <summary>Zoomed into a scene map or back out to the wide map (GameMap.SetIsZoomed's postfix).</summary>
+    public static void ZoomedChanged(bool isZoomed) {
+        _worldMapZoomed = isZoomed;
+        if (!IsMapOpen) Hide();
     }
 
     /// <summary>The quick map really opened: GameMap.TryOpenQuickMap's postfix (only when it returned true).</summary>
     public static void QuickMapOpened(bool opened) {
-        if (opened) _mapOpen = true;
+        if (opened) _quickMapOpen = true;
     }
 
     /// <summary>The map closed: GameMap.CloseQuickMap's postfix.</summary>
     public static void Closed() {
-        _mapOpen = false;
+        _quickMapOpen = false;
+        _worldMapOpen = false;
+        _worldMapZoomed = false;
         _compass = null;   // the next open reads the Compass afresh, without a stale change log
+        _pinsShown = null;
         Hide();
     }
 
     /// <summary>The map object went away: so did the map (GameMap.OnDisable's prefix).</summary>
     public static void Disabled() {
-        _mapOpen = false;
+        _quickMapOpen = false;
+        _worldMapOpen = false;
+        _worldMapZoomed = false;
         _compass = null;
+        _pinsShown = null;
         Hide();
     }
 
@@ -260,6 +284,8 @@ internal static class TeammateMapIcons {
     public static void Apply(Harmony harmony) {
         harmony.Patch(AccessTools.Method(typeof(GameMap), nameof(GameMap.PositionCompassAndCorpse)),
             postfix: new HarmonyMethod(typeof(TeammateMapIcons), nameof(Opened)));
+        harmony.Patch(AccessTools.Method(typeof(GameMap), nameof(GameMap.SetIsZoomed)),
+            postfix: new HarmonyMethod(typeof(TeammateMapIcons), nameof(ZoomedChanged)));
         harmony.Patch(AccessTools.Method(typeof(GameMap), nameof(GameMap.TryOpenQuickMap)),
             postfix: new HarmonyMethod(typeof(TeammateMapIcons), nameof(QuickMapPostfix)));
         harmony.Patch(AccessTools.Method(typeof(GameMap), nameof(GameMap.CloseQuickMap)),
@@ -310,11 +336,11 @@ internal static class TeammateMapIcons {
     /// </summary>
     private static void Measure(GameMap gameMap) {
         if (_measured == gameMap) return;
-        _measured = gameMap;
         var icon = gameMap.compassIcon;
         var renderer = icon != null ? icon.GetComponentInChildren<Renderer>(true) : null;
         var lossy = Mathf.Abs(gameMap.transform.lossyScale.y);
         var height = renderer != null && lossy > 1e-4f ? renderer.bounds.size.y / lossy : 0f;
+        if (height > 0f) _measured = gameMap;   // wait for active compass bounds (unmapped interiors start with 0)
         _compassHeight = height;
         // the head's sprite offset from its anchor: its bottom is the line a pin's dress hem sits on
         _minYOffset = renderer != null && icon != null && lossy > 1e-4f

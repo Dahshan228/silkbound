@@ -78,7 +78,7 @@ internal abstract class BossPacket : IPacketData {
         // (Silkbound) a collection: the server can pass two hidden heroes' words to one player in one send
         BossPacketId.HeroShown => new PacketDataCollection<HeroShown>(),
         // (Silkbound) the scene and map zone a player is in, for the teammate markers' cross-scene direction
-        BossPacketId.PlayerScene => new PlayerScene(),
+        BossPacketId.PlayerScene => new PacketDataCollection<PlayerScene>(),
         _ => new Outcome()
     };
 
@@ -707,6 +707,7 @@ internal class RandomChildrenPicked : BossPacket {
 internal class PlayerScene : BossPacket {
     public ushort Player;
     public string Scene = "";
+    public string MapScene = "";
     public int MapZone = -1;
     public bool HasMapPos;
     public float MapX, MapY;
@@ -717,6 +718,7 @@ internal class PlayerScene : BossPacket {
     public override void WriteData(IPacket packet) {
         packet.Write(Player);
         packet.Write(Scene);
+        packet.Write(MapScene);
         packet.Write(MapZone);
         packet.Write(HasMapPos);
         packet.Write(MapX);
@@ -730,6 +732,7 @@ internal class PlayerScene : BossPacket {
     public override void ReadData(IPacket packet) {
         Player = packet.ReadUShort();
         Scene = packet.ReadString();
+        MapScene = packet.ReadString();
         MapZone = packet.ReadInt();
         HasMapPos = packet.ReadBool();
         MapX = packet.ReadFloat();

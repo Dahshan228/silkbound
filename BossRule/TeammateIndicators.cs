@@ -47,6 +47,7 @@ internal static class TeammateIndicators {
         public Image Dress = null!;
         public TextMeshProUGUI Name = null!;
         public string NameText = "";
+        public TMP_FontAsset? MeasuredFont;
         public float NameWidth;
         public Color Tint = Color.white;
         public Vector3 View;
@@ -72,6 +73,12 @@ internal static class TeammateIndicators {
     private static readonly Dictionary<ushort, (string Local, string Remote, string Source)> _aimLog = new();
     // each room's doorways by the scene they lead to, built once per room (re-scanned at most every 2 s on a miss)
     private static readonly Dictionary<string, DoorCache> _doors = new();
+    private static readonly List<Want> _vertical = new();
+    private static readonly List<Want> _horizontal = new();
+    private static readonly List<Marker> _verticalMarkers = new();
+    private static readonly List<Marker> _horizontalMarkers = new();
+    private static readonly List<Marker> _doorMarkers = new();
+    private static readonly List<Want> _doorWants = new();
     private static IClientManager? _client;
     private static IMapManager? _map;
     private static Func<bool>? _chatOpen;
@@ -79,6 +86,7 @@ internal static class TeammateIndicators {
     private static RectTransform? _canvas;
     private static string? _scene;
     private static string? _sentScene;
+    private static string? _sentMapScene;
     private static int _sentZone = -1;
     private static bool _sent;
     private static bool _sentHasMap;
@@ -97,6 +105,8 @@ internal static class TeammateIndicators {
         _map = client.MapManager;
         _chatOpen = chatOpen;
         _scene = SceneManager.GetActiveScene().name;
+        _sentScene = null;
+        _sentMapScene = null;
         _sent = false;
         _sentHasMap = false;
         _lastMappedPos = null;
@@ -110,6 +120,7 @@ internal static class TeammateIndicators {
         _chatOpen = null;
         _scene = null;
         _sentScene = null;
+        _sentMapScene = null;
         _sentZone = -1;
         _sent = false;
         _sentHasMap = false;
@@ -144,6 +155,11 @@ internal static class TeammateIndicators {
     public static void Clear() {
         _scene = SceneManager.GetActiveScene().name;
         _doors.Clear();   // the next room's doorways are looked up afresh
+        // force a fresh PlayerScene send once the next room enters gameplay (covers same-scene reloads too)
+        _sent = false;
+        _sentHasMap = false;
+        _sentScene = null;
+        _sentMapScene = null;
         foreach (var marker in Markers.Values) {
             marker.Wanted = false;
             marker.Placed = false;
@@ -198,11 +214,11 @@ internal static class TeammateIndicators {
         }
 
         // markers along a vertical edge stack in y, along a horizontal one in x: two lists, each in its own pixels
-        var vertical = new List<Want>();
-        var horizontal = new List<Want>();
-        var verticalMarkers = new List<Marker>();
-        var horizontalMarkers = new List<Marker>();
-        var doorMarkers = new List<Marker>();   // on-screen doorway markers: one row per interior, placed after
+        _vertical.Clear();
+        _horizontal.Clear();
+        _verticalMarkers.Clear();
+        _horizontalMarkers.Clear();
+        _doorMarkers.Clear();   // on-screen doorway markers: one row per interior, placed after
         var hasLocalMap = TryLocalMap(hero, gameMap, out var localMap);
         // inside an unmapped interior this hero still aims from the last place it stood on the map
         var localAim = hasLocalMap ? localMap : _lastMappedPos ?? default;
@@ -214,9 +230,9 @@ internal static class TeammateIndicators {
             if (player.PlayerObject != null && player.PlayerObject == hero.gameObject) continue;
             // a teammate in another room is aimed by the map; one here, by their object
             var cross = !player.IsInLocalScene || player.PlayerObject == null;
-            // a hero its own game hides (a stand-in plays its part) gets no marker either, as HeroShows hides it;
-            // a tool pose that hides the mesh alone still shows, as HeroShows counts the tool sprite as shown
-            if (!cross && !SpriteShows(player.PlayerObject!)) continue;
+            // a hero its own game hides (a stand-in plays its part or a boss watcher hides) gets no marker, unless
+            // they are Rebind-downed in this room and waiting for rescue at their cocoon
+            if (!cross && !SpriteShows(player.PlayerObject!) && !Rebind.IsDowned(player.Id)) continue;
 
             if (!Markers.TryGetValue(player.Id, out var marker)) marker = Add(player.Id);
             Look(marker, player);
@@ -227,7 +243,7 @@ internal static class TeammateIndicators {
                 _playerScenes.TryGetValue(player.Id, out var known);
                 // a room transition briefly reports them in this room before their object arrives: skip, never
                 // draw a fake room-centre arrow pointing left or right
-                if (known != null && known.Scene == mapScene && !player.IsInLocalScene) continue;
+                if (known != null && known.Scene == scene && !player.IsInLocalScene) continue;
 
                 var resolved = false;
                 // Priority 1: a doorway in this room that leads straight to their room (or to the room an
@@ -235,7 +251,7 @@ internal static class TeammateIndicators {
                 // connection's own door is the exact answer, the map's coarse offset is not
                 var doorInfo = default(Door);
                 if (known != null) {
-                    var doorFound = !string.IsNullOrEmpty(known.Scene) && known.Scene != mapScene &&
+                    var doorFound = !string.IsNullOrEmpty(known.Scene) && known.Scene != scene &&
                         TryDoor(scene, known.Scene, out doorInfo);
                     if (!doorFound && known.HasAnchor && known.AnchorScene != scene)
                         doorFound = TryDoor(scene, known.AnchorScene, out doorInfo);
@@ -261,7 +277,7 @@ internal static class TeammateIndicators {
                                     marker.Shown = true;
                                     marker.Edge = Edge.Bottom;
                                     marker.DoorAt = new Vector2(v.x, v.y);
-                                    doorMarkers.Add(marker);
+                                    _doorMarkers.Add(marker);
                                     LogAim(player.Id, mapScene, localAim, known.Scene, "door",
                                         new Vector2(v.x, v.y), v.x - 0.5f, v.y - 0.5f, Edge.Bottom, true);
                                     continue;
@@ -354,19 +370,19 @@ internal static class TeammateIndicators {
             var (along, across) = TeammateIndicatorLayout.Anchor(marker.Edge, view.x, view.y, marginX, marginY);
             marker.Across = across;
             if (row) {
-                vertical.Add(new Want(marker.Edge, along * size.y, player.Id, FigureHeight));
-                verticalMarkers.Add(marker);
+                _vertical.Add(new Want(marker.Edge, along * size.y, player.Id, FigureHeight));
+                _verticalMarkers.Add(marker);
             } else {
-                horizontal.Add(new Want(marker.Edge, along * size.x, player.Id, ColumnWidth(marker)));
-                horizontalMarkers.Add(marker);
+                _horizontal.Add(new Want(marker.Edge, along * size.x, player.Id, ColumnWidth(marker)));
+                _horizontalMarkers.Add(marker);
             }
         }
 
-        var stackedY = TeammateIndicatorLayout.Stack(vertical, EdgeGap, 0f, size.y);
-        var stackedX = TeammateIndicatorLayout.Stack(horizontal, EdgeGap, 0f, size.x);
-        for (var i = 0; i < verticalMarkers.Count; i++) Place(verticalMarkers[i], stackedY[i] / size.y, dt);
-        for (var i = 0; i < horizontalMarkers.Count; i++) Place(horizontalMarkers[i], stackedX[i] / size.x, dt);
-        PlaceDoors(doorMarkers, size, dt);
+        var stackedY = TeammateIndicatorLayout.Stack(_vertical, EdgeGap, 0f, size.y);
+        var stackedX = TeammateIndicatorLayout.Stack(_horizontal, EdgeGap, 0f, size.x);
+        for (var i = 0; i < _verticalMarkers.Count; i++) Place(_verticalMarkers[i], stackedY[i] / size.y, dt);
+        for (var i = 0; i < _horizontalMarkers.Count; i++) Place(_horizontalMarkers[i], stackedX[i] / size.x, dt);
+        PlaceDoors(_doorMarkers, size, dt);
 
         Fade(dt);
     }
@@ -417,13 +433,17 @@ internal static class TeammateIndicators {
 
     /// <summary>Their name in its exact case, and their dress colour from their skin id.</summary>
     private static void Look(Marker marker, IClientPlayer player) {
-        if (marker.NameText != player.Username) {
+        var font = TeammateIndicatorArt.NameFont;
+        var changed = marker.NameText != player.Username;
+        if (changed) {
             marker.NameText = player.Username;
             marker.Name.text = player.Username;   // exact case: never ToUpper
         }
 
-        // kept fresh every frame: the name font may load late, and the doorway row's gap needs the true width
-        marker.NameWidth = Mathf.Clamp(marker.Name.preferredWidth, NameMinWidth, NameMaxWidth);
+        if (changed || marker.MeasuredFont != font) {
+            marker.MeasuredFont = font;
+            marker.NameWidth = Mathf.Clamp(marker.Name.preferredWidth, NameMinWidth, NameMaxWidth);
+        }
         marker.Tint = TeammateIndicatorArt.DressTint(player.SkinId);
     }
 
@@ -474,17 +494,16 @@ internal static class TeammateIndicators {
         doors.Sort((a, b) =>
             a.DoorScene == b.DoorScene ? a.Id.CompareTo(b.Id) : string.CompareOrdinal(a.DoorScene, b.DoorScene));
         var top = (ArrowSize / 2f + Gap + FigureHeight + Gap + NameHeight) / size.y;
-        var wants = new List<Want>(doors.Count);
         for (var start = 0; start < doors.Count;) {
             var end = start + 1;
             while (end < doors.Count && doors[end].DoorScene == doors[start].DoorScene) end++;
-            wants.Clear();
+            _doorWants.Clear();
             for (var k = start; k < end; k++)
-                wants.Add(new Want(Edge.Bottom, 0f, doors[k].Id, ColumnWidth(doors[k])));
+                _doorWants.Add(new Want(Edge.Bottom, 0f, doors[k].Id, ColumnWidth(doors[k])));
             var door = doors[start].DoorAt;
-            var at = TeammateIndicatorLayout.CenterRow(wants, door.x * size.x, EdgeGap, 0f, size.x);
+            var at = TeammateIndicatorLayout.CenterRow(_doorWants, door.x * size.x, EdgeGap, 0f, size.x);
             var y = Mathf.Min(door.y + DoorLift / size.y, 1f - top);
-            for (var k = 0; k < wants.Count; k++) PlaceAt(doors[start + k], at[k] / size.x, y, -MathF.PI / 2f, dt);
+            for (var k = 0; k < _doorWants.Count; k++) PlaceAt(doors[start + k], at[k] / size.x, y, -MathF.PI / 2f, dt);
             start = end;
         }
     }
@@ -566,31 +585,40 @@ internal static class TeammateIndicators {
     /// whoever joins.
     /// </summary>
     private static void SendOwn(GameManager? gm, GameMap? gameMap, HeroController? hero) {
-        if (SendScene == null || gm == null || string.IsNullOrEmpty(gm.sceneName)) return;
-        var scene = MapSceneName(gm, gameMap);
+        if (hero == null || gm == null || !TeammateIndicatorLayout.ShouldSendPlayerScene(
+                SendScene != null,
+                gm.sceneName,
+                gm.GameState == GlobalEnums.GameState.PLAYING,
+                gm.IsInSceneTransition,
+                SSMP.Util.SceneUtil.IsNonGameplayScene(gm.sceneName))) {
+            return;
+        }
+
+        var scene = gm.sceneName;
+        var mapScene = MapSceneName(gm, gameMap);
         var zone = MapZoneOf(gameMap);
-        var mapped = false;
-        var at = default(Vector2);
-        if (hero != null) mapped = TryLocalMap(hero, gameMap, out at);
+        var mapped = TryLocalMap(hero, gameMap, out var at);
         if (mapped) {
             _lastMappedPos = at;
             _lastMappedScene = scene;
         }
 
-        var changed = !_sent || _sentScene != scene || _sentZone != zone;
+        var changed = !_sent || _sentScene != scene || _sentMapScene != mapScene || _sentZone != zone;
         var moved = mapped && (!_sentHasMap || (at - _sentMapPos).sqrMagnitude >= 0.05f * 0.05f);
         if (!changed && !(moved && Time.unscaledTime >= _nextLiveSend)) return;
 
         _sent = true;
         _sentScene = scene;
+        _sentMapScene = mapScene;
         _sentZone = zone;
         _sentHasMap = mapped;
         if (mapped) {
             _sentMapPos = at;
             _nextLiveSend = Time.unscaledTime + 0.5f;
         }
-        SendScene(new PlayerScene {
+        SendScene!(new PlayerScene {
             Scene = scene,
+            MapScene = mapScene,
             MapZone = zone,
             HasMapPos = mapped,
             MapX = mapped ? at.x : 0f,
@@ -652,11 +680,12 @@ internal static class TeammateIndicators {
     /// </summary>
     internal static bool RoomCenter(PlayerScene known, GameMap? gameMap, out Vector2 position) {
         position = default;
-        if (gameMap == null || known.Scene.Length == 0 || known.HasMapPos) return false;
+        var mapRoom = known.MapScene.Length > 0 ? known.MapScene : known.Scene;
+        if (gameMap == null || mapRoom.Length == 0 || known.HasMapPos) return false;
         var zone = known.MapZone >= 0 && Enum.IsDefined(typeof(GlobalEnums.MapZone), (GlobalEnums.MapZone) known.MapZone)
             ? (GlobalEnums.MapZone) known.MapZone
-            : gameMap.GetMapZoneFromSceneName(known.Scene);
-        gameMap.GetSceneInfo(known.Scene, zone, out _, out var sceneObject, out var scenePos);
+            : gameMap.GetMapZoneFromSceneName(mapRoom);
+        gameMap.GetSceneInfo(mapRoom, zone, out _, out var sceneObject, out var scenePos);
         if (sceneObject == null) return false;
         // the room's own place on the map, exactly as GetSceneInfo reads it: the same local space GetMapPosition
         // returns for this hero (the scene object's world position is offset by the whole pannable map hierarchy)

@@ -353,4 +353,46 @@ public class TeammateIndicatorLayoutTests {
         var turned = ApproachAngle(3f, -3f, 10f, 0.1f);
         Assert.True(turned > 3f);   // through pi, not down through 0
     }
+
+    [Fact]
+    public void Resource_matching_does_not_collide_mask_with_map_mask() {
+        var resources = new[] {
+            "BossRule.Assets.Indicators.dress.png",
+            "BossRule.Assets.Indicators.map_dress.png",
+            "BossRule.Assets.Indicators.map_mask.png",
+            "BossRule.Assets.Indicators.mask.png"
+        };
+        Assert.Equal("BossRule.Assets.Indicators.mask.png", MatchResourceName(resources, "mask.png"));
+        Assert.Equal("BossRule.Assets.Indicators.map_mask.png", MatchResourceName(resources, "map_mask.png"));
+        Assert.Equal("BossRule.Assets.Indicators.dress.png", MatchResourceName(resources, "dress.png"));
+        Assert.Equal("BossRule.Assets.Indicators.map_dress.png", MatchResourceName(resources, "map_dress.png"));
+        Assert.Null(MatchResourceName(resources, "missing.png"));
+    }
+
+    [Fact]
+    public void Map_pins_respect_indicator_mode_and_server_compass_rules() {
+        Assert.False(ShouldShowMapPins(false, true, true, true));
+        Assert.True(ShouldShowMapPins(true, true, true, false));
+        Assert.True(ShouldShowMapPins(true, false, true, true));
+        Assert.False(ShouldShowMapPins(true, false, true, false));
+        Assert.False(ShouldShowMapPins(true, false, false, true));
+    }
+
+    [Fact]
+    public void Wide_map_zoomed_out_hides_pins_while_quick_map_and_zoomed_world_map_show() {
+        Assert.False(IsSceneMapOpen(false, false, false));
+        Assert.False(IsSceneMapOpen(false, true, false));
+        Assert.True(IsSceneMapOpen(false, true, true));
+        Assert.True(IsSceneMapOpen(true, false, false));
+    }
+
+    [Fact]
+    public void Player_scene_only_sends_during_live_gameplay() {
+        Assert.True(ShouldSendPlayerScene(true, "Bone_01", true, false, false));
+        Assert.False(ShouldSendPlayerScene(false, "Bone_01", true, false, false));
+        Assert.False(ShouldSendPlayerScene(true, "", true, false, false));
+        Assert.False(ShouldSendPlayerScene(true, "Menu_Title", true, false, true));
+        Assert.False(ShouldSendPlayerScene(true, "Bone_01", false, false, false));
+        Assert.False(ShouldSendPlayerScene(true, "Bone_01", true, true, false));
+    }
 }

@@ -302,4 +302,35 @@ internal static class TeammateIndicatorLayout {
         var t = Math.Min(halfX * aspect / Math.Abs(dx), halfY / Math.Abs(dy));
         return (0.5f + dx * t / aspect, 0.5f + dy * t, 1f);
     }
+
+    /// <summary>
+    /// Matches an embedded resource by exact file name (<c>.file</c> suffix or bare file name) so <c>mask.png</c> never
+    /// hits <c>map_mask.png</c> when resources are enumerated alphabetically.
+    /// </summary>
+    public static string? MatchResourceName(IEnumerable<string> resourceNames, string fileName) {
+        if (string.IsNullOrEmpty(fileName)) return null;
+        var dotSuffix = "." + fileName;
+        foreach (var name in resourceNames) {
+            if (string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase) ||
+                name.EndsWith(dotSuffix, StringComparison.OrdinalIgnoreCase)) {
+                return name;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether custom in-map teammate pins should render for the open map.</summary>
+    public static bool ShouldShowMapPins(bool mapEnabled, bool alwaysShowMapIcons, bool onlyWithCompass,
+        bool viewerHasCompass) =>
+        mapEnabled && (alwaysShowMapIcons || (onlyWithCompass && viewerHasCompass));
+
+    /// <summary>Whether the detailed scene map (quick map or zoomed-in world map, not zoomed-out wide map) is open.</summary>
+    public static bool IsSceneMapOpen(bool quickMapOpen, bool worldMapOpen, bool worldMapZoomed) =>
+        quickMapOpen || (worldMapOpen && worldMapZoomed);
+
+    /// <summary>Whether this client should publish a live <c>PlayerScene</c> update in the current frame.</summary>
+    public static bool ShouldSendPlayerScene(bool hasSender, string? sceneName, bool playing, bool transitioning,
+        bool nonGameplay) =>
+        hasSender && !string.IsNullOrEmpty(sceneName) && playing && !transitioning && !nonGameplay;
 }

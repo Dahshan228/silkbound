@@ -314,7 +314,7 @@ internal class BossRuleClientAddon : ClientAddon {
             LureShare.Send = place => sender.SendCollectionData(BossPacketId.LurePlace, place);
             Rides.Send = trip => sender.SendSingleData(BossPacketId.RideTrip, trip);
             HeroShows.Send = shown => sender.SendCollectionData(BossPacketId.HeroShown, shown);
-            TeammateIndicators.SendScene = scene => sender.SendSingleData(BossPacketId.PlayerScene, scene);
+            TeammateIndicators.SendScene = scene => sender.SendCollectionData(BossPacketId.PlayerScene, scene);
         };
         clientApi.ClientManager.DisconnectEvent += () => {
             _connected = false;
