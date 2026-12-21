@@ -266,6 +266,8 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<RideTrip>(BossPacketId.RideTrip, Rides.Received);
         // (Silkbound) whether the other players' games show their heroes
         receiver.RegisterPacketHandler<HeroShown>(BossPacketId.HeroShown, HeroShows.Received);
+        // (Silkbound) which room each player is in, for the teammate markers' cross-scene aim
+        receiver.RegisterPacketHandler<PlayerScene>(BossPacketId.PlayerScene, TeammateIndicators.ReceivedScene);
         HeroShows.PlayerObject = id => LureShare.PlayerObject?.Invoke(id);
         clientApi.ClientManager.PlayerLeaveSceneEvent += player => HeroShows.Forget(player.Id);
         clientApi.ClientManager.PlayerDisconnectEvent += player => HeroShows.Forget(player.Id);
@@ -273,6 +275,8 @@ internal class BossRuleClientAddon : ClientAddon {
             .FirstOrDefault(p => p.Id == id && p.IsInLocalScene)?.PlayerObject;
         clientApi.ClientManager.PlayerLeaveSceneEvent += player => LureShare.Forget(player.Id);
         clientApi.ClientManager.PlayerDisconnectEvent += player => LureShare.Forget(player.Id);
+        clientApi.ClientManager.PlayerDisconnectEvent += player => TeammateIndicators.Forget(player.Id);
+        clientApi.ClientManager.PlayerDisconnectEvent += player => TeammateMapIcons.Forget(player.Id);
 
         _gate = new StartGate(clientApi.ClientManager,
             (scene, message) => sender.SendSingleData(BossPacketId.WaitStatus, new WaitStatus { Scene = scene, Message = message }),
@@ -290,6 +294,8 @@ internal class BossRuleClientAddon : ClientAddon {
             _wantArm = true;
             Spectate.Leaving = false;
             DialogueChat.Reset();
+            TeammateIndicators.Connect(clientApi.ClientManager, () => clientApi.UiManager.ChatBox.IsOpen);
+            TeammateMapIcons.Connect(clientApi.ClientManager);
             DialogueHooks.Send = body => sender.SendCollectionData(BossPacketId.Dialogue, new DialogueMessage { Body = body });
             DropShare.Send = (scene, id) => sender.SendSingleData(BossPacketId.DropTaken, new DropTaken { Scene = scene, Id = id });
             TollFollow.Send = (scene, state) => sender.SendSingleData(BossPacketId.TollCoins, new TollCoins { Scene = scene, State = state });
@@ -308,9 +314,12 @@ internal class BossRuleClientAddon : ClientAddon {
             LureShare.Send = place => sender.SendCollectionData(BossPacketId.LurePlace, place);
             Rides.Send = trip => sender.SendSingleData(BossPacketId.RideTrip, trip);
             HeroShows.Send = shown => sender.SendCollectionData(BossPacketId.HeroShown, shown);
+            TeammateIndicators.SendScene = scene => sender.SendCollectionData(BossPacketId.PlayerScene, scene);
         };
         clientApi.ClientManager.DisconnectEvent += () => {
             _connected = false;
+            TeammateIndicators.Disconnect();
+            TeammateMapIcons.Disconnect();
             SharedReports.Reset();
             DialogueHooks.Send = null;
             DropShare.Send = null;
@@ -347,6 +356,7 @@ internal class BossRuleClientAddon : ClientAddon {
         // The room's entries are set at once, so a start before the first look arms the gate (StartGate.ArmOnStart)
         SceneManager.activeSceneChanged += (_, next) => {
             _gate.Disarm();
+            TeammateIndicators.Clear();
             LureShare.Clear();
             StartGate.Loaded.Clear();
             _readySent = null;
@@ -404,6 +414,8 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) Rides.Tick();
         if (_connected) HeroShows.Tick();
         if (_connected) NameTags.Tick();
+        if (_connected) TeammateIndicators.Tick();
+        if (_connected) TeammateMapIcons.Tick();
     }
 
     /// <summary>

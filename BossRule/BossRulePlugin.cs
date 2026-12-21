@@ -35,8 +35,11 @@ public class BossRulePlugin : BaseUnityPlugin {
         ClientAddon.RegisterAddon(new GameVersionClientAddon());
         ServerAddon.RegisterAddon(new GameVersionServerAddon());
         Marks.Init(Config, Logger, folder);
+        IndicatorMenu.Init(Config);
 
         var harmony = new Harmony("bossrule");
+        IndicatorMenu.Apply(harmony);
+        TeammateMapIcons.Apply(harmony);
         harmony.Patch(AccessTools.Method(typeof(GameManager), nameof(GameManager.SkipCutscene)),
             prefix: new HarmonyMethod(typeof(SharedSkips), nameof(SharedSkips.SkipPrefix)));
         harmony.Patch(AccessTools.Method(typeof(Fsm), nameof(Fsm.ProcessEvent), [typeof(FsmEvent), typeof(FsmEventData)]),

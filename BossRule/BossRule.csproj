@@ -25,4 +25,8 @@
         </Reference>
     </ItemGroup>
 
+    <ItemGroup>
+        <EmbeddedResource Include="Assets\Indicators\*.png" />
+    </ItemGroup>
+
 </Project>

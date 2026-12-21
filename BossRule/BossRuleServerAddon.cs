@@ -87,6 +87,71 @@ internal class BossRuleServerAddon : ServerAddon {
             var others = InRoom(trip.Scene).Where(p => p != id).ToArray();
             if (others.Length > 0) _sender.SendSingleData(BossPacketId.RideTrip, trip, others);
         });
+        // (Silkbound) where each player is on the map, for the teammate markers' cross-scene direction: a game names
+        // its scene and map zone, the server keeps it and passes it to the others; one who joins gets a snapshot
+        var scenes = new Dictionary<ushort, (PlayerScene Data, bool InScene)>();
+        void SendScene(PlayerScene scene, params ushort[] to) {
+            foreach (var peer in to) {
+                try { _sender.SendCollectionData(BossPacketId.PlayerScene, scene, peer); }
+                catch (System.InvalidOperationException) { /* Peer disconnected after the snapshot. */ }
+            }
+        }
+        void BroadcastScene(PlayerScene scene) {
+            var others = serverApi.ServerManager.Players.Where(p => p.Id != scene.Player).Select(p => p.Id).ToArray();
+            SendScene(scene, others);
+        }
+        receiver.RegisterPacketHandler<PlayerScene>(BossPacketId.PlayerScene, (id, scene) => {
+            scene.Player = id;
+            lock (scenes) {
+                if (scene.Scene.Length == 0) scenes.Remove(id);
+                else scenes[id] = (scene, true);
+            }
+            BroadcastScene(scene);
+        });
+        serverApi.ServerManager.PlayerConnectEvent += player => {
+            List<PlayerScene> snapshot;
+            lock (scenes) {
+                snapshot = scenes.Values
+                    .Where(entry => entry.InScene && entry.Data.Player != player.Id && entry.Data.Scene.Length > 0)
+                    .Select(entry => entry.Data)
+                    .ToList();
+            }
+            foreach (var known in snapshot) SendScene(known, player.Id);
+        };
+        // SSMP names the room a player enters, so the others hear it even before that game's own word. Its leave
+        // event fires after HandlePlayerLeaveScene cleared player.CurrentScene: mark InScene false so a subsequent
+        // re-entry or same-scene reload broadcasts again, while keeping the cached anchor across transitions.
+        serverApi.ServerManager.PlayerEnterSceneEvent += player => {
+            if (player.CurrentScene.Length == 0) return;
+            PlayerScene scene;
+            lock (scenes) {
+                var hasKnown = scenes.TryGetValue(player.Id, out var entry);
+                if (hasKnown && entry.InScene && entry.Data.Scene == player.CurrentScene) return;
+                var known = hasKnown ? entry.Data : null;
+                scene = new PlayerScene {
+                    Player = player.Id,
+                    Scene = player.CurrentScene,
+                    MapScene = player.CurrentScene,
+                    MapZone = -1,
+                    HasAnchor = known?.HasAnchor ?? false,
+                    AnchorScene = known?.AnchorScene ?? "",
+                    AnchorX = known?.AnchorX ?? 0f,
+                    AnchorY = known?.AnchorY ?? 0f
+                };
+                scenes[player.Id] = (scene, true);
+            }
+            BroadcastScene(scene);
+        };
+        serverApi.ServerManager.PlayerLeaveSceneEvent += player => {
+            lock (scenes) {
+                if (!scenes.TryGetValue(player.Id, out var entry) || !entry.InScene) return;
+                scenes[player.Id] = (entry.Data, false);
+            }
+            BroadcastScene(new PlayerScene { Player = player.Id, Scene = "", MapScene = "", MapZone = -1 });
+        };
+        serverApi.ServerManager.PlayerDisconnectEvent += player => {
+            lock (scenes) scenes.Remove(player.Id);
+        };
         receiver.RegisterPacketHandler<CutsceneState>(BossPacketId.CutsceneState, (id, state) => {
             var others = InRoom(state.Scene).Where(p => p != id).ToArray();
             if (others.Length > 0) _sender.SendCollectionData(BossPacketId.CutsceneState, state, others);
