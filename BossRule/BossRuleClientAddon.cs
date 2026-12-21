@@ -73,7 +73,10 @@ internal class BossRuleClientAddon : ClientAddon {
         });
         // A player who comes into this room learns that this game has its boss (they missed the first word); one who
         // leaves it, or the game, has to say so again
-        clientApi.ClientManager.PlayerEnterSceneEvent += _ => _readySent = null;
+        clientApi.ClientManager.PlayerEnterSceneEvent += _ => {
+            _readySent = null;
+            ArenaWins.PlayerEntered();
+        };
         clientApi.ClientManager.PlayerLeaveSceneEvent += player => StartGate.Loaded.Forget(player.Id);
         clientApi.ClientManager.PlayerDisconnectEvent += player => StartGate.Loaded.Forget(player.Id);
         _sendReady = scene => sender.SendSingleData(BossPacketId.BossReady, new BossReady { Scene = scene });
@@ -361,12 +364,18 @@ internal class BossRuleClientAddon : ClientAddon {
         };
         // Played alone (no SSMP connection) there is nobody to wait for: no gate, which needs the connection's names.
         // The room's entries are set at once, so a start before the first look arms the gate (StartGate.ArmOnStart)
+        // Discard the previous runner’s queued waves before announcing our own.
+        clientApi.ClientManager.SceneHostChangedEvent += host => {
+            if (host) ArenaWaves.ResetVisit(SceneManager.GetActiveScene().name);
+        };
         SceneManager.activeSceneChanged += (_, next) => {
             _gate.Disarm();
             _rebind.OnSceneChanged();
             _spectate.OnSceneChanged(next.name);
             TeammateIndicators.Clear();
             LureShare.Clear();
+            ArenaWaves.ResetVisit(next.name);
+            ArenaWins.ResetVisit(next.name);
             StartGate.Loaded.Clear();
             _readySent = null;
             _follower.Stop();

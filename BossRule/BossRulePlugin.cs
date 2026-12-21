@@ -40,6 +40,9 @@ public class BossRulePlugin : BaseUnityPlugin {
         var harmony = new Harmony("bossrule");
         IndicatorMenu.Apply(harmony);
         TeammateMapIcons.Apply(harmony);
+        if (AccessTools.TypeByName("TagDamager") is { } tag &&
+            AccessTools.Method(tag, "OnTriggerEnter2D") is { } enter)
+            harmony.Patch(enter, prefix: new HarmonyMethod(typeof(ArenaWaves), nameof(ArenaWaves.AllowCrewTag)));
         harmony.Patch(AccessTools.Method(typeof(GameManager), nameof(GameManager.SkipCutscene)),
             prefix: new HarmonyMethod(typeof(SharedSkips), nameof(SharedSkips.SkipPrefix)));
         harmony.Patch(AccessTools.Method(typeof(Fsm), nameof(Fsm.ProcessEvent), [typeof(FsmEvent), typeof(FsmEventData)]),
