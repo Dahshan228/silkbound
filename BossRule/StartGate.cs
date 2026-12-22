@@ -147,10 +147,28 @@ internal sealed class StartGate {
         if (_entry?.Scene == scene) Disarm();
     }
 
+    private float _nextFind;
+
+    /// <summary>
+    /// A start on a part of the boss (the kelp crew's Inspect Region) is there twice, on the original and on SSMP's copy
+    /// of it, both off as the room loads: the gate armed on whichever came first, and the real start went past it (nobody
+    /// waited for, the friend's arena never told). The one that is on is the start: looked for again while the held one
+    /// is off.
+    /// </summary>
+    private void FindAgain() {
+        if (_fsm != null && !_fsm.gameObject.activeInHierarchy && FindFsm(_entry!.Start) is { } found) _fsm = found;
+    }
+
     // The start packet can arrive before this player crosses the arena trigger or its FSM reaches a start state.
     // Keep the notification until we can apply it, so the local gate stays open and the fight can still start here.
     private void TryFollowStart() {
         if (LocalOutside()) return;
+
+        // every frame until the start goes through: the room is searched four times a second
+        if (Time.unscaledTime >= _nextFind) {
+            _nextFind = Time.unscaledTime + 0.25f;
+            FindAgain();
+        }
 
         if (_battle != null) {
             _followedBattle = _battle;
@@ -549,8 +567,10 @@ internal sealed class StartGate {
     /// </summary>
     public static bool ProcessEventPrefix(Fsm __instance, FsmEvent fsmEvent) {
         var gate = Armed ?? (Unarmed == null ? null : ArmOnStart(__instance, fsmEvent, null));
-        if (gate?._fsm == null || fsmEvent == null || __instance != gate._fsm.Fsm) return true;
-        if (!gate._states.Contains(__instance.ActiveStateName) || !gate._events.Contains(fsmEvent.Name)) return true;
+        if (gate?._fsm == null || fsmEvent == null || __instance.Name != gate._entry!.Start.Fsm) return true;
+        if (!gate._events.Contains(fsmEvent.Name) || !gate._states.Contains(__instance.ActiveStateName)) return true;
+        gate.FindAgain();
+        if (__instance != gate._fsm.Fsm) return true;
 
         if (gate.MayStart()) {
             gate.Started();
