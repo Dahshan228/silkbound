@@ -27,7 +27,6 @@ internal class BossRuleClientAddon : ClientAddon {
     private float _nextArmTry;
     private float _nextReadyLook;
     private string? _readySent;
-    private float _controlFor;   // seconds this hero has had control on end
     private System.Action<string>? _sendReady;
 
     public BossRuleClientAddon(IReadOnlyList<BossEntry> bosses, IReadOnlyList<CutsceneEntry> cutscenes) {
@@ -405,6 +404,7 @@ internal class BossRuleClientAddon : ClientAddon {
             _roomEnd.NewRoom();
             _cutscenes?.Stop();
             _readySent = null;
+            HeroShows.NewRoom();
             _follower.Stop();
             _wantArm = !PlaysAlone();
             StartGate.Unarmed = _wantArm ? Unarmed(next.name) : null;
@@ -489,14 +489,10 @@ internal class BossRuleClientAddon : ClientAddon {
 
     /// <summary>
     /// (coop) Once this game's gate is armed and every body of its boss is here (its boss scene loaded), tell the others
-    /// in the room, so the game that runs the boss can hold the fight's start for it. Not before the player can play:
-    /// Lace woke while a friend's hero stood at her lift for the moment before their own ride up began.
+    /// in the room, so the game that runs the boss can hold the fight's start for it.
     /// </summary>
     private void SayReady() {
-        _controlFor = HeroController.SilentInstance is { controlReqlinquished: false } &&
-                      GameManager.SilentInstance is { GameState: GlobalEnums.GameState.PLAYING }   // (not a room's load, nor a video)
-            ? _controlFor + Time.unscaledDeltaTime : 0f;
-        if (StartGate.Armed?.Entry is not { } entry || _readySent == entry.Scene || _controlFor < 0.5f) return;
+        if (StartGate.Armed?.Entry is not { } entry || _readySent == entry.Scene) return;
         if (!entry.Boss.Split('|').All(body => SceneObjects.Named(body).Any())) return;
         _readySent = entry.Scene;
         _sendReady?.Invoke(entry.Scene);

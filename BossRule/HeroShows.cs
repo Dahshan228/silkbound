@@ -30,8 +30,15 @@ internal static class HeroShows {
     private static readonly Dictionary<ushort, float> HiddenHeard = new();
     private static readonly Dictionary<ushort, (MeshRenderer Sprite, GameObject? Name)> HiddenHere = new();
     private static readonly Dictionary<ushort, float> CutsceneHeard = new();
+    /// <summary>How long a hero who cannot move yet counts as arriving: the lift up to Lace takes 6.5 s without its video.</summary>
+    private const float ArrivesFor = 15f;
+
+    private static float _arrivedAt = float.NegativeInfinity;
+    private static float? _controlSince;
+    private static bool _moved = true;
     private static bool _sentHidden;
     private static bool _sentCutscene;
+    private static byte _sentElement;
     private static GameObject? _ownNameOff;
     private static float _nextSend;
 
@@ -42,18 +49,43 @@ internal static class HeroShows {
         else HiddenHeard[message.Player] = Time.unscaledTime;
         if (message.InCutscene) CutsceneHeard[message.Player] = Time.unscaledTime;
         else CutsceneHeard.Remove(message.Player);
+        NeedleGlow.Received(message.Player, (NailElements) message.Element);
+    }
+
+    /// <summary>This game loads a room: its hero arrives until she could move for half a second.</summary>
+    public static void NewRoom() {
+        _arrivedAt = Time.unscaledTime;
+        _controlSince = null;
+        _moved = false;
     }
 
     /// <summary>
-    /// Whether a player's screen shows a video (this game's own: <see cref="Presence.LocalId"/>): their hero stands in
-    /// the arena, but Lace fought the friend who rode the lift first while the host still watched it come up.
+    /// Whether a player cannot fight yet: a video on their screen, or still on their way in (this game's own:
+    /// <see cref="Presence.LocalId"/>, the video only). Their hero stands in the arena, but Lace fought the friend who
+    /// rode the lift first while the host still rode it. Not while this game's own hero arrives too: a room that starts
+    /// its fight on heroes held still starts it for all of them.
     /// </summary>
     public static bool InCutscene(ushort id) => id == Presence.LocalId
-        ? GameManager.SilentInstance is { GameState: GlobalEnums.GameState.CUTSCENE }
-        : CutsceneHeard.TryGetValue(id, out var heard) && Time.unscaledTime - heard < HeardFor;
+        ? InVideo
+        : !Arrives && CutsceneHeard.TryGetValue(id, out var heard) && Time.unscaledTime - heard < HeardFor;
+
+    private static bool InVideo => GameManager.SilentInstance is { GameState: GlobalEnums.GameState.CUTSCENE };
+
+    private static bool Arrives => !_moved && Time.unscaledTime - _arrivedAt < ArrivesFor;
+
+    private static void LookIfMoved() {
+        if (_moved) return;
+        var now = Time.unscaledTime;
+        if (InVideo) _arrivedAt = now;
+        if (HeroController.SilentInstance is { controlReqlinquished: false } &&
+            GameManager.SilentInstance is { GameState: GlobalEnums.GameState.PLAYING }) _controlSince ??= now;
+        else _controlSince = null;
+        _moved = now - _controlSince >= 0.5f;
+    }
 
     /// <summary>Once per frame while connected: this game's word, and the others' sprites shown or hidden.</summary>
     public static void Tick() {
+        LookIfMoved();
         if (HeroController.SilentInstance is { } hero) OwnName(hero, Shows(hero));
         SendOwn();
         var now = Time.unscaledTime;
@@ -63,12 +95,14 @@ internal static class HeroShows {
             if (hidden) Hide(id);
             else Show(id);
         }
+        NeedleGlow.Tick(PlayerObject, HeardFor);
     }
 
     /// <summary>A player left the room or the session: their sprite is theirs to show again.</summary>
     public static void Forget(ushort id) {
         HiddenHeard.Remove(id);
         CutsceneHeard.Remove(id);
+        NeedleGlow.Forget(id);
         Show(id);
     }
 
@@ -77,7 +111,9 @@ internal static class HeroShows {
         foreach (var id in HiddenHere.Keys.ToList()) Show(id);
         HiddenHeard.Clear();
         CutsceneHeard.Clear();
+        NeedleGlow.Reset();
         _sentHidden = _sentCutscene = false;
+        _sentElement = 0;
         _ownNameOff = null;   // SSMP takes the local tag away when the connection ends
     }
 
@@ -120,11 +156,13 @@ internal static class HeroShows {
         if (Send == null || HeroController.SilentInstance is not { } hero ||
             GameManager.SilentInstance?.sceneName is not { } scene) return;
         var shown = Shows(hero);
-        var cutscene = InCutscene(Presence.LocalId);
+        var cutscene = InVideo || Arrives;
+        var element = (byte) NeedleGlow.Own(hero);
         var now = Time.unscaledTime;
-        if (shown && !cutscene && !_sentHidden && !_sentCutscene) return;
-        if (shown == !_sentHidden && cutscene == _sentCutscene && now < _nextSend) return;
-        Send(new HeroShown { Scene = scene, Shown = shown, InCutscene = cutscene });
+        if (shown && !cutscene && element == 0 && !_sentHidden && !_sentCutscene && _sentElement == 0) return;
+        if (shown == !_sentHidden && cutscene == _sentCutscene && element == _sentElement && now < _nextSend) return;
+        Send(new HeroShown { Scene = scene, Shown = shown, InCutscene = cutscene, Element = element });
+        _sentElement = element;
         _sentHidden = !shown;
         _sentCutscene = cutscene;
         _nextSend = now + Resend;

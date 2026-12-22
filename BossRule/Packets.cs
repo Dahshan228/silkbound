@@ -173,7 +173,8 @@ internal class HeroShown : BossPacket {
     public string Scene = "";
     public ushort Player;
     public bool Shown;
-    public bool InCutscene;   // a video on their screen: nobody to start a fight with yet
+    public bool InCutscene;   // a video on their screen, or not able to move yet since they came in: nobody to start a fight with
+    public byte Element;   // her needle's element while she glows with it (NeedleGlow), 0: none
 
     public override bool IsReliable => false;
 
@@ -182,6 +183,7 @@ internal class HeroShown : BossPacket {
         packet.Write(Player);
         packet.Write(Shown);
         packet.Write(InCutscene);
+        packet.Write(Element);
     }
 
     public override void ReadData(IPacket packet) {
@@ -189,6 +191,7 @@ internal class HeroShown : BossPacket {
         Player = packet.ReadUShort();
         Shown = packet.ReadBool();
         InCutscene = packet.ReadBool();
+        Element = packet.ReadByte();
     }
 }
 

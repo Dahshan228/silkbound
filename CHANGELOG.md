@@ -41,6 +41,10 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **The floor over the lava challenge** breaks for everyone.
 - **The Steel Servant's rite waits for everyone and is heard once.** It began while a friend was still at the far door,
   behind the rocks its fight brings down, and left whoever heard it out frozen until the host had heard it too.
+- **A burning needle shows on its hero.** While a friend's needle burns or is poisoned, you now see the glow, the light and
+  the embers around them, not only the colour of each slash.
+- **Nobody is left frozen at the pirate captain's crest.** When the host closed the crest's message first, a friend still
+  reading it could never move again.
 - **Fixed:** an error when a lift was unlocked in a friend's game, and enemies mixed up with one another in some rooms.
 
 ## 0.3.45

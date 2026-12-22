@@ -1794,9 +1794,11 @@ internal class Entity {
 
         var clientActive = Object.Client.activeSelf;
         var flockClip = _animator.Client?.CurrentClip?.name ?? "Idle";
+        var scenes = TakeoverScenes.TakeOut(Object.Client, Object.Host, _fsms.Client);
         DeferredParentResets.SetActive(Object.Client, false);
         if (Flock is { } flock) flock.ActivateHost(clientActive, flockClip);
         else DeferredParentResets.SetActive(Object.Host, clientActive);
+        TakeoverScenes.PutIn(scenes);
 
         foreach (var fsmIndex in enterAgain ?? []) {
             try {
