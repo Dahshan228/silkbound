@@ -5,6 +5,9 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using SSMP.Util;
+using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Entity.Component;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -32,18 +35,38 @@ internal static class ArenaWaves {
     // A fresh BattleScene can reuse the same path after a retry in the same room.
     private sealed class Progress {
         public int Kicked = -1;
+        public int Activated = -1;
         public BattleWave? Pending;
         public bool NeedsReconcile;
+        public float ClearSince = -1f;
+        public bool Resumed;
     }
 
     private static readonly ConditionalWeakTable<BattleScene, Progress> Local = new();
 
+    internal static object? WaveStatus(BattleScene battle) =>
+        Local.TryGetValue(battle, out var progress)
+            ? new { requested = progress.Kicked, activated = progress.Activated, pending = progress.Pending != null }
+            : null;
+
     private sealed class Spawn {
         public Vector3? LocalPosition;
         public bool OutsideLastCheck;
+        public float? WaitingSince;
+        public string? WaitingState;
+        public bool Retried;
+        public EntryWait? Entry;
     }
 
     private static readonly ConditionalWeakTable<BattleScene, Dictionary<Transform, Spawn>> Spawns = new();
+
+    // TagDamager (a poison cloud) bypasses HealthManager.Hit, which already turns hits on a queued crew member away.
+    public static bool AllowCrewTag(Collider2D __0) {
+        if (GameManager.SilentInstance?.sceneName != ArenaWave.CrewRoom || __0 == null ||
+            (ArenaWins.NotSceneHost?.Invoke() != true && ArenaWins.SceneHost?.Invoke() != true)) return true;
+        var enemy = __0.GetComponentInParent<HealthManager>();
+        return enemy == null || !SSMP.Game.Client.Entity.Entity.WaitingForCrewWave(enemy.gameObject);
+    }
 
     // Capture the authored positions before combat, including the children of later, inactive waves.
     public static void RememberSpawns(BattleScene __instance) {
@@ -95,17 +118,20 @@ internal static class ArenaWaves {
     private static string? _room;
     private static float _nextSend, _nextLook;
 
-    /// <summary>Announce the host's start and record a guest's own start before the game's start delay.</summary>
+    /// <summary>Record the guest's start during the intro. Only announce a host start once the game accepts it.</summary>
     public static void StartBattlePrefix(BattleScene __instance) {
         var room = GameManager.SilentInstance?.sceneName;
         if (room != null && ArenaWins.NotSceneHost?.Invoke() == true &&
-            ArenaWins.CatalogRoom?.Invoke(room) == false && Follows() && !StartGate.BattleCompleted(__instance)) {
+            ArenaWave.Tracks(room, ArenaWins.CatalogRoom?.Invoke(room)) && Follows() && !StartGate.BattleCompleted(__instance)) {
             NewRoom(room);
             var progress = Local.GetOrCreateValue(__instance);
             if (progress.Kicked < 0) progress.Kicked = 0;
         }
 
-        SendWave(__instance, 0);
+        // StartGate may still defer the crew's start: Tick announces it once its started flag is set. Any other arena's
+        // goes out now, so the followers' gates close and their start delay runs with this game's.
+        if (room == ArenaWave.CrewRoom) _nextSend = 0;
+        else SendWave(__instance, 0);
     }
 
     /// <summary>Prefix on <c>BattleScene.StartWave</c>: the scene host's game sends each wave as it starts.</summary>
@@ -119,15 +145,33 @@ internal static class ArenaWaves {
         // currentWave is still zero during the first delay, and holds the previous index on later delays.
         if (waveNumber >= 0 && waveNumber < __instance.waves.Count) {
             var progress = Local.GetOrCreateValue(__instance);
+            if (waveNumber == 0) {
+                progress.Activated = -1;
+                progress.ClearSince = -1f;
+            }
             progress.Kicked = waveNumber;
             progress.Pending = __instance.waves[waveNumber];
         }
-        SendWave(__instance, waveNumber);
+        // Made now, before its start delay, so a follower's own delay runs beside this one (up to 3 s, else waited twice).
+        // The crew's hits go by the wave that is on (CrewCombatComponent): Tick announces that one after WaveStarted.
+        if (GameManager.SilentInstance?.sceneName != ArenaWave.CrewRoom) SendWave(__instance, waveNumber);
     }
 
     public static void WaveStartedPostfix(BattleWave __instance, BattleScene ___battleScene) {
         if (___battleScene != null && Local.TryGetValue(___battleScene, out var progress) &&
-            progress.Pending == __instance) progress.Pending = null;
+            progress.Pending == __instance) {
+            progress.Pending = null;
+            progress.Activated = progress.Kicked;
+            _nextSend = 0;
+            if (Spawns.TryGetValue(___battleScene, out var spawns)) {
+                foreach (Transform child in __instance.transform) {
+                    if (!spawns.TryGetValue(child, out var spawn)) continue;
+                    spawn.Entry = null;
+                    spawn.WaitingSince = null;
+                    spawn.Retried = spawn.OutsideLastCheck = false;
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -137,12 +181,117 @@ internal static class ArenaWaves {
     public static bool WaveEndPrefix(BattleScene __instance) =>
         !Following(__instance) && !(Local.TryGetValue(__instance, out var progress) && progress.Pending != null);
 
-    /// <summary>The scene host's arena at path in room started that wave: this game's follows at the next look.</summary>
-    public static void Received(string room, string text) {
-        if (ArenaWave.Parse(text) is not var (path, wave) || wave < 0) return;
-        NewRoom(room);
-        if (!HostWave.TryGetValue(path, out var had) || wave > had) HostWave[path] = wave;
-        _nextLook = 0f;
+    // A follower can start the wave with hidden originals. On promotion the
+    // incoming snapshot still has the enemies waiting for their entry signal.
+    // Replay only the missed event, never WaveStarted (it increments the count).
+    private static void WakeWaitingEntries(BattleScene battle, string room) {
+        if (!Local.TryGetValue(battle, out var progress) ||
+            !ArenaWave.CanRetryEntry(battle.currentWave, progress.Activated, progress.Pending != null,
+                battle.currentEnemies, battle.waves.Count)) return;
+        var spawns = Spawns.GetOrCreateValue(battle);
+        for (int i = 0; i <= battle.currentWave; i++) {
+            var wave = battle.waves[i];
+            if (wave == null) continue;
+            foreach (Transform child in wave.transform) {
+                if (!child.gameObject.activeInHierarchy || !child.TryGetComponent<HealthManager>(out var hm) ||
+                    hm.isDead || hm.hp <= 0) continue;
+                if (!spawns.TryGetValue(child, out var spawn)) spawns[child] = spawn = new Spawn();
+                var renderer = child.GetComponentInChildren<tk2dSpriteAnimator>(true)?.GetComponent<Renderer>();
+                if (renderer == null) continue;
+                var wait = spawn.Entry ??= new EntryWait();
+                if (renderer.enabled) {
+                    wait.Retry(null, true, Time.time);
+                    continue;
+                }
+
+                // Only a local transition out of the current state proves that an
+                // unfamiliar enemy is listening. Global transitions can restart AI.
+                var known = room == CrewWave.Armada && battle.name == "Battle Scene B" && battle.waves.Count == 4;
+                var control = child.GetComponents<PlayMakerFSM>().FirstOrDefault(f =>
+                    f.isActiveAndEnabled && f.FsmName == "Control" &&
+                    ((known && CrewWave.ArmadaEntry(child.name, f.ActiveStateName)) ||
+                     f.Fsm.ActiveState?.Transitions?.Any(t =>
+                         ArenaWave.EntryTransition(f.ActiveStateName, t.EventName, t.ToState)) == true));
+                if (!wait.Retry(control?.ActiveStateName, false, Time.time) || control == null) continue;
+                Debug.Log($"[BossRule] Retrying BATTLE START for {PathOf(child)} in {control.ActiveStateName}");
+                if (known && CrewWave.ArmadaEntry(child.name, control.ActiveStateName))
+                    FSMUtility.SendEventToGameObject(child.gameObject, "BATTLE START", false);
+                else control.SendEvent("BATTLE START");
+                return; // An entry can reparent the enemy during iteration.
+            }
+        }
+    }
+
+    // A takeover can miss the single BATTLE START sent by BattleWave.WaveStarted.
+    // Retry it once on the original Control FSM, never on a clone or a future wave.
+    private static void WakeCrew(BattleScene battle) {
+        if (battle.waves.Count != 4 || battle.currentWave < 1 || battle.currentWave >= 4 ||
+            !Spawns.TryGetValue(battle, out var spawns)) return;
+        for (var i = 1; i <= battle.currentWave; i++) {
+            var wave = battle.waves[i];
+            if (wave == null) continue;
+            foreach (Transform child in wave.transform) {
+                if (!spawns.TryGetValue(child, out var spawn) || spawn.Retried ||
+                    !child.gameObject.activeInHierarchy || !child.TryGetComponent<HealthManager>(out var hm) ||
+                    hm.hp <= 0 || hm.isDead) continue;
+                var control = child.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+                if (control == null || !control.isActiveAndEnabled) continue;
+                var state = control.ActiveStateName;
+                var standby = ArenaWave.CrewStandby(child.name, state);
+                if (standby == null && !ArenaWave.MissedCrewStart(child.name, state)) {
+                    spawn.WaitingSince = null;
+                    continue;
+                }
+                if (spawn.WaitingState != state || !spawn.WaitingSince.HasValue) {
+                    spawn.WaitingState = state;
+                    spawn.WaitingSince = Time.time;
+                    continue;
+                }
+                if (Time.time - spawn.WaitingSince.Value < 3f) continue;
+                spawn.Retried = true;
+                // Only the setup states seen stuck after host migration. Return to the
+                // corresponding native waiting state seen in the healthy first wave.
+                if (standby != null) {
+                    if (!control.FsmStates.Any(s => s.Name == standby)) continue;
+                    control.SetStateAsUpdate(standby);
+                    if (control == null || control.ActiveStateName != standby) return;
+                }
+                Debug.Log($"[BossRule] Retrying BATTLE START for {child.name} in {control.ActiveStateName}");
+                control.SendEvent("BATTLE START");
+                return;
+            }
+        }
+    }
+
+    // After the last player holding the room dies the new runner can retain the boss
+    // but restart the arena at zero. Only resume a final wave witnessed in this battle.
+    private static bool ResumeCrew(BattleScene battle) {
+        var progress = Local.GetOrCreateValue(battle);
+        var waves = battle.waves;
+        if (progress.Resumed || waves.Count != 4 || battle.currentWave >= 3 || waves.Any(w => w == null) ||
+            !CrewCombatComponent.SawFinal(battle)) return false;
+        var final = waves[3].transform;
+        var boss = final.Find("Bay Pirate Hulk Kelp Variant");
+        bool resting = boss != null && boss.gameObject.activeInHierarchy &&
+            boss.TryGetComponent<HealthManager>(out var hp) && hp.hp > 0 && !hp.isDead &&
+            boss.GetComponents<PlayMakerFSM>().Any(f => f.FsmName == "Control" && f.ActiveStateName == "Kelp Rest");
+        bool earlierAlive = false;
+        for (var i = 0; i < 3; i++) {
+            foreach (Transform child in waves[i].transform) {
+                if (child.gameObject.activeInHierarchy) earlierAlive = true;
+            }
+        }
+        if (earlierAlive || !resting || progress.Pending != null) progress.ClearSince = -1f;
+        else if (progress.ClearSince < 0) progress.ClearSince = Time.time;
+        if (!ArenaWave.ResumeCrew(battle.currentWave, waves.Count, true, progress.Pending != null,
+                earlierAlive, resting, Time.time - progress.ClearSince)) return false;
+
+        // Reuse the game's own final wave activation and existing boss HP.
+        progress.Resumed = true;
+        battle.currentEnemies = 0;
+        battle.StartCoroutine((IEnumerator) StartWave.Invoke(battle, [3]));
+        Debug.Log("[BossRule] Resuming crew final wave after room transfer");
+        return true;
     }
 
     /// <summary>
@@ -194,6 +343,15 @@ internal static class ArenaWaves {
         return count;
     }
 
+    /// <summary>The scene host's arena at path in room started that wave: this game's follows at the next look.</summary>
+    public static void Received(string room, string text) {
+        if (ArenaWave.Parse(text) is not var (path, wave) || wave < 0) return;
+        NewRoom(room);
+        HostWave.TryGetValue(path, out var had);
+        HostWave[path] = ArenaWave.Announced(room, had, wave);
+        _nextLook = 0f;
+    }
+
     /// <summary>
     /// Once per frame: the scene host's game sends its running arenas' waves every second; a following game's arenas take
     /// their steps every 0.2 s.
@@ -209,12 +367,19 @@ internal static class ArenaWaves {
             }
         }
 
-        if (room == null || ArenaWins.CatalogRoom?.Invoke(room) != false) return;
+        if (room == null || !ArenaWave.Tracks(room, ArenaWins.CatalogRoom?.Invoke(room))) return;
         if (ArenaWins.SceneHost?.Invoke() == true && Time.unscaledTime >= _nextSend) {
             _nextSend = Time.unscaledTime + 1f;
             foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
                 if (battle.isActiveAndEnabled && StartGate.BattleStarted(battle) && !StartGate.BattleCompleted(battle)) {
-                    ResolveEscapedEnemy(battle);
+                    if (room == ArenaWave.CrewRoom) {
+                        if (ResumeCrew(battle)) continue;
+                        WakeCrew(battle);
+                    }
+                    else {
+                        WakeWaitingEntries(battle, room);
+                        ResolveEscapedEnemy(battle);
+                    }
                     SendWave(battle, battle.currentWave);
                 }
             }
@@ -226,12 +391,20 @@ internal static class ArenaWaves {
             var path = PathOf(battle.transform);
             if (!battle.isActiveAndEnabled || !HostWave.TryGetValue(path, out var hostWave)) continue;
             // A stale out-of-range maximum would mask every subsequent valid announcement.
-            if (hostWave >= battle.waves.Count) HostWave.Remove(path);
+            if (hostWave >= battle.waves.Count) {
+                HostWave.Remove(path);
+                continue;
+            }
+            if (room == ArenaWave.CrewRoom) CrewCombatComponent.Announce(battle, hostWave);
             var started = StartGate.BattleStarted(battle);
+            // The catalog interaction owns this intro. Catch up only after it has started locally.
+            if (room == ArenaWave.CrewRoom && !started) continue;
             var progress = Local.GetOrCreateValue(battle);
             var kicked = Math.Max(progress.Kicked, started ? battle.currentWave : -1);
             var step = ArenaWave.For(started, StartGate.BattleCompleted(battle), kicked, hostWave,
-                started || kicked >= 0 || LocalHeroCanStart(battle), progress.Pending != null, battle.waves.Count);
+                started || kicked >= 0 || LocalHeroCanStart(battle),
+                started && ArenaWave.WaitingForActivation(progress.Kicked, progress.Activated, progress.Pending != null),
+                battle.waves.Count);
             if (step == WaveStep.Start) {
                 battle.StartBattle();
             } else if (step == WaveStep.Wave) {
@@ -273,13 +446,13 @@ internal static class ArenaWaves {
 
     private static bool Following(BattleScene battle) {
         var room = GameManager.SilentInstance?.sceneName;
-        return room != null && ArenaWins.NotSceneHost?.Invoke() == true && ArenaWins.CatalogRoom?.Invoke(room) == false &&
+        return room != null && ArenaWins.NotSceneHost?.Invoke() == true && ArenaWave.Tracks(room, ArenaWins.CatalogRoom?.Invoke(room)) &&
                Follows() && HostWave.TryGetValue(PathOf(battle.transform), out var wave) && wave < battle.waves.Count;
     }
 
     private static void SendWave(BattleScene battle, int wave) {
         var room = GameManager.SilentInstance?.sceneName;
-        if (room == null || ArenaWins.SceneHost?.Invoke() != true || ArenaWins.CatalogRoom?.Invoke(room) != false) return;
+        if (room == null || ArenaWins.SceneHost?.Invoke() != true || !ArenaWave.Tracks(room, ArenaWins.CatalogRoom?.Invoke(room))) return;
         try {
             ArenaWins.Send?.Invoke(room, Prefix + ArenaWave.Message(PathOf(battle.transform), wave));
         } catch (InvalidOperationException e) {
@@ -289,9 +462,22 @@ internal static class ArenaWaves {
     }
 
     private static void NewRoom(string? room) {
-        if (room == _room) return;
+        if (room != _room) ResetVisit(room);
+    }
+
+    internal static void ResetVisit(string? room) {
+        _nextLook = _nextSend = 0;
         _room = room;
         HostWave.Clear();
+        // Time spent following another game is not evidence of a local stall.
+        foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+            if (!Spawns.TryGetValue(battle, out var spawns)) continue;
+            foreach (var spawn in spawns.Values) {
+                spawn.Entry = null;
+                spawn.WaitingSince = null;
+                spawn.Retried = spawn.OutsideLastCheck = false;
+            }
+        }
     }
 
     private static string PathOf(Transform t) => t.parent == null ? t.name : PathOf(t.parent) + "/" + t.name;
