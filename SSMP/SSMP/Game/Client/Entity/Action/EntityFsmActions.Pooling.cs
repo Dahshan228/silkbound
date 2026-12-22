@@ -96,7 +96,15 @@ internal static partial class EntityFsmActions {
 
         var spawnedObject = action.gameObject.Value.Spawn(position, Quaternion.Euler(euler));
         action.storeObject.Value = spawnedObject;
+        Threaded(action, spawnedObject);
     }
+
+    /// <summary>
+    /// (Silkbound) What a black-threaded enemy throws is black and hurts as the void does: the game does this in each of
+    /// its pool spawns, which a copy's do not run (a black Crowman's blades were gold in the friend's game).
+    /// </summary>
+    private static void Threaded(FsmStateAction action, GameObject spawned) =>
+        BlackThreadState.HandleDamagerSpawn(action.Fsm.GameObject, spawned);
 
     #endregion
 
@@ -205,6 +213,7 @@ internal static partial class EntityFsmActions {
             position.y += originVariationY;
 
             go.transform.position = position;
+            Threaded(action, go);
 
             var speed = data.Packet.ReadFloat();
             var angle = data.Packet.ReadFloat();
@@ -332,6 +341,7 @@ internal static partial class EntityFsmActions {
             position.y += originVariationY;
 
             go.transform.position = position;
+            Threaded(action, go);
 
             var speedX = data.Packet.ReadFloat();
             var speedY = data.Packet.ReadFloat();
@@ -514,6 +524,8 @@ internal static partial class EntityFsmActions {
                     if (gameObject.GetComponent<Rigidbody2D>() is { } rigidBody) {
                         applyVelocity(rigidBody);
                     }
+
+                    Threaded(action, gameObject);
                 }
             }
         }
@@ -558,6 +570,7 @@ internal static partial class EntityFsmActions {
                 spawned.transform.position = position;
                 spawned.transform.eulerAngles = euler;
                 action.storeObject.Value = spawned;
+                Threaded(action, spawned);
             }
         }
     }
@@ -597,7 +610,7 @@ internal static partial class EntityFsmActions {
                 }
 
                 var (position, euler) = PoolSpawnPlace(action.spawnPoint.Value, action.position, action.rotation, Vector3.up);
-                action.gameObject.Value.Spawn(position, Quaternion.Euler(euler));
+                Threaded(action, action.gameObject.Value.Spawn(position, Quaternion.Euler(euler)));
             }
         }
     }
@@ -655,6 +668,8 @@ internal static partial class EntityFsmActions {
                         spawned.transform.localScale = new Vector3(scale, scale, scale);
                     }
                 }
+
+                Threaded(action, spawned);
             }
         }
     }

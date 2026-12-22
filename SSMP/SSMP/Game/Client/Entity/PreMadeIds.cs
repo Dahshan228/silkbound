@@ -23,6 +23,9 @@ internal static class PreMadeIds {
     ) =>
         maker == null || !KeysByMaker() ? own : maker.Concat([(Marker + own.Last().Name, 0f, 0f, 0f)]);
 
+    /// <summary>(Silkbound) The scene's name an object's id is hashed with after that many of its ids were taken.</summary>
+    public static string Again(string scene, int again) => again == 0 ? scene : $"{scene}@{again}";
+
     /// <summary>The stable id of a hierarchy in a scene (FNV-1a over the scene's name, then each name and the bits of
     /// each local position).</summary>
     public static ushort Hash(string scene, IEnumerable<(string Name, float X, float Y, float Z)> chain) {

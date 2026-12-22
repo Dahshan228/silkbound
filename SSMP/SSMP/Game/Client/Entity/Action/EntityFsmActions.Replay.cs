@@ -101,6 +101,21 @@ internal static partial class EntityFsmActions {
     private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimatorPlay action) => true;
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimatorPlay action) => Replay(action);
 
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetBlackThreadCoreColor action) => true;
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetBlackThreadCoreColor action) {
+        // the core's list keeps the sprites it had as it woke; one of them gone from the copy since (an enemy it held)
+        // threw, and the core's colour stopped there
+        if (action.Fsm != null && action.Target.GetSafe<BlackThreadCore>(action) is { } core && core)
+            (CoreTints.GetValue(core) as System.Collections.Generic.List<BlackThreadCore.TintHelper>)?.RemoveAll(GoneTint);
+        Replay(action);
+    }
+
+    private static readonly System.Reflection.FieldInfo CoreTints =
+        HarmonyLib.AccessTools.Field(typeof(BlackThreadCore), "tintTargets");
+
+    private static bool GoneTint(object tint) =>
+        HarmonyLib.AccessTools.Field(tint.GetType(), "target")?.GetValue(tint) is UnityEngine.Object target && !target;
+
     private static bool GetNetworkDataFromAction(EntityNetworkData data, AnimatePositionTo action) => true;
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, AnimatePositionTo action) => Replay(action);
 

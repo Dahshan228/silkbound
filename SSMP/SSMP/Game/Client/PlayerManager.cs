@@ -260,6 +260,8 @@ internal class PlayerManager : IPlayerManager {
     /// </summary>
     /// <returns>A new GameObject representing the player container.</returns>
     private GameObject CreateNewPlayerContainer() {
+        // A player can be told of before this game's hero has started, which is what makes the prefab
+        TryCreatePlayerPool();
         var playerContainer = Object.Instantiate(_playerContainerPrefab);
         if (playerContainer == null) {
             throw new Exception("Could not create new player container, instantiation failed");

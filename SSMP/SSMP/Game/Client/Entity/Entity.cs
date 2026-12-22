@@ -217,6 +217,9 @@ internal class Entity {
     /// </summary>
     private readonly List<FsmSnapshot> _fsmSnapshots;
 
+    /// <summary>The original's FSMs that only started because the constructor switched it off.</summary>
+    private readonly List<PlayMakerFSM> _startedByPause = [];
+
     public Entity(
         NetClient netClient,
         ushort id,
@@ -392,7 +395,16 @@ internal class Entity {
         }
 
         // Pausing here rerolls flock presence and loses the hive's next-frame startup event.
-        if (!_uninterruptedStartup) DeferredParentResets.SetActive(Object.Host, false);
+        if (!_uninterruptedStartup) {
+            // (Silkbound) PlayMaker starts an FSM that has not started yet as its object is switched off, and it starts
+            // again once this game's part is known. A switch its first states use up (a Pilgrim's Battler, which hides it
+            // for its wave) was spent by then: it walked off unseen, with no body, and its arena could not end
+            _startedByPause = _fsms.Host.Where(fsm => !fsm.Fsm.Started).ToList();
+            DeferredParentResets.SetActive(Object.Host, false);
+            _startedByPause.RemoveAll(fsm => !fsm.Fsm.Started);
+            foreach (var fsm in _startedByPause) RestoreVariables(fsm, _fsmSnapshots[_fsms.Host.IndexOf(fsm)]);
+        }
+
         DeferredParentResets.SetActive(Object.Client, false);
 
         // // Debug code that logs each action's OnEnter method call
@@ -804,6 +816,11 @@ internal class Entity {
         // (Silkbound 0.3.27) A black-threaded enemy's attacks are the scene host's (see BlackThreadAttackComponent)
         if (BlackThreadAttackComponent.Wanted(Object.Host)) {
             _components[EntityComponentType.BlackThreadAttack] = new BlackThreadAttackComponent(_netClient, Id, Object);
+        }
+
+        if (Object.Host.GetComponent<tk2dBaseSprite>() is { } hostSprite && Object.Client.GetComponent<tk2dBaseSprite>() is { } copySprite) {
+            _components[EntityComponentType.Tint] = new TintComponent(_netClient, Id, Object,
+                new HostClientPair<tk2dBaseSprite> { Host = hostSprite, Client = copySprite });
         }
 
         // (coop) An enemy whose FSMs change its layer keeps the scene host's for a take-over (see LayerComponent)
@@ -1243,7 +1260,10 @@ internal class Entity {
 
         orig(self, clip, clipStartTime, overrideFps);
 
-        if (self != _animator.Host) {
+        // (Silkbound) An animation the enemy's library does not have comes as no clip, which the game takes and goes on.
+        // Its name was read here: the throw cut the state's other actions off, and a Pilgrim out of its ambush (Dock_08)
+        // was never shown, fought unseen in every game and held its arena
+        if (self != _animator.Host || clip == null) {
             return;
         }
 
@@ -1329,6 +1349,10 @@ internal class Entity {
         _sentDepth = float.NaN;  // (coop) this game runs it now: its depth goes out at once
         LetGoBones();
         ResetChildAnimation(sceneHostEpoch);
+        // Started again as the game does it, all of them on first: started one by one as each came on, one that puts another
+        // to sleep (the Pilgrim's Attack) told it before it ran
+        foreach (var fsm in _startedByPause.Where(fsm => fsm != null)) fsm.Fsm.Started = false;
+        _startedByPause.Clear();
         if (!_uninterruptedStartup) DeferredParentResets.SetActive(Object.Host, _originalIsActive);
 
         // Also update the last active variable to account for this potential change
@@ -1485,6 +1509,46 @@ internal class Entity {
     }
 
     /// <summary>
+    /// (Silkbound) A void core sets the enemies it holds free as it wakes. A following game's hidden core never did, so
+    /// those of them it takes over would stay hidden inside it.
+    /// </summary>
+    private void ReleaseCoreEnemies() {
+        if (Object.Host == null || Object.Host.GetComponent<BlackThreadCore>() == null || _fsmSnapshots.Count == 0) return;
+        var group = Object.Host.transform.Find("Enemy Group");
+        if (group == null || group.childCount == 0 ||
+            _fsmSnapshots[0].CurrentState is null or "" or "Init" or "Abyss Whip Match Scale Sign") return;
+        group.SetParent(null, true);
+        group.gameObject.SetActive(true);
+    }
+
+    /// <summary>Gives an original's FSM the variables of its snapshot.</summary>
+    private static void RestoreVariables(PlayMakerFSM fsm, FsmSnapshot snapshot) {
+        for (var i = 0; i < snapshot.Floats.Length; i++) {
+            fsm.FsmVariables.FloatVariables[i].Value = snapshot.Floats[i];
+        }
+
+        for (var i = 0; i < snapshot.Ints.Length; i++) {
+            fsm.FsmVariables.IntVariables[i].Value = snapshot.Ints[i];
+        }
+
+        for (var i = 0; i < snapshot.Bools.Length; i++) {
+            fsm.FsmVariables.BoolVariables[i].Value = snapshot.Bools[i];
+        }
+
+        for (var i = 0; i < snapshot.Strings.Length; i++) {
+            fsm.FsmVariables.StringVariables[i].Value = snapshot.Strings[i];
+        }
+
+        for (var i = 0; i < snapshot.Vector2s.Length; i++) {
+            fsm.FsmVariables.Vector2Variables[i].Value = snapshot.Vector2s[i];
+        }
+
+        for (var i = 0; i < snapshot.Vector3s.Length; i++) {
+            fsm.FsmVariables.Vector3Variables[i].Value = snapshot.Vector3s[i];
+        }
+    }
+
+    /// <summary>
     /// Makes the entity a host entity if the client user became the scene host.
     /// </summary>
     /// <param name="fresh">
@@ -1496,6 +1560,7 @@ internal class Entity {
         _sentDepth = float.NaN;  // (coop) this game runs it now: its depth goes out at once
         LetGoBones();
         ResetChildAnimation(sceneHostEpoch);
+        ReleaseCoreEnemies();
         //Logger.Info($"Making entity ({Id}, {Type}) a host entity");
 
         // If the client object is null, we don't have to care about doing anything for the host object anymore
@@ -1607,29 +1672,7 @@ internal class Entity {
 
             var snapshot = _fsmSnapshots[fsmIndex];
 
-            for (var i = 0; i < snapshot.Floats.Length; i++) {
-                fsm.FsmVariables.FloatVariables[i].Value = snapshot.Floats[i];
-            }
-
-            for (var i = 0; i < snapshot.Ints.Length; i++) {
-                fsm.FsmVariables.IntVariables[i].Value = snapshot.Ints[i];
-            }
-
-            for (var i = 0; i < snapshot.Bools.Length; i++) {
-                fsm.FsmVariables.BoolVariables[i].Value = snapshot.Bools[i];
-            }
-
-            for (var i = 0; i < snapshot.Strings.Length; i++) {
-                fsm.FsmVariables.StringVariables[i].Value = snapshot.Strings[i];
-            }
-
-            for (var i = 0; i < snapshot.Vector2s.Length; i++) {
-                fsm.FsmVariables.Vector2Variables[i].Value = snapshot.Vector2s[i];
-            }
-
-            for (var i = 0; i < snapshot.Vector3s.Length; i++) {
-                fsm.FsmVariables.Vector3Variables[i].Value = snapshot.Vector3s[i];
-            }
+            RestoreVariables(fsm, snapshot);
         }
 
         CopyPartsActive(Object.Client.transform, Object.Host.transform);
@@ -1794,6 +1837,17 @@ internal class Entity {
         var parent = Object.Host.transform.parent;
         var inBattleWave = parent != null && parent.GetComponent<BattleWave>() != null;
         return health.TryRetireDeadWaveOriginal(inBattleWave, copyMissing);
+    }
+
+    /// <summary>
+    /// (Silkbound) In the scene host's game, after another player's game, which ran it, killed it: only its copy died
+    /// here, so its original stayed counted in the arena's wave and the arena never moved on.
+    /// </summary>
+    internal void LeaveWaveDead() {
+        var battle = Object.Host != null ? Object.Host.GetComponentInParent<BattleScene>(true) : null;
+        if (battle == null || !RetireDeadBattleWaveOriginal(copyMissing: false)) return;
+        Logger.Info($"(coop) {Object.Host.name} died in another player's game: out of {battle.name}'s wave");
+        battle.CheckEnemies();
     }
 
     /// <summary>(Silkbound) Whether an FSM of the object or its parts holds a grab check (GrabHandover).</summary>

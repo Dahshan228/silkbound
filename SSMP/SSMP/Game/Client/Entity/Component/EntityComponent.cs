@@ -161,5 +161,7 @@ internal enum EntityComponentType : ushort {
     /// <summary>(Silkbound) Whether the hero of the game that runs a grab enemy is held (bool; GrabHandover.StartsOver).</summary>
     RunnerHeld,
     WhalePose,
-    CrewCombat
+    CrewCombat,
+    /// <summary>(Silkbound) The colour an enemy's sprite has settled on (<see cref="TintComponent"/>).</summary>
+    Tint
 }

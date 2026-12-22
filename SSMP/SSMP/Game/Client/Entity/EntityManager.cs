@@ -395,7 +395,7 @@ internal class EntityManager {
             } catch (Exception e) {
                 var name = entity.Object.Client != null ? entity.Object.Client.name
                     : entity.Object.Host != null ? entity.Object.Host.name : "both gone";
-                Logger.Error($"Entity {id} ({entity.Type}, '{name}') could not be made host: {e.GetType().Name}: {e.Message}");
+                Logger.Error($"Entity {id} ({entity.Type}, '{name}') could not be made host: {e}");
             }
         }
 
@@ -552,6 +552,11 @@ internal class EntityManager {
             var late = since is { } at && LateSpawns.Late(Time.unscaledTime - at);
             var waits = entity.UpdateData(update.GenericData, alreadyInSceneUpdate, late);
             foreach (var answer in answers) ApplyRunner(entity, answer);
+            // (Silkbound) one this game handed to another player died there: its arena here counts it out
+            if (waits < 0 && IsSceneHost && !Runs(entity) && update.GenericData.Exists(data => data.Type == EntityComponentType.Death)) {
+                entity.LeaveWaveDead();
+            }
+
             if (waits >= 0) {
                 // (coop) the rest waits for the next frame with its death and hide; what was applied comes out
                 update.GenericData.RemoveRange(0, waits);

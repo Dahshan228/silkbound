@@ -910,15 +910,11 @@ internal class ClientManager : IClientManager {
         // Destroy map icon
         _mapManager.RemoveEntryForPlayer(id);
 
-        // Store a reference of the player data before removing it to pass to the API event
-        // TODO: out var playerData might be null here, check before passing to event (currently, event parameter has
-        // null-forgiving operator
-        _playerData.TryGetValue(id, out var playerData);
-        
+        // A leave told twice (a time-out can be): the first one did it all, and the add-ons would be handed no player
+        if (!_playerData.TryGetValue(id, out var playerData)) return;
+
         // Tell the animation manager that the player left the scene (because they disconnected)
-        if (playerData != null) {
-            _animationManager.OnPlayerLeaveScene(playerData);
-        }
+        _animationManager.OnPlayerLeaveScene(playerData);
 
         // Clear the player from the player data mapping
         _playerData.Remove(id);
@@ -931,7 +927,7 @@ internal class ClientManager : IClientManager {
         );
 
         try {
-            PlayerDisconnectEvent?.Invoke(playerData!);
+            PlayerDisconnectEvent?.Invoke(playerData);
         } catch (Exception e) {
             Logger.Warn(
                 $"Exception thrown while invoking PlayerDisconnect event:\n{e}"

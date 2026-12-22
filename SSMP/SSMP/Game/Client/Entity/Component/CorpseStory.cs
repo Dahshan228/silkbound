@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 
@@ -27,6 +28,12 @@ internal static class CorpseStory {
             }
             var story = fsm.Fsm.States.Where(IsStory).Select(s => s.Name).ToHashSet();
             if (story.Count == 0) continue;
+            // one a player starts by talking to it: no prompt for a talk that never comes
+            if (fsm.Fsm.States.Any(s => s.Transitions.Any(t => t.EventName == "INTERACT" && story.Contains(t.ToState)))) {
+                foreach (var action in fsm.Fsm.States.SelectMany(s => s.Actions).OfType<ActivateInteractible>()) action.Enabled = false;
+                foreach (var talk in corpse.GetComponentsInChildren<InteractableBase>(true)) talk.Deactivate(false);
+            }
+
             foreach (var state in fsm.Fsm.States) {
                 state.Transitions = state.Transitions.Where(t => !story.Contains(t.ToState)).ToArray();
             }

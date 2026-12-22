@@ -729,6 +729,13 @@ internal class SaveManager {
                 };
             }
 
+            // (Silkbound) a lift or carriage the same plate unlocked here already: loading it again sets it down at its stop
+            if (itemObject.GetComponent<LiftControl>() || itemObject.GetComponent<ManualLift>()) {
+                setCurrentBoolAction = value => {
+                    if (value != persistentBoolItem.GetCurrentValue()) persistentBoolItem.PreSetup();
+                };
+            }
+
             // (coop, 0.3.21) an enemy another game killed: its copy here never runs its own Die (HealthManager.isDead
             // stays false), so leaving the room saved it alive over the arrived death (Bone_04's Rock Roller); the
             // arrived death overrides the item's value, which its save then keeps (a semi-persistent reset still
@@ -838,12 +845,28 @@ internal class SaveManager {
             var sequence = itemObject.GetComponent<StateChangeSequence>();
             var holder = itemObject.GetComponent<BreakableHolder>();
             var cache = RosaryHits.CacheOf(persistentIntItem);
+            // (Silkbound) a lift's stop, a music box's round: this game's own is worked along with the other's
+            // (BossRule.RoomSwitches), and loading the value would set a moving lift down at its stop. Loaded only when it
+            // still differs a moment later.
+            var worked = itemObject.GetComponent<LiftControl>() || itemObject.GetComponent<BouncePodSequence>();
+            var workedDue = -1f;
             var persistentFsmData = new PersistentFsmData {
                 PersistentItemKey = persistentItemData,
                 Owner = persistentIntItem,
                 Semi = persistentIntItem.GetIsSemiPersistent(),
                 GetCurrentInt = persistentIntItem.GetCurrentValue,
+                Tick = worked ? () => {
+                    if (workedDue < 0f || Time.unscaledTime < workedDue || !persistentIntItem) return;
+                    workedDue = -1f;
+                    if (SceneData.instance.PersistentInts.TryGetValue(persistentItemData.SceneName, persistentItemData.Id, out var arrived) &&
+                        arrived.Value != persistentIntItem.GetCurrentValue()) persistentIntItem.PreSetup();
+                } : null,
                 SetCurrentInt = value => {
+                    if (worked) {
+                        workedDue = Time.unscaledTime + 3f;
+                        return;
+                    }
+
                     // (0.3.21) a live BreakableHolder with more hits left plays the doer's hits (PersistentApply.ForHolder)
                     if (holder && PersistentApply.ForHolder(value, HolderHits.Left(holder), holder.isActiveAndEnabled)) {
                         HolderHits.Play(holder, value);
@@ -1106,6 +1129,9 @@ internal class SaveManager {
     /// </summary>
     private bool LookAfterBool(OrigTryGetBool orig, PersistentBoolItem self, ref PersistentItemData<bool> data) {
         _nextPersistentLook = 0;
+        // (Silkbound 0.3.46) an enemy's copy lives and dies by the scene host's enemy: a death of its own in this game's
+        // save switched it off as it came out, and the scene host's living enemy fought unseen here (the Twin Isles)
+        if (self.TryGetComponent<HealthManager>(out _) && Entity.Entity.OriginalOf(self.gameObject) != null) return false;
         return orig(self, ref data);
     }
 
@@ -1785,7 +1811,7 @@ internal class SaveManager {
             foreach (var persistentFsmData in _persistentFsmData) {
                 var existingItemData = persistentFsmData.PersistentItemKey;
 
-                if (existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
+                if (!persistentFsmData.IsInt && existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
                     Logger.Debug($"Setting last bool value for {existingItemData} to {value}");
                     persistentFsmData.SetCurrentBool.Invoke(value);
                     // What the object shows now: if it ignored the value, that must not go back out as a change
@@ -1847,7 +1873,8 @@ internal class SaveManager {
             foreach (var persistentFsmData in _persistentFsmData) {
                 var existingItemData = persistentFsmData.PersistentItemKey;
 
-                if (existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
+                // a lift saves a bool and an int under one id
+                if (persistentFsmData.IsInt && existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
                     persistentFsmData.SetCurrentInt.Invoke(value);
                     persistentFsmData.LastIntValue = persistentFsmData.GetCurrentInt.Invoke();
                 }

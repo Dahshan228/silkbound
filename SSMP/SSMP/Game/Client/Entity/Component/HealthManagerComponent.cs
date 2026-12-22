@@ -1067,6 +1067,9 @@ internal class HealthManagerComponent : EntityComponent {
         ApplyHp(0, triggerHostDeath: false);
         _copyDiedByHp = false;
         if (_healthManager.Host is { } host) {
+            // an original that was never switched on here has not run its Awake, and SetIsDead threw on it: the enemy
+            // stayed in its wave
+            host.OnAwake();
             host.SetIsDead(true);
             DeferredParentResets.SetActive(host.gameObject, false);
             host.transform.SetParent(null, worldPositionStays: true);

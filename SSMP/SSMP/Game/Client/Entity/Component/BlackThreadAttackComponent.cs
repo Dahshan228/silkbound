@@ -269,12 +269,26 @@ internal class BlackThreadAttackComponent : EntityComponent {
     public static bool SetsUpOwnThread(BlackThreadState state, bool isFirst) {
         if (state == null) return true;
         if (isFirst) SetUpOnce.AddOrUpdate(state, ByHost);
-        if (Entity.OriginalOf(state.gameObject) != null) return false;
+        if (Entity.OriginalOf(state.gameObject) != null) {
+            NotBlack(state);
+            return false;
+        }
+
         if (!ByHost.TryGetValue(state, out var component) || component._mirror is not { } mirror) return true;
         component._mirror = null;
+        NotBlack(state);
         Follow(state, mirror);
         component.SendState(state);
         return false;
+    }
+
+    /// <summary>
+    /// The part of the skipped set-up every enemy needs, threaded or not: in the void-touched world the game's Start
+    /// switches each enemy's shader to its black look, and the set-up then puts that at none. Skipped, every ordinary
+    /// enemy was black on a friend's screen. One about to turn as it comes on (<see cref="TurnAtOnce"/>) stays.
+    /// </summary>
+    private static void NotBlack(BlackThreadState state) {
+        if (!state.IsVisiblyThreaded && !ThreadedOnEnableOf(state)) SetAmount(state, 0f);
     }
 
     /// <summary>
@@ -347,6 +361,7 @@ internal class BlackThreadAttackComponent : EntityComponent {
             else TurnAtOnce(copy);
             Logger.Info($"(coop) {copy.name}: black-threaded as in the scene host's game");
         } else if (!seen.Visible && copy.IsVisiblyThreaded) {
+            ThreadedOnEnableOf(copy) = false;
             copy.ResetThreaded();
         }
     }

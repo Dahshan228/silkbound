@@ -143,14 +143,15 @@ internal class EntityProcessor {
         } else if (UseStableSceneId) {
             id = GetStableSceneId(gameObject);
 
-            if (_entities.TryGetValue(id, out var existingEntity)) {
-                if (existingEntity.Object.Host != gameObject) {
-                    Logger.Error(
-                        $"Stable entity ID collision ({id}) between '{existingEntity.Object.Host.name}' and '{gameObject.name}'"
-                    );
-                }
-
-                return;
+            // (Silkbound) An id is 16 bits, so in a big room two enemies can hash alike (and two of one name at one place
+            // always do). The second took none: each game ran its own, unshared, beside the others'. It is hashed again.
+            // shortcut: every game scans a room in the same order, so the same one of the two comes second; sort them by
+            // place if two games are ever seen to disagree
+            for (var again = 1; _entities.TryGetValue(id, out var existingEntity); again++) {
+                if (existingEntity.Object.Host == gameObject) return;
+                var taken = id;
+                id = GetStableSceneId(gameObject, again);
+                Logger.Info($"(coop) id {taken} is another enemy's: '{gameObject.name}' takes {id}");
             }
         } else {
             if (_entities.Count >= ushort.MaxValue) {
@@ -243,7 +244,8 @@ internal class EntityProcessor {
     /// <summary>
     /// Creates the same ID for a static scene object even when another client has a different set or discovery order.
     /// </summary>
-    private static ushort GetStableSceneId(GameObject gameObject) {
+    /// <param name="again">(Silkbound) How many ids before this one were other objects' (<see cref="PreMadeIds.Again"/>).</param>
+    private static ushort GetStableSceneId(GameObject gameObject, int again = 0) {
         var hierarchy = new Stack<Transform>();
 
         for (var current = gameObject.transform; current != null; current = current.parent) {
@@ -251,18 +253,20 @@ internal class EntityProcessor {
         }
 
         if (gameObject.GetComponent<FlockFlyer>() != null && FlockCopies.TracksFlockCopies()) {
-            return FlockCopies.Id(gameObject.scene.name, hierarchy.Select(t => (t.name, t.GetSiblingIndex())));
+            return FlockCopies.Id(PreMadeIds.Again(gameObject.scene.name, again), hierarchy.Select(t => (t.name, t.GetSiblingIndex())));
         }
 
         // (coop) an object a scene object made on Awake is hashed from its maker (PreMadeIds)
         var maker = MakerOf(gameObject);
-        return PreMadeIds.Hash(gameObject.scene.name, PreMadeIds.Chain(Chain(gameObject.transform), maker ? MakerChain(maker) : null));
+        return PreMadeIds.Hash(PreMadeIds.Again(gameObject.scene.name, again), PreMadeIds.Chain(Chain(gameObject.transform), maker ? MakerChain(maker) : null));
 
         static List<(string Name, float X, float Y, float Z)> Chain(Transform leaf) {
             var chain = new List<(string Name, float X, float Y, float Z)>();
             for (var current = leaf; current != null; current = current.parent) {
                 var position = current.localPosition;
-                chain.Insert(0, (current.name, position.x, position.y, position.z));
+                // (Silkbound) without its depth: the game gives some a random one as the room loads (Cog_05's flies, the
+                // Crawfather's chains), so each game had another id for them and the friend never saw them
+                chain.Insert(0, (current.name, position.x, position.y, 0f));
             }
 
             return chain;

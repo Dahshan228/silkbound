@@ -70,11 +70,11 @@ internal static class EntityRegistry {
 
     /// <summary>
     /// What the base game has with a HealthManager and FSMs that is left unshared on purpose (the 1.0.30000 scan of
-    /// every room, 2026-12-01; the rest it found has entries now): thread cores, music box bells, targets, the unused
+    /// every room, 2026-12-01; the rest it found has entries now): music box bells, targets, the unused
     /// Slab alarm prisoners, Clover's NPC, and the lilypad traps' mouths ("Enemy", followed by TrapFollow instead).
     /// </summary>
     private static readonly string[] LeftUnshared = [
-        "Black_Thread_Core", "Music Box Bell", "Pierce Dmg Receiver", "Song Pilgrim Target", "Slab Alarm Prisoner", "NPC",
+        "Music Box Bell", "Pierce Dmg Receiver", "Song Pilgrim Target", "Slab Alarm Prisoner", "NPC",
         "Enemy",
         // These clams open for the nearby hero. Each player needs the native activation trigger.
         "Clam Ground", "Clam Air"
@@ -148,6 +148,9 @@ internal static class EntityRegistry {
         if (SplinterGates.IsEntranceSpike(gameObject.name)) return false;
         // (coop) the Rock Rollers wish's scent piles are no enemy, though their names and FSMs match its entry
         if (ScentPiles.Excludes() && ScentPiles.IsPile(gameObject.name)) return false;
+        // (Silkbound) nor is a mite trap the "Mite" its name holds: a copied one never snapped at the friend who stepped on
+        // it. Each game keeps its own, and BossRule's TrapFollow springs it in both
+        if (gameObject.name.StartsWith("Mite Trap", StringComparison.Ordinal)) return false;
         var longestBaseName = 0;
 
         // GetComponents<T>() allocates a new array each call. We defer it until we encounter

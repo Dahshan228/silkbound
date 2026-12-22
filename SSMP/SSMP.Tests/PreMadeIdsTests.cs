@@ -47,4 +47,13 @@ public class PreMadeIdsTests {
         Assert.Equal(goomba, PreMadeIds.Chain(goomba, null));
         Assert.Equal(47803, PreMadeIds.Hash(Scene, goomba));
     }
+
+    // two enemies of the Coral Tower hash alike (14327): the second one's next id is another, and the first asked is as before
+    [Fact]
+    public void A_taken_id_is_hashed_again() {
+        (string, float, float, float)[] squid = [("Bay Squid (2)", 1f, 2f, 0f)];
+        Assert.Equal(PreMadeIds.Hash(Scene, squid), PreMadeIds.Hash(PreMadeIds.Again(Scene, 0), squid));
+        var ids = Enumerable.Range(0, 4).Select(again => PreMadeIds.Hash(PreMadeIds.Again(Scene, again), squid)).ToList();
+        Assert.Equal(4, ids.Distinct().Count());
+    }
 }

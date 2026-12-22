@@ -680,7 +680,7 @@ internal static partial class EntityFsmActions {
     /// <summary>
     /// A copied colour tween on this sprite still running (that one only, if given) ends now, at its colour.
     /// </summary>
-    private static void EndTween(tk2dBaseSprite sprite, Coroutine? only = null) {
+    internal static void EndTween(tk2dBaseSprite sprite, Coroutine? only = null) {
         if (!Tweens.TryGetValue(sprite, out var tween) || only != null && tween.Routine != only) {
             return;
         }
@@ -695,14 +695,14 @@ internal static partial class EntityFsmActions {
         }
     }
 
-    private static void WriteColor(EntityNetworkData data, Color color) {
+    internal static void WriteColor(EntityNetworkData data, Color color) {
         data.Packet.Write(color.r);
         data.Packet.Write(color.g);
         data.Packet.Write(color.b);
         data.Packet.Write(color.a);
     }
 
-    private static Color ReadColor(EntityNetworkData data) =>
+    internal static Color ReadColor(EntityNetworkData data) =>
         new(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat());
 
     #endregion

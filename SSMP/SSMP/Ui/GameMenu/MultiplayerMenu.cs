@@ -299,7 +299,19 @@ internal sealed class MultiplayerMenu {
         _room.SetVisible(_roomStart, room.IsHost);
     }
 
+    /// <summary>
+    /// (Silkbound) Going back to the title destroys the screens, and this menu is only made again when it is next opened.
+    /// A game joined before that (a Steam invite on the title) had its connect event stopped by this menu's throw: the
+    /// player was connected, with no save, hooks or packet handlers. A dead menu lets go of the connection logic instead.
+    /// </summary>
+    private bool LetGoIfDead() {
+        if (Alive) return false;
+        Destroy();
+        return true;
+    }
+
     private void OnWaitingRoomChanged() {
+        if (LetGoIfDead()) return;
         var room = _connect.WaitingRoom;
         if (room.IsShown) {
             _roomWasHost = room.IsHost;
@@ -314,7 +326,7 @@ internal sealed class MultiplayerMenu {
     }
 
     private void OnFeedback(string text) {
-        if (Current == null) return;
+        if (LetGoIfDead() || Current == null) return;
         // the matchmaking status only where invite codes are used, and gone when it is
         if (text == _connect.MatchmakingStatus) {
             ShowStatus(Current);
@@ -326,6 +338,7 @@ internal sealed class MultiplayerMenu {
     }
 
     private void OnStateChanged() {
+        if (LetGoIfDead()) return;
         RefreshHost(resetLobby: false);
         RefreshJoin();
         if (Current != null) ShowStatus(Current);
