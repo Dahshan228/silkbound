@@ -42,6 +42,9 @@ internal static class FreeStarts {
     private static bool _late;
     private static float _nextLook, _nextResend;
 
+    /// <summary>(0.3.46) A room is loaded, maybe the one just left (a respawn): looked at afresh, not by its name only.</summary>
+    public static void NewRoom() => _scene = null;
+
     /// <summary>Every frame: this room's traps, and whether this game's own player just freed one.</summary>
     public static void Tick() {
         var scene = GameManager.SilentInstance?.sceneName;

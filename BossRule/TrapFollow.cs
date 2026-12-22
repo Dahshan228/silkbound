@@ -43,6 +43,9 @@ internal static class TrapFollow {
     private static readonly HashSet<string> Told = new();
     private static readonly Dictionary<PlayMakerFSM, (string Path, string State, float Since, float Wait)> Held = new();
 
+    /// <summary>(0.3.46) A room is loaded, maybe the one just left (a respawn): looked at afresh, not by its name only.</summary>
+    public static void NewRoom() => _scene = null;
+
     /// <summary>Every frame: this room's local-trigger terrain, and whether this game's own player just set one off.</summary>
     public static void Tick() {
         var scene = GameManager.SilentInstance?.sceneName;

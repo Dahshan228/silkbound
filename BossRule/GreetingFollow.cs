@@ -23,6 +23,9 @@ internal static class GreetingFollow {
     private static string? _scene;
     private static readonly Dictionary<string, RandomAudioClipTable> Tables = new();
 
+    /// <summary>(0.3.46) A room is loaded, maybe the one just left (a respawn): looked at afresh, not by its name only.</summary>
+    public static void NewRoom() => _scene = null;
+
     /// <summary>Every frame: a new room ends this game's own greeting.</summary>
     public static void Tick() {
         var scene = GameManager.SilentInstance?.sceneName;

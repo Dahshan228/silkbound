@@ -30,6 +30,8 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **Act 3 bosses keep the void's health.** A boss taken by the void has twice the health, but starting the fight with
   friends reset it, so two players met a weaker Last Judge, Skull King, Savage Beastfly, Vampire Gnat or Roachkeeper Chef
   than one player does. The group's extra health now comes on top.
+- **Respawning in the room you died in keeps everything shared.** Its traps, crumbling platforms, bench bells, cutscenes
+  and vehicles were no longer passed on to friends after such a reload.
 - **Fixed:** an error when a lift was unlocked in a friend's game, and enemies mixed up with one another in some rooms.
 
 ## 0.3.45

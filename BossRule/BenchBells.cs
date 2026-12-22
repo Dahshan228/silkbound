@@ -29,6 +29,9 @@ internal static class BenchBells {
     private static float _nextLook;
     private static readonly Dictionary<string, (PlayMakerFSM Fsm, string? Last)> Watched = new();
 
+    /// <summary>(0.3.46) A room is loaded, maybe the one just left (a respawn): looked at afresh, not by its name only.</summary>
+    public static void NewRoom() => _scene = null;
+
     /// <summary>Every frame: this room's bells, and whether this game's own player just struck one.</summary>
     public static void Tick() {
         var scene = GameManager.SilentInstance?.sceneName;

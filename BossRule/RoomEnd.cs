@@ -27,6 +27,9 @@ internal sealed class RoomEnd {
     /// <param name="send">Sends that a scene's room (by its boss's flag) reached a state.</param>
     public RoomEnd(Action<string, string, string> send) => _send = send;
 
+    /// <summary>(0.3.46) A room is loaded, maybe the one just left (a respawn): looked at afresh, not by its name only.</summary>
+    public void NewRoom() => _scene = null;
+
     /// <summary>
     /// Once per frame while connected: tell the others once this room's end FSM is in its end state.
     /// </summary>

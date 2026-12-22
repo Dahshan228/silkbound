@@ -394,6 +394,13 @@ internal class BossRuleClientAddon : ClientAddon {
             ArenaHold.ResetVisit(next.name);
             ArenaWins.ResetVisit(next.name);
             StartGate.Loaded.Clear();
+            TrapFollow.NewRoom();
+            BenchBells.NewRoom();
+            FreeStarts.NewRoom();
+            GreetingFollow.NewRoom();
+            Rides.Unhook();
+            _roomEnd.NewRoom();
+            _cutscenes?.Stop();
             _readySent = null;
             _follower.Stop();
             _wantArm = !PlaysAlone();
