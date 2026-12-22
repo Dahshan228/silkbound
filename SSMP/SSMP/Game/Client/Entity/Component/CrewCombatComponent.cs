@@ -41,6 +41,8 @@ internal sealed class CrewCombatComponent : EntityComponent {
     internal static int Observed(BattleScene battle) =>
         ByBattle.TryGetValue(battle, out var state) ? CrewWave.Confirmed(state._wave, state._announced) : -1;
 
+    internal static bool Follows(BattleScene battle) => ByBattle.TryGetValue(battle, out _);
+
     internal static bool SawFinal(BattleScene battle) =>
         ByBattle.TryGetValue(battle, out var state) && state._sawFinal;
 

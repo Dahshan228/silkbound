@@ -246,6 +246,7 @@ internal class Entity {
 
             DestroyManagedChildren(Object.Client);
             DropPreMade(Object.Client);
+            DropUnownedTagTakers(Object.Client);
             Originals.Add(Object.Client, hostObject);
             Copies.AddOrUpdate(hostObject, Object.Client);
 
@@ -441,7 +442,8 @@ internal class Entity {
         if (original == null || original.transform.parent is not { } parent ||
             !parent.TryGetComponent<BattleWave>(out var wave)) return false;
         var battle = wave.GetComponentInParent<BattleScene>(true);
-        if (battle == null) return false;
+        // Without its component nothing would ever tell a guest the wave is on, and every hit would be turned away.
+        if (battle == null || original != target && !CrewCombatComponent.Follows(battle)) return false;
         var current = CrewWave.HitWave(original != target, battle.currentWave, CrewCombatComponent.Observed(battle));
         return CrewWave.Waiting(battle.waves.IndexOf(wave), current, battle.waves.Count);
     }
@@ -1406,6 +1408,20 @@ internal class Entity {
 
         foreach (var component in _components.Values) {
             component.InitializeClient(sceneHostEpoch);
+        }
+    }
+
+    private static readonly FieldInfo TagTakerOwner =
+        typeof(TagDamageTaker).GetField("owner", BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+    /// <summary>
+    /// (coop) An enemy's HealthManager adds its TagDamageTaker as it wakes, so a copy made from an awake original had two:
+    /// the original's, its owner not copied, and its own. A poison cloud's TagDamager finds the first, which threw, so
+    /// clouds never hurt a copy. The one without an owner goes.
+    /// </summary>
+    private static void DropUnownedTagTakers(GameObject copy) {
+        foreach (var taker in copy.GetComponentsInChildren<TagDamageTaker>(true)) {
+            if (TagTakerOwner.GetValue(taker) == null) UnityEngine.Object.Destroy(taker);
         }
     }
 

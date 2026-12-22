@@ -60,23 +60,12 @@ internal static class ArenaWaves {
 
     private static readonly ConditionalWeakTable<BattleScene, Dictionary<Transform, Spawn>> Spawns = new();
 
-    // TagDamager bypasses HealthManager.Hit and uses the first TagDamageTaker.
-    // A cloned taker can lack its non-serialized owner. HealthManager.Awake adds
-    // another taker, but the trigger still finds the unbound one first.
-    private static readonly FieldInfo? TagOwner = AccessTools.TypeByName("TagDamageTaker") is { } taker
-        ? AccessTools.Field(taker, "owner") : null;
-
+    // TagDamager (a poison cloud) bypasses HealthManager.Hit, which already turns hits on a queued crew member away.
     public static bool AllowCrewTag(Collider2D __0) {
         if (GameManager.SilentInstance?.sceneName != ArenaWave.CrewRoom || __0 == null ||
             (ArenaWins.NotSceneHost?.Invoke() != true && ArenaWins.SceneHost?.Invoke() != true)) return true;
         var enemy = __0.GetComponentInParent<HealthManager>();
-        if (enemy == null) return true;
-        if (SSMP.Game.Client.Entity.Entity.WaitingForCrewWave(enemy.gameObject)) return false;
-        if (TagOwner?.DeclaringType is { } type && TagOwner.FieldType.IsInstanceOfType(enemy) &&
-            SSMP.Game.Client.Entity.Entity.OriginalOf(enemy.gameObject) != null &&
-            enemy.GetComponent(type) is { } receiver && TagOwner.GetValue(receiver) == null)
-            TagOwner.SetValue(receiver, enemy);
-        return true;
+        return enemy == null || !SSMP.Game.Client.Entity.Entity.WaitingForCrewWave(enemy.gameObject);
     }
 
     // Capture the authored positions before combat, including the children of later, inactive waves.
@@ -139,8 +128,10 @@ internal static class ArenaWaves {
             if (progress.Kicked < 0) progress.Kicked = 0;
         }
 
-        // StartGate may still defer this call. Tick checks the actual started flag.
-        _nextSend = 0;
+        // StartGate may still defer the crew's start: Tick announces it once its started flag is set. Any other arena's
+        // goes out now, so the followers' gates close and their start delay runs with this game's.
+        if (room == ArenaWave.CrewRoom) _nextSend = 0;
+        else SendWave(__instance, 0);
     }
 
     /// <summary>Prefix on <c>BattleScene.StartWave</c>: the scene host's game sends each wave as it starts.</summary>
@@ -161,7 +152,9 @@ internal static class ArenaWaves {
             progress.Kicked = waveNumber;
             progress.Pending = __instance.waves[waveNumber];
         }
-        // Announce from Tick after WaveStarted. StartWave only queued a coroutine.
+        // Made now, before its start delay, so a follower's own delay runs beside this one (up to 3 s, else waited twice).
+        // The crew's hits go by the wave that is on (CrewCombatComponent): Tick announces that one after WaveStarted.
+        if (GameManager.SilentInstance?.sceneName != ArenaWave.CrewRoom) SendWave(__instance, waveNumber);
     }
 
     public static void WaveStartedPostfix(BattleWave __instance, BattleScene ___battleScene) {
@@ -461,9 +454,6 @@ internal static class ArenaWaves {
         var room = GameManager.SilentInstance?.sceneName;
         if (room == null || ArenaWins.SceneHost?.Invoke() != true || !ArenaWave.Tracks(room, ArenaWins.CatalogRoom?.Invoke(room))) return;
         try {
-            // Wave zero also signals that the gates have closed. Later waves are
-            // only advertised after the game has updated currentWave.
-            if (!StartGate.BattleStarted(battle) || wave != battle.currentWave) return;
             ArenaWins.Send?.Invoke(room, Prefix + ArenaWave.Message(PathOf(battle.transform), wave));
         } catch (InvalidOperationException e) {
             // SSMP's connection closed before its disconnect reached this frame (as ArenaWins)
@@ -485,7 +475,7 @@ internal static class ArenaWaves {
             foreach (var spawn in spawns.Values) {
                 spawn.Entry = null;
                 spawn.WaitingSince = null;
-                spawn.OutsideLastCheck = false;
+                spawn.Retried = spawn.OutsideLastCheck = false;
             }
         }
     }
