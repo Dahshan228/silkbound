@@ -63,7 +63,8 @@ for Silksong, and continues [Silksong Together](https://github.com/Ceplargo/Silk
 - When someone dies, the wallet goes into a cocoon that every player sees and anyone can break.
 
 **Boss fights built for co-op**
-- A boss fight starts once everyone has reached the arena. Until then, the chat says who it is waiting for.
+- A boss fight or a wave arena starts once everyone has reached it. Until then, the way in stays open and the chat says
+  who it is waiting for.
 - Bosses get more health for each extra player in the arena (50% each by default).
 - A player who goes down during a boss fight watches their friends instead of dying. When the boss is beaten, they
   get back up next to the others at full health. If everyone goes down, it is a normal death.
@@ -159,7 +160,7 @@ The host can change these in chat (press Y, type the line, press Enter):
 |---|---|
 | `/set bosshp 50` | Extra boss health per extra player, in percent (0 = none) |
 | `/set bosshpfixed 150` | Fixed boss health in percent, however many play (0 = off) |
-| `/set bosswait off` | Start boss fights as soon as anyone walks in (`on` = wait for everyone) |
+| `/set bosswait off` | Start boss fights and wave arenas as soon as anyone walks in (`on` = wait for everyone) |
 | `/set rebind off` | Turn off rescues: running out of masks is a normal death |
 | `/set rebindtime 0` | Seconds a downed player waits to be freed (0 = no limit; hold Jump to let go) |
 | `/set rebinds 1` | Rescues per player per boss fight, or per room visit outside one |
