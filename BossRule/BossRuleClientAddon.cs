@@ -15,6 +15,7 @@ namespace BossRule;
 internal class BossRuleClientAddon : ClientAddon {
     private readonly IReadOnlyList<BossEntry> _bosses;
     private StartGate? _gate;
+    private readonly Dictionary<string, float> _waitLines = new();
     private Spectate? _spectate;
     private Rebind? _rebind;
     private ArenaFollower? _follower;
@@ -45,7 +46,10 @@ internal class BossRuleClientAddon : ClientAddon {
         var sender = clientApi.NetClient.GetNetworkSender<BossPacketId>(this);
         var receiver = clientApi.NetClient.GetNetworkReceiver<BossPacketId>(this, BossPacket.Create);
         receiver.RegisterPacketHandler<WaitStatus>(BossPacketId.WaitStatus, packet => {
-            if (packet.Message != "") clientApi.UiManager.ChatBox.AddMessage(packet.Message);
+            // two games can hold the same arena: one line
+            if (packet.Message == "" || _waitLines.TryGetValue(packet.Message, out var at) && Time.unscaledTime - at < 10f) return;
+            _waitLines[packet.Message] = Time.unscaledTime;
+            clientApi.UiManager.ChatBox.AddMessage(packet.Message);
         });
 
         _spectate = new Spectate(clientApi.ClientManager, _bosses,
@@ -145,7 +149,8 @@ internal class BossRuleClientAddon : ClientAddon {
         PerformWake.Send = (scene, state) => SendFollow(scene, "", state);
         ArenaWins.SceneHost = MultiHits.SceneHost;
         ArenaWins.NotSceneHost = GroundBells.NotSceneHost;
-        ArenaWins.CatalogRoom = scene => _bosses.Any(e => e.Scene == scene);
+        ArenaWins.BossArena = (scene, arena) =>
+            _bosses.Any(e => e.Scene == scene && (e.Start.Object == arena || e.Area.Object == arena));
         clientApi.ClientManager.SceneHostChangedEvent += ArenaWaves.OnSceneHostChanged;
         receiver.RegisterPacketHandler<ArenaFollow>(BossPacketId.ArenaFollow, packet => {
             Debug.Log($"[BossRule] ArenaFollow received: {packet.State} ({packet.Scene})");
@@ -177,9 +182,9 @@ internal class BossRuleClientAddon : ClientAddon {
                 return;
             }
 
-            // (0.3.23) another game's fight in this room is on: a game that came in after its start starts its own
-            if (packet.State.StartsWith(FreeStarts.RunningPrefix)) {
-                FreeStarts.Late(packet.State.Substring(FreeStarts.RunningPrefix.Length));
+            // a friend's hero started an arena: the scene host's game runs it
+            if (packet.State.StartsWith(ArenaWaves.StartPrefix)) {
+                ArenaWaves.StartedByFriend(packet.Scene, packet.State.Substring(ArenaWaves.StartPrefix.Length));
                 return;
             }
 
@@ -264,6 +269,8 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<Mark>(BossPacketId.Mark, Marks.Received);
         receiver.RegisterPacketHandler<DropTaken>(BossPacketId.DropTaken, DropShare.Received);
         receiver.RegisterPacketHandler<TollCoins>(BossPacketId.TollCoins, TollFollow.Received);
+        receiver.RegisterPacketHandler<RoomSwitch>(BossPacketId.RoomSwitch, RoomSwitches.Received);
+        receiver.RegisterPacketHandler<SessionSeed>(BossPacketId.SessionSeed, s => SharedRooms.Session = s.Seed);
         receiver.RegisterPacketHandler<CoinTake>(BossPacketId.CoinTake, SharedCoins.Received);
         receiver.RegisterPacketHandler<CoinFling>(BossPacketId.CoinFling, SharedCoins.ReceivedFling);
         receiver.RegisterPacketHandler<WorldRumble>(BossPacketId.WorldRumble, r => WorldRumbles.Received(r.Scene, r.Manager, r.Seed));
@@ -288,6 +295,9 @@ internal class BossRuleClientAddon : ClientAddon {
         clientApi.ClientManager.PlayerDisconnectEvent += player => TeammateIndicators.Forget(player.Id);
         clientApi.ClientManager.PlayerDisconnectEvent += player => TeammateMapIcons.Forget(player.Id);
 
+        ArenaHold.SendStatus = (scene, message) => {
+            if (_connected) sender.SendSingleData(BossPacketId.WaitStatus, new WaitStatus { Scene = scene, Message = message });
+        };
         _gate = new StartGate(clientApi.ClientManager,
             (scene, message) => sender.SendSingleData(BossPacketId.WaitStatus, new WaitStatus { Scene = scene, Message = message }),
             (entry, others, local) => {
@@ -302,12 +312,15 @@ internal class BossRuleClientAddon : ClientAddon {
         clientApi.ClientManager.ConnectEvent += () => {
             _connected = true;
             _wantArm = true;
+            sender.SendSingleData(BossPacketId.SessionSeed, new SessionSeed());
+            ArenaHold.Client = clientApi.ClientManager;
             Spectate.Leaving = false;
             DialogueChat.Reset();
             TeammateIndicators.Connect(clientApi.ClientManager, () => clientApi.UiManager.ChatBox.IsOpen);
             TeammateMapIcons.Connect(clientApi.ClientManager);
             DialogueHooks.Send = body => sender.SendCollectionData(BossPacketId.Dialogue, new DialogueMessage { Body = body });
             DropShare.Send = (scene, id) => sender.SendSingleData(BossPacketId.DropTaken, new DropTaken { Scene = scene, Id = id });
+            RoomSwitches.Send = worked => sender.SendCollectionData(BossPacketId.RoomSwitch, worked);
             TollFollow.Send = (scene, state) => sender.SendSingleData(BossPacketId.TollCoins, new TollCoins { Scene = scene, State = state });
             SharedCoins.Send = take => sender.SendCollectionData(BossPacketId.CoinTake, take);
             SharedCoins.SendFling = fling => sender.SendCollectionData(BossPacketId.CoinFling, fling);
@@ -334,6 +347,8 @@ internal class BossRuleClientAddon : ClientAddon {
             DialogueHooks.Send = null;
             DropShare.Send = null;
             TollFollow.Send = null;
+            RoomSwitches.Send = null;
+            SharedRooms.Session = null;
             SharedCoins.Send = null;
             SharedCoins.SendFling = null;
             WorldRumbles.Send = null;
@@ -353,6 +368,7 @@ internal class BossRuleClientAddon : ClientAddon {
             SharedCoins.Reset();
             DialogueChat.Reset();
             StartGate.ForgetRoom();
+            ArenaHold.Client = null;
             StartGate.Loaded.Clear();
             _gate.Disarm();
             _follower.Stop();
@@ -375,6 +391,7 @@ internal class BossRuleClientAddon : ClientAddon {
             TeammateIndicators.Clear();
             LureShare.Clear();
             ArenaWaves.ResetVisit(next.name);
+            ArenaHold.ResetVisit(next.name);
             ArenaWins.ResetVisit(next.name);
             StartGate.Loaded.Clear();
             _readySent = null;
@@ -421,6 +438,7 @@ internal class BossRuleClientAddon : ClientAddon {
         MultiHits.Tick();
         ArenaWins.Tick();
         ArenaWaves.Tick();
+        ArenaHold.Tick();
         if (_connected) FreeStarts.Tick();
         if (_connected) TrapFollow.Tick();
         if (_connected) BenchBells.Tick();

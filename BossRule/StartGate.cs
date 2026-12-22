@@ -213,7 +213,18 @@ internal sealed class StartGate {
     public void EndFollowed(string scene) {
         var followed = _followedScene == scene ? _followedBattle : null;
         _followedBattle = null;
-        if (_client.IsSceneHost) return;  // its arenas end by their own count; a sweep could cut a later wave short
+        if (_client.IsSceneHost) {
+            // Its arenas end by their own count (a sweep could cut a later wave short), except one whose boss another
+            // player's game ran to its death (a grab enemy handed on: the Swamp Shaman): the end its FSM sends went to
+            // that game's arena, and this one stayed shut. Nothing of its last wave is awake here then.
+            foreach (var battle in UnityEngine.Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)
+                         .Where(b => InRoom(b, scene) && ArenaWins.IsBossArena(scene, b) && LeftToAnother(b))) {
+                battle.DoEndBattle();
+                Debug.Log($"[BossRule] The fight in {scene} was won in another player's game: {battle.name} ends here");
+            }
+
+            return;
+        }
 
         var battles = UnityEngine.Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)
             .Where(b => b == followed || InRoom(b, scene)).ToList();
@@ -225,6 +236,13 @@ internal sealed class StartGate {
 
         Debug.Log($"[BossRule] The fight in {scene} was won: {ended.Count} wave arenas here end with the scene host's");
     }
+
+    /// <summary>Running its last wave, with no enemy of it awake (each is another game's to run, or gone).</summary>
+    private static bool LeftToAnother(BattleScene battle) =>
+        battle.isActiveAndEnabled && BattleStarted(battle) && !BattleCompleted(battle) &&
+        battle.currentWave >= battle.waves.Count - 1 &&
+        !battle.waves.Where(wave => wave != null).SelectMany(wave => wave.transform.Cast<Transform>())
+            .Any(enemy => enemy.gameObject.activeInHierarchy && enemy.GetComponent<HealthManager>() != null);
 
     /// <summary>
     /// A wave arena the shared save completes here (the scene host's end, synced) sends only the BG QUICK OPEN of a room
@@ -531,17 +549,18 @@ internal sealed class StartGate {
     /// </summary>
     public static bool TryDoTransitionPrefix(TransitionPoint __instance, Collider2D heroCollider) {
         var gate = Armed;
-        if (gate == null || (gate._pendingEvent == null && !gate._pendingBattle) || !gate.WaitRuleOn) return true;
-        if (!InRoom(__instance, gate._scene)) return true;
+        var boss = gate != null && (gate._pendingEvent != null || gate._pendingBattle) && gate.WaitRuleOn;
+        var scene = boss ? gate!._scene : ArenaHold.Holding ? GameManager.SilentInstance?.sceneName : null;
+        if (scene == null || !InRoom(__instance, scene)) return true;
         var entry = GameManager.SilentInstance is { } gm ? gm.entryGateName : null;
         if (string.IsNullOrEmpty(entry) || __instance.gameObject.name == entry ||
-            !TransitionPoint.TransitionPoints.Exists(t => t && t.gameObject.name == entry && InRoom(t, gate._scene))) {
+            !TransitionPoint.TransitionPoints.Exists(t => t && t.gameObject.name == entry && InRoom(t, scene))) {
             return true;
         }
 
         if (Time.unscaledTime - _exitToldAt > 5f) {
             _exitToldAt = Time.unscaledTime;
-            Debug.Log($"[BossRule] Holding {gate._entry?.Boss}: {__instance.gameObject.name} stays shut until the fight starts");
+            Debug.Log($"[BossRule] Holding {(boss ? gate!._entry?.Boss : "the arena")}: {__instance.gameObject.name} stays shut until the fight starts");
         }
 
         var exit = __instance.GetComponent<Collider2D>().bounds;

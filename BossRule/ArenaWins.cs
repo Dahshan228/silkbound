@@ -8,14 +8,14 @@ using Object = UnityEngine.Object;
 namespace BossRule;
 
 /// <summary>
-/// (coop) An ordinary wave arena (a BattleScene in a room the boss catalog does not list) ends in every game in its room
+/// (coop) An ordinary wave arena (a BattleScene no boss catalog entry names) ends in every game in its room
 /// once the game that runs the room wins it. Each game starts its own arena as its own hero walks in; in a game that does
 /// not run the room its waves count SSMP's hidden originals of the enemies, which never leave there, so it never ended by
 /// itself and kept whoever walked in second shut in (0.3.16; the Act 1 sweep's arena probe, Greymoor_04). The scene
 /// host's game tells the room each arena it wins (the arena follow message), and a following game ends its own then, or
 /// once the win reaches it through the shared save first: the arena's PlayerData bool (which the arena reads only at its
-/// Start) or its saved object (whose sync completes it with only a BG QUICK OPEN). The catalog's rooms keep
-/// StartGate.EndFollowed.
+/// Start) or its saved object (whose sync completes it with only a BG QUICK OPEN). A boss's own arena keeps
+/// StartGate.EndFollowed; another arena in a boss's room (the Coral Tower's chambers) is an ordinary one.
 /// </summary>
 internal static class ArenaWins {
     /// <summary>A follow message's state that is an arena's win: "Arena Won: " and the arena's path.</summary>
@@ -30,14 +30,16 @@ internal static class ArenaWins {
     /// <summary>Whether this game is in a session and does not run its room; set by the client add-on.</summary>
     public static Func<bool>? NotSceneHost;
 
-    /// <summary>Whether the boss catalog lists a room; set by the client add-on.</summary>
-    public static Func<string, bool>? CatalogRoom;
+    /// <summary>Whether a boss catalog entry of a room names an arena (room, arena); set by the client add-on.</summary>
+    public static Func<string, string, bool>? BossArena;
+
+    /// <summary>Whether the arena is a boss's own: its start is StartGate's and its end the boss's.</summary>
+    public static bool IsBossArena(string room, BattleScene battle) => BossArena?.Invoke(room, battle.name) != false;
 
     /// <summary>The paths of the arenas the scene host's game won in this room since this game came in.</summary>
     private static readonly HashSet<string> Won = new();
     private static string? _room;
     private static float _nextLook;
-    private static readonly RoomCatalog Rooms = new();
     private static int _replays;
     private static float _nextReplay;
 
@@ -77,7 +79,7 @@ internal static class ArenaWins {
     /// </summary>
     public static void EndPrefix(BattleScene __instance) {
         var room = GameManager.SilentInstance?.sceneName;
-        if (room == null || SceneHost?.Invoke() != true || CatalogRoom?.Invoke(room) != false ||
+        if (room == null || SceneHost?.Invoke() != true || IsBossArena(room, __instance) ||
             StartGate.BattleCompleted(__instance)) return;
         try {
             Send?.Invoke(room, Prefix + PathOf(__instance.transform));
@@ -99,11 +101,10 @@ internal static class ArenaWins {
         var room = GameManager.SilentInstance?.sceneName;
         NewRoom(room);
         if (room == "Bay_Armada") ReplayRoute(room);
-        if (room == null || Time.unscaledTime < _nextLook || NotSceneHost?.Invoke() != true ||
-            Rooms.Skipped(room, CatalogRoom)) return;
+        if (room == null || Time.unscaledTime < _nextLook || NotSceneHost?.Invoke() != true) return;
         _nextLook = Time.unscaledTime + 0.5f;
         foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
-            if (!battle.isActiveAndEnabled) continue;
+            if (!battle.isActiveAndEnabled || IsBossArena(room, battle)) continue;
             var won = Won.Contains(PathOf(battle.transform)) ||
                       battle.setPDBoolOnEnd is { Length: > 0 } flag && PlayerData.instance.GetBool(flag);
             var step = ArenaEnd.For(StartGate.BattleStarted(battle), StartGate.BattleCompleted(battle), won);

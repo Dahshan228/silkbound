@@ -31,7 +31,9 @@ internal enum BossPacketId {
     LurePlace,
     RideTrip,
     HeroShown,
-    PlayerScene
+    PlayerScene,
+    RoomSwitch,
+    SessionSeed
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -79,6 +81,9 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.HeroShown => new PacketDataCollection<HeroShown>(),
         // (Silkbound) the scene and map zone a player is in, for the teammate markers' cross-scene direction
         BossPacketId.PlayerScene => new PacketDataCollection<PlayerScene>(),
+        // (Silkbound) a collection: two switches can be worked in one frame
+        BossPacketId.RoomSwitch => new PacketDataCollection<RoomSwitch>(),
+        BossPacketId.SessionSeed => new SessionSeed(),
         _ => new Outcome()
     };
 
@@ -435,6 +440,42 @@ internal class DropTaken : BossPacket {
     }
 }
 
+/// <summary>What a <see cref="RoomSwitch"/> is.</summary>
+internal enum SwitchKind : byte { Plate, Lift, Carriage, Bell }
+
+/// <summary>
+/// (Silkbound) A room's switch a player's hero worked (<see cref="RoomSwitches"/>): which one (its room, path and place)
+/// and what it was set to (a lift's stop, the carriage's direction and place on its rail, a music box's bell).
+/// </summary>
+internal class RoomSwitch : BossPacket {
+    public string Scene = "";
+    public SwitchKind Kind;
+    public string Path = "";
+    public float X, Y;
+    public short Value;
+    public float At;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Scene);
+        packet.Write((byte) Kind);
+        packet.Write(Path);
+        packet.Write(X);
+        packet.Write(Y);
+        packet.Write(Value);
+        packet.Write(At);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Scene = packet.ReadString();
+        Kind = (SwitchKind) packet.ReadByte();
+        Path = packet.ReadString();
+        X = packet.ReadFloat();
+        Y = packet.ReadFloat();
+        Value = packet.ReadShort();
+        At = packet.ReadFloat();
+    }
+}
+
 /// <summary>
 /// (0.3.21) A toll machine's payment sound (<see cref="TollFollow"/>): the payer's scene and the state of its machine's
 /// payment sub-FSM that played it, from the payer's game to the server and on to every other connected player.
@@ -557,6 +598,15 @@ internal class CoinTake : BossPacket {
         Type = packet.ReadByte();
         Refused = packet.ReadBool();
     }
+}
+
+/// <summary>(0.3.46) The session's number, asked for by each game as it joins (<see cref="SharedRooms"/>).</summary>
+internal class SessionSeed : BossPacket {
+    public int Seed;
+
+    public override void WriteData(IPacket packet) => packet.Write(Seed);
+
+    public override void ReadData(IPacket packet) => Seed = packet.ReadInt();
 }
 
 /// <summary>(Silkbound 0.3.27) The scene host's world rumble (<see cref="WorldRumbles"/>): its scene, manager and seed.</summary>

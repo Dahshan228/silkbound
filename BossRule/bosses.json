@@ -1313,6 +1313,40 @@
   }
  },
 {
+ "flag": "silkbound:songKnightSecond",
+ "scene": "Hang_17b",
+ "gate": "left1",
+ "boss": "Song Knight",
+ "start": {
+  "kind": "fsm",
+  "object": "Song Knight",
+  "fsm": "Control",
+  "state": "Sleeping|Enc Dormant",
+  "event": "INTERACT|WAKE"
+ },
+ "area": {
+  "kind": "trigger",
+  "object": "CamLock Boss"
+ },
+ "needs": {
+  "defeatedSongChevalierBoss": false
+ },
+ "hp": 800,
+ "phases": [
+  {
+   "object": "Song Knight",
+   "fsm": "Control",
+   "var": "P2 HP",
+   "value": 0
+  }
+ ],
+ "won": {
+  "object": "Boss Scene - To Additive Load",
+  "fsm": "Control",
+  "state": "Battle End"
+ }
+},
+{
   "flag": "silkbound:abyssMass",
   "scene": "Bone_Steel_Servant",
   "gate": "left1",

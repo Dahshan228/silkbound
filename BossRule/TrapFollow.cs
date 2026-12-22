@@ -156,9 +156,13 @@ internal static class TrapFollow {
     public static void Echo(string word) {
         var bar = word.LastIndexOf('|');
         if (bar < 0) return;
-        var (path, ev) = (word.Substring(0, bar), word.Substring(bar + 1));
+        var path = word.Substring(0, bar);
+        var (ev, heard) = LocalTraps.Split(word.Substring(bar + 1));
+        if (heard != null) EventRegister.SendEvent(heard);
         if (!Watched.TryGetValue(path, out var w) || w.Fsm == null) {
             Look();
+            // the room may have taken it out of its folder since one game first saw it (the Mist's Trap Sets)
+            path = LocalTraps.SamePath(path, Watched.Where(k => k.Value.Fsm != null).Select(k => k.Key)) ?? path;
             if (!Watched.TryGetValue(path, out w) || w.Fsm == null) return;
         }
 
@@ -195,6 +199,7 @@ internal static class TrapFollow {
 
         if (!LocalTraps.Echoes(w.Fsm.FsmName, w.Fsm.gameObject.name, w.Fsm.ActiveStateName, ev)) return;
         if (LocalTraps.Resets.Any(r => r.Event == ev) && !FollowsResets()) return;
+        if (LocalTraps.Carries(w.Fsm.gameObject.name) && !ArenaHold.HeroInArena()) return;
         Debug.Log($"[BossRule] Trap set off by the room: {path} {ev}");
         _echoing = true;
         try {
@@ -242,20 +247,29 @@ internal static class TrapFollow {
             var s = SceneManager.GetSceneAt(i);
             if (!s.isLoaded || s.name == "DontDestroyOnLoad") continue;
             foreach (var root in s.GetRootGameObjects())
-            foreach (var fsm in root.GetComponentsInChildren<PlayMakerFSM>(true)) {
-                if (!LocalTraps.Kinds.Any(k => k.Fsm == fsm.FsmName &&
-                                               fsm.gameObject.name.StartsWith(k.Name, StringComparison.Ordinal))) continue;
-                var path = PathOf(fsm.transform);
-                if (!Twins.TryGetValue(path, out var twins)) Twins[path] = twins = new List<PlayMakerFSM>();
-                if (!twins.Contains(fsm)) twins.Add(fsm);
-                if (Watched.ContainsKey(path)) continue;
-                Watched[path] = (fsm, fsm.ActiveStateName);
-                if (LocalTraps.Kinds.Any(k => k.Fsm == fsm.FsmName && fsm.gameObject.name.StartsWith(k.Name,
-                        StringComparison.Ordinal) && k.Sets.Any(s => LocalTraps.StateOf(s.Event) != null)))
-                    Debug.Log($"[BossRule] Watching {path} from {fsm.ActiveStateName} " +
-                              $"({Time.unscaledTime - _sceneAt:F2} s into the room)"); // print only: when it was first seen
-            }
+            foreach (var fsm in root.GetComponentsInChildren<PlayMakerFSM>(true)) Watch(fsm);
         }
+    }
+
+    private static void Watch(PlayMakerFSM fsm) {
+        if (!LocalTraps.Kinds.Any(k => k.Fsm == fsm.FsmName &&
+                                       fsm.gameObject.name.StartsWith(k.Name, StringComparison.Ordinal))) return;
+        var path = PathOf(fsm.transform);
+        if (!Twins.TryGetValue(path, out var twins)) Twins[path] = twins = new List<PlayMakerFSM>();
+        if (!twins.Contains(fsm)) twins.Add(fsm);
+        if (Watched.ContainsKey(path)) return;
+        Watched[path] = (fsm, fsm.ActiveStateName);
+        if (LocalTraps.Kinds.Any(k => k.Fsm == fsm.FsmName && fsm.gameObject.name.StartsWith(k.Name,
+                StringComparison.Ordinal) && k.Sets.Any(s => LocalTraps.StateOf(s.Event) != null)))
+            Debug.Log($"[BossRule] Watching {path} from {fsm.ActiveStateName} " +
+                      $"({Time.unscaledTime - _sceneAt:F2} s into the room)"); // print only: when it was first seen
+    }
+
+    /// <summary>(0.3.46) Postfix on PlayMakerFSM.OnEnable: a corpse comes out long after the room's own objects were
+    /// looked for.</summary>
+    public static void EnabledPostfix(PlayMakerFSM __instance) {
+        if (__instance.FsmName is "Death" or "Control" &&
+            __instance.gameObject.name.StartsWith(LocalTraps.LastTalk, StringComparison.Ordinal)) Watch(__instance);
     }
 
     /// <summary>The object's path less SSMP's "(Clone)": a friend's copy of an entity's part is the host's original.</summary>

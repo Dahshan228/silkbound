@@ -23,8 +23,6 @@ internal static class ArenaWave {
 
     // This boss uses a catalog intro, then a regular four-wave BattleScene.
     public const string CrewRoom = "Bay_Cave_11";
-    public static bool Tracks(string room, bool? catalog) =>
-        catalog == false || (catalog == true && room == CrewRoom);
 
     // Crew announcements are the active wave, not a queued request. A retry can
     // return to zero without ever changing scene names.
@@ -76,6 +74,12 @@ internal static class ArenaWave {
         if (startPending) return TakeoverWaveAction.WaitStartDelay;
         return liveEnemies <= enemiesToNext ? TakeoverWaveAction.EndWave : TakeoverWaveAction.ReconcileCount;
     }
+
+    /// <summary>
+    /// Seconds an arena enemy stays that far off before it counts as escaped: the game itself parks some far outside
+    /// while they wait to come in (the coral enemies' Spear Spawn Pause), and those were killed before anyone saw them.
+    /// </summary>
+    public const float EscapedAfter = 10f;
 
     // A whole room's span plus clearance allows for normal jumps and offscreen entrances.
     public static bool Escaped(float dx, float dy, float width, float height) =>

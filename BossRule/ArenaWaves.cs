@@ -14,18 +14,36 @@ using Object = UnityEngine.Object;
 namespace BossRule;
 
 /// <summary>
-/// (coop) An ordinary wave arena (a BattleScene in a room the boss catalog does not list) starts and moves on to each wave
+/// (coop) A wave arena (a BattleScene) starts and moves on to each wave
 /// in every game in its room as it does in the game that runs the room. Each game ran its own: in a game that does not
 /// run the room the arena started only as its own hero walked in, so with the friend outside or late its gates never
 /// shut there, and its waves counted SSMP's hidden originals of the enemies, so they stopped (Bone_01's waves 3 and 4,
 /// Dock_08's 6 and 7, Room_Forge's 5, both ways round; the Act 1 sweep's arena rows, 0.3.21 Part C). The scene host's
 /// game sends each arena's start and each wave as it starts (and the wave it is on every second while it runs, for a
 /// player who comes into the room later); a following game starts its own arena when its hero reaches the trigger and each
-/// wave the host's reached, and its own count no longer moves its waves on. Its end stays ArenaWins'.
+/// wave the host's reached, and its own count no longer moves its waves on. Its end stays ArenaWins'. A boss's own arena
+/// (ArenaWins.IsBossArena) starts by StartGate and ends with its boss; only its waves are followed here (until 0.3.46
+/// no arena in a boss's room was: the Coral Tower's 56 waves, the Crawfather's court, the Swamp Shaman, Broodmother).
 /// </summary>
 internal static class ArenaWaves {
     /// <summary>A follow message's state that is an arena's wave: "Arena Wave: ", the arena's path, "|", the wave.</summary>
     public const string Prefix = "Arena Wave: ";
+
+    /// <summary>(0.3.46) A follow message's state that is an arena a player who does not run the room started: "Arena Start: "
+    /// and its path. The scene host's game runs its waves from then on, wherever its own hero is in the room.</summary>
+    public const string StartPrefix = "Arena Start: ";
+
+    /// <summary>(0.3.46) The arenas that run here with this hero outside: their gates and camera lock
+    /// (LockInBattle) wait for the hero to walk in, who would be shut out of the fight otherwise.</summary>
+    private static readonly HashSet<BattleScene> Open = [];
+    private static bool _leaveOpen, _byFriend;
+
+    /// <summary>Whether the room fights in this arena: here, or in the scene host's game by its word.</summary>
+    public static bool RunsInRoom(BattleScene battle) =>
+        StartGate.BattleStarted(battle) || HostWave.ContainsKey(PathOf(battle.transform));
+
+    /// <summary>Prefix on <c>BattleScene.LockInBattle</c>.</summary>
+    public static bool LockInPrefix() => !_leaveOpen;
 
     private static readonly MethodInfo StartWave = AccessTools.Method(typeof(BattleScene), "StartWave");
 
@@ -51,7 +69,7 @@ internal static class ArenaWaves {
 
     private sealed class Spawn {
         public Vector3? LocalPosition;
-        public bool OutsideLastCheck;
+        public float? OutsideSince;
         public float? WaitingSince;
         public string? WaitingState;
         public bool Retried;
@@ -102,15 +120,16 @@ internal static class ArenaWaves {
                 bool outside = child.gameObject.activeInHierarchy &&
                     ArenaWave.EscapedInRoom(delta.x, delta.y, game.sceneWidth, game.sceneHeight,
                         spawn.LocalPosition.HasValue);
-                if (outside && spawn.OutsideLastCheck && child.TryGetComponent<HealthManager>(out var enemy) && enemy.hp > 0) {
+                if (outside && Time.time - (spawn.OutsideSince ??= Time.time) >= ArenaWave.EscapedAfter && child.TryGetComponent<HealthManager>(out var enemy) && enemy.hp > 0) {
                     // Die can remove the wave child and start the next wave synchronously.
                     // Finish this scan before touching the changed wave hierarchy again.
-                    spawn.OutsideLastCheck = false;
-                    Debug.Log($"[BossRule] Resolving escaped arena enemy through normal death: {PathOf(child)}");
+                    spawn.OutsideSince = null;
+                    Debug.Log($"[BossRule] Resolving escaped arena enemy through normal death: {PathOf(child)} " +
+                              $"({delta.x:0},{delta.y:0} from its start, room {game.sceneWidth:0}x{game.sceneHeight:0})");
                     enemy.Die(null, AttackTypes.Generic, true);
                     return;
                 }
-                spawn.OutsideLastCheck = outside;
+                if (!outside) spawn.OutsideSince = null;
             }
         }
     }
@@ -119,19 +138,72 @@ internal static class ArenaWaves {
     private static float _nextSend, _nextLook;
 
     /// <summary>Record the guest's start during the intro. Only announce a host start once the game accepts it.</summary>
-    public static void StartBattlePrefix(BattleScene __instance) {
+    public static bool StartBattlePrefix(BattleScene __instance) {
+        if (Open.Contains(__instance)) return false; // it runs already: Tick locks this hero in
         var room = GameManager.SilentInstance?.sceneName;
-        if (room != null && ArenaWins.NotSceneHost?.Invoke() == true &&
-            ArenaWave.Tracks(room, ArenaWins.CatalogRoom?.Invoke(room)) && Follows() && !StartGate.BattleCompleted(__instance)) {
+        if (room != null && !_byFriend && !RunsInRoom(__instance) && !StartGate.BattleCompleted(__instance) &&
+            !ArenaWins.IsBossArena(room, __instance) && !ArenaHold.MayStart(__instance)) return false;
+        if (room != null && ArenaWins.NotSceneHost?.Invoke() == true && Follows() && !StartGate.BattleCompleted(__instance)) {
             NewRoom(room);
             var progress = Local.GetOrCreateValue(__instance);
             if (progress.Kicked < 0) progress.Kicked = 0;
+            if (!StartGate.BattleStarted(__instance) && !HostWave.ContainsKey(PathOf(__instance.transform)) &&
+                !ArenaWins.IsBossArena(room, __instance))
+                Tell(room, StartPrefix + PathOf(__instance.transform));
         }
 
-        // StartGate may still defer the crew's start: Tick announces it once its started flag is set. Any other arena's
-        // goes out now, so the followers' gates close and their start delay runs with this game's.
-        if (room == ArenaWave.CrewRoom) _nextSend = 0;
+        // whatever set it off, a start while this hero is outside would shut them out (the game's alert ranges see a
+        // friend's hero too: Bone_18's pilgrim)
+        _leaveOpen = room != null && !ArenaWins.IsBossArena(room, __instance) && !StartGate.BattleStarted(__instance) &&
+                     !StartGate.BattleCompleted(__instance) && !LocalHeroIn(__instance);
+
+        // StartGate may still defer a boss's start: its first wave announces it. Any other arena's goes out now, so the
+        // followers' gates close and their start delay runs with this game's.
+        if (room == null || ArenaWins.IsBossArena(room, __instance)) _nextSend = 0;
         else SendWave(__instance, 0);
+        return true;
+    }
+
+    /// <summary>Postfix on <c>BattleScene.StartBattle</c>: the gates wait for this hero.</summary>
+    public static void StartBattlePostfix(BattleScene __instance) {
+        if (!_leaveOpen) return;
+        _leaveOpen = false;
+        Open.Add(__instance);
+        SetTriggers(__instance, true); // the start turned them off; they tell when the hero is in
+        Debug.Log($"[BossRule] The arena {PathOf(__instance.transform)} runs with its gates open: this hero is outside");
+    }
+
+    /// <summary>A friend's hero started the arena at path: the scene host's game starts its own.</summary>
+    public static void StartedByFriend(string room, string path) {
+        if (GameManager.SilentInstance?.sceneName != room || ArenaWins.SceneHost?.Invoke() != true) return;
+        foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+            if (!battle.isActiveAndEnabled || PathOf(battle.transform) != path || Open.Contains(battle) ||
+                StartGate.BattleStarted(battle) || StartGate.BattleCompleted(battle) || ArenaWins.IsBossArena(room, battle)) continue;
+            _byFriend = true;
+            Debug.Log($"[BossRule] The arena {path} was started by a friend");
+            try {
+                battle.StartBattle();
+            } finally {
+                _byFriend = false;
+            }
+            return;
+        }
+    }
+
+    private static void LockLateHeroes() {
+        if (Open.Count == 0) return;
+        Open.RemoveWhere(b => b == null || StartGate.BattleCompleted(b));
+        foreach (var battle in Open.Where(LocalHeroIn).ToArray()) {
+            Open.Remove(battle);
+            SetTriggers(battle, false);
+            battle.LockInBattle();
+            Debug.Log($"[BossRule] The arena {PathOf(battle.transform)}: this hero is in, its gates shut");
+        }
+    }
+
+    private static void SetTriggers(BattleScene battle, bool on) {
+        if (battle.GetComponent<BoxCollider2D>() is { } box && box) box.enabled = on;
+        if (battle.GetComponent<PolygonCollider2D>() is { } polygon && polygon) polygon.enabled = on;
     }
 
     /// <summary>Prefix on <c>BattleScene.StartWave</c>: the scene host's game sends each wave as it starts.</summary>
@@ -168,7 +240,8 @@ internal static class ArenaWaves {
                     if (!spawns.TryGetValue(child, out var spawn)) continue;
                     spawn.Entry = null;
                     spawn.WaitingSince = null;
-                    spawn.Retried = spawn.OutsideLastCheck = false;
+                    spawn.OutsideSince = null;
+                    spawn.Retried = false;
                 }
             }
         }
@@ -367,7 +440,8 @@ internal static class ArenaWaves {
             }
         }
 
-        if (room == null || !ArenaWave.Tracks(room, ArenaWins.CatalogRoom?.Invoke(room))) return;
+        if (room == null) return;
+        LockLateHeroes();
         if (ArenaWins.SceneHost?.Invoke() == true && Time.unscaledTime >= _nextSend) {
             _nextSend = Time.unscaledTime + 1f;
             foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
@@ -376,7 +450,7 @@ internal static class ArenaWaves {
                         if (ResumeCrew(battle)) continue;
                         WakeCrew(battle);
                     }
-                    else {
+                    else if (!ArenaWins.IsBossArena(room, battle)) {
                         WakeWaitingEntries(battle, room);
                         ResolveEscapedEnemy(battle);
                     }
@@ -397,8 +471,8 @@ internal static class ArenaWaves {
             }
             if (room == ArenaWave.CrewRoom) CrewCombatComponent.Announce(battle, hostWave);
             var started = StartGate.BattleStarted(battle);
-            // The catalog interaction owns this intro. Catch up only after it has started locally.
-            if (room == ArenaWave.CrewRoom && !started) continue;
+            // A boss's start is StartGate's. Catch up only after it has started locally.
+            if (!started && ArenaWins.IsBossArena(room, battle)) continue;
             var progress = Local.GetOrCreateValue(battle);
             var kicked = Math.Max(progress.Kicked, started ? battle.currentWave : -1);
             var step = ArenaWave.For(started, StartGate.BattleCompleted(battle), kicked, hostWave,
@@ -408,15 +482,24 @@ internal static class ArenaWaves {
             if (step == WaveStep.Start) {
                 battle.StartBattle();
             } else if (step == WaveStep.Wave) {
+                // one the room is already past (this hero came in late) takes no start delay: each was waited out again.
+                // The delay is read as the coroutine starts.
+                var wave = battle.waves[kicked + 1];
+                var delay = wave.startDelay;
+                if (kicked + 1 < hostWave) wave.startDelay = 0f;
                 battle.StartCoroutine((IEnumerator) StartWave.Invoke(battle, [kicked + 1]));
+                wave.startDelay = delay;
             }
 
             if (step != WaveStep.None) Debug.Log($"[BossRule] The arena {path} follows the room's: {step} {progress.Kicked}");
         }
     }
 
-    // Starting a BattleScene closes its gates immediately. Use the same trigger shapes as the vanilla entry check,
-    // while preserving scripted starts in arenas with no enabled entry trigger.
+    private static bool LocalHeroIn(BattleScene battle) => LocalHeroCanStart(battle) ||
+        HeroController.SilentInstance is { } hero && ArenaHold.Contains(battle, hero.transform.position);
+
+    // Starting a BattleScene closes its gates immediately. Use the same trigger shapes as the vanilla entry check. An
+    // arena with no enabled entry trigger (a scripted start) takes up its camera locks' areas, or the whole room.
     private static bool LocalHeroCanStart(BattleScene battle) {
         var hero = HeroController.SilentInstance;
         if (hero == null || !hero.isHeroInPosition) return false;
@@ -426,7 +509,7 @@ internal static class ArenaWaves {
         bool EnabledTrigger(Collider2D? collider) => collider != null && collider.enabled && collider.isTrigger;
         var hasBox = EnabledTrigger(box);
         var hasPolygon = EnabledTrigger(polygon);
-        if (!hasBox && !hasPolygon) return true;
+        if (!hasBox && !hasPolygon) return ArenaHold.Contains(battle, hero.transform.position);
 
         foreach (var collider in hero.GetComponents<Collider2D>()) {
             if (!collider.enabled) continue;
@@ -446,15 +529,18 @@ internal static class ArenaWaves {
 
     private static bool Following(BattleScene battle) {
         var room = GameManager.SilentInstance?.sceneName;
-        return room != null && ArenaWins.NotSceneHost?.Invoke() == true && ArenaWave.Tracks(room, ArenaWins.CatalogRoom?.Invoke(room)) &&
-               Follows() && HostWave.TryGetValue(PathOf(battle.transform), out var wave) && wave < battle.waves.Count;
+        return room != null && ArenaWins.NotSceneHost?.Invoke() == true && Follows() && HostWave.TryGetValue(PathOf(battle.transform), out var wave) && wave < battle.waves.Count;
     }
 
     private static void SendWave(BattleScene battle, int wave) {
         var room = GameManager.SilentInstance?.sceneName;
-        if (room == null || ArenaWins.SceneHost?.Invoke() != true || !ArenaWave.Tracks(room, ArenaWins.CatalogRoom?.Invoke(room))) return;
+        if (room == null || ArenaWins.SceneHost?.Invoke() != true) return;
+        Tell(room, Prefix + ArenaWave.Message(PathOf(battle.transform), wave));
+    }
+
+    private static void Tell(string room, string state) {
         try {
-            ArenaWins.Send?.Invoke(room, Prefix + ArenaWave.Message(PathOf(battle.transform), wave));
+            ArenaWins.Send?.Invoke(room, state);
         } catch (InvalidOperationException e) {
             // SSMP's connection closed before its disconnect reached this frame (as ArenaWins)
             Debug.Log($"[BossRule] An arena's wave was not sent: {e.Message}");
@@ -469,13 +555,15 @@ internal static class ArenaWaves {
         _nextLook = _nextSend = 0;
         _room = room;
         HostWave.Clear();
+        Open.RemoveWhere(b => b == null);
         // Time spent following another game is not evidence of a local stall.
         foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
             if (!Spawns.TryGetValue(battle, out var spawns)) continue;
             foreach (var spawn in spawns.Values) {
                 spawn.Entry = null;
                 spawn.WaitingSince = null;
-                spawn.Retried = spawn.OutsideLastCheck = false;
+                spawn.OutsideSince = null;
+                spawn.Retried = false;
             }
         }
     }

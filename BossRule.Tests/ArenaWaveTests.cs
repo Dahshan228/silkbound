@@ -91,14 +91,6 @@ public class ArenaWaveTests {
         Assert.Null(ArenaWave.CrewStandby("Unrelated", "Init"));
     }
 
-    [Fact]
-    public void Only_the_crew_uses_wave_follow_with_a_catalog_intro() {
-        Assert.True(ArenaWave.Tracks("Bay_Cave_11", true));
-        Assert.False(ArenaWave.Tracks("Bay_Cave_10", true));
-        Assert.False(ArenaWave.Tracks("Bay_Cave_11", null));
-        Assert.True(ArenaWave.Tracks("Bay_Fort_08", false));
-    }
-
     [Theory]
     [InlineData("Bay Pirate Hulk Kelp Variant", "Kelp Rest", true)]
     [InlineData("Bay Pirate Hook Fly Kelp Variant", "Fly In Ready", true)]

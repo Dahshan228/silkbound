@@ -193,4 +193,62 @@ public class LocalTrapsTests {
         Assert.False(LocalTraps.ToEveryone("Trap:Jail Scene 1/jail_door (1)|BREAK"));
         Assert.False(LocalTraps.ToEveryone("Bell:" + word));
     }
+
+    /// <summary>(0.3.46) every other room's platforms and traps: told once, and followed only by one that still waits.</summary>
+    [Theory]
+    [InlineData("Control", "crumble_plat_peak_tall (1)", "Idle", "Crumble Antic", "CRUMBLE")]
+    [InlineData("bone_crumble_plat", "crumble_plat_peak_small (2)", "Check Collision", "Crumble Antic", "CRUMBLE")]
+    [InlineData("Control", "bone_plat_crumble_tall (3)", "Idle", "Crumble Antic", "CRUMBLE")]
+    [InlineData("Control", "moss_crumble_plat (2)", "Idle", "Drop Antic", "COLLIDE")]
+    [InlineData("Control", "lava_crumble_plat", "Idle", "Drop Antic", "COLLIDE")]
+    [InlineData("Control", "Mite Trap (1)", "Mite?", "Antic", "@Antic")]
+    [InlineData("Control", "Swamp Trap Wire (1)", "Idle", "Touch", "TOUCH")]
+    [InlineData("Control", "Pilgrim Trap Wire", "Cam Check", "Touch", "@Touch")]
+    [InlineData("Control", "Dust Trap Spike Plate", "Idle", "Activate Spikes", "STEP")]
+    [InlineData("Control", "Cage", "Init", "Capture", "ACTIVATE+HORNET CAGED")]
+    [InlineData("Control", "Cage", "Hit", "Break", "@Break")]
+    [InlineData("Control", "Dock Bomber Ambush", "Idle", "Explode", "ENTER")]
+    [InlineData("Chest Control", "Chest (1)", "Range?", "Open", "QUICK OPEN")]
+    public void EveryRoomsTraps(string fsm, string name, string before, string now, string ev) {
+        Assert.Equal(ev, LocalTraps.Sets(fsm, name, before, now));
+        Assert.False(LocalTraps.Echoes(fsm, name, now, ev));
+        Assert.True(LocalTraps.Echoes(fsm, name, "Idle", ev));
+    }
+
+    /// <summary>The beaten knight's last talk is one player's: over, he goes in every game still waiting on it.</summary>
+    [Fact]
+    public void LastTalkEndsForAll() {
+        const string knight = "Corpse Song Knight(Clone)";
+        Assert.Equal("@Leave Antic", LocalTraps.Sets("Death", knight, "Award Item", "Leave Antic"));
+        Assert.True(LocalTraps.Echoes("Death", knight, "NPC Idle", "@Leave Antic"));
+        Assert.False(LocalTraps.Echoes("Death", knight, "Convo A 1", "@Leave Antic"));
+        Assert.Equal("+GARMOND DEFEATED", LocalTraps.Sets("Control", "Corpse Garmond BlackThreaded(Clone)", "End Quest", "End"));
+        Assert.Equal(("", "GARMOND DEFEATED"), LocalTraps.Split("+GARMOND DEFEATED"));
+    }
+
+    /// <summary>The Mist takes a trap set out of its folder: one game saw it before, the other after.</summary>
+    [Fact]
+    public void FoundInOrOutOfItsFolder() {
+        string[] known = ["Maze/Trap Sets/Trap Set (6)/Plate", "Maze/Trap Sets/Trap Set/Plate"];
+        Assert.Equal(known[0], LocalTraps.SamePath("Trap Set (6)/Plate", known));
+        Assert.Equal("Trap Set (6)/Plate", LocalTraps.SamePath(known[0], ["Trap Set (6)/Plate"]));
+        Assert.Null(LocalTraps.SamePath("Plate", known));
+        Assert.Null(LocalTraps.SamePath("Trap Set (5)/Plate", known));
+    }
+
+    [Fact]
+    public void HeardByTheRoom() {
+        Assert.Equal(("ACTIVATE", "HORNET CAGED"), LocalTraps.Split("ACTIVATE+HORNET CAGED"));
+        Assert.Equal(("@Break", null), LocalTraps.Split("@Break"));
+    }
+
+    /// <summary>(0.3.46) a hazard respawn brings a sunk platform back at once; its own way back tells nothing.</summary>
+    [Fact]
+    public void SunkPlatformReset() {
+        Assert.Equal("HAZARD RESPAWNED", LocalTraps.Sets("Control", "moss_crumble_plat", "Drop", "Hazard Reset"));
+        Assert.Null(LocalTraps.Sets("Control", "moss_crumble_plat", "Return", "Idle"));
+        Assert.Null(LocalTraps.Sets("Control", "moss_crumble_plat", "Drop Antic", "Drop"));
+        Assert.True(LocalTraps.Echoes("Control", "lava_crumble_plat (1)", "Drop", "HAZARD RESPAWNED"));
+        Assert.False(LocalTraps.Echoes("Control", "lava_crumble_plat (1)", "Idle", "HAZARD RESPAWNED"));
+    }
 }

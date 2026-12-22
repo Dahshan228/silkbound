@@ -3,6 +3,32 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.46
+
+- **Arenas run on the same waves for everyone.** Each wave starts in every player's game, with the same enemies, and
+  the arena opens for all when it is won. That includes boss rooms, a friend who joins or comes back mid-fight, and a
+  fight the host leaves. Enemies a friend couldn't see, enemies that wandered off before their wave and arenas that
+  never ended are fixed.
+- **Nobody gets locked out of a fight.** Wave arenas now wait for every player, as bosses do: the gates stay open and
+  the chat tells everyone who is missing. With the host's wait setting off the fight starts at once, and your gates stay
+  open until you are in. Any player can set an arena off, not only the host. Come back in the middle of a fight and the
+  way in is open.
+- **Nobody gets locked in after one, either.** Some ways out open only after a last talk (the Song Knight's, the one in
+  the Bay's fort). They now open for everyone when one player has heard it, and Trobbio's stage ends for everyone too.
+  The Song Knight's second fight now counts as a boss: it waits for everyone and his health grows with the group.
+- **A wiped room starts over.** When nobody is left alive in a room, the next player in gets it fresh. While someone is
+  still fighting, a friend who comes back joins that fight. Thanks to Jacobious52 (PR #13).
+- **Sea of Sorrow fights hold together.** The kelp crew's fight waits for everyone, starts for everyone and goes on if
+  the host leaves. Thanks to Jacobious52 (PR #14).
+- **Enemies look the same on both screens.** Enemies taken by the void are black for everyone, and so is what they throw.
+  Tinted enemies keep their colour. The void cores that hold enemies are shared.
+- **The Mist is one maze.** Every player gets the same doors, platforms and traps, so you can walk it together.
+- **Lifts, doors and music boxes are shared.** Lifts, steam doors, music boxes and the carriage move for everyone when one
+  player sets them off.
+- **Traps and crumbling ground go off for everyone.** Crumbling and sinking platforms, trip wires, spike plates, mite
+  traps, cages, ambushes and the bank's chests now do the same in every game.
+- **Fixed:** an error when a lift was unlocked in a friend's game, and enemies mixed up with one another in some rooms.
+
 ## 0.3.45
 
 - **See where your friends are.** When another player is off screen or in another room, a small marker at the edge

@@ -9,15 +9,31 @@ namespace BossRule;
 /// compiles it.
 /// </summary>
 internal static class LocalTraps {
+    /// <summary>The platforms that crumble under a hero or a hit, break and rebuild: one FSM under two names, on the Marrow's
+    /// (0.3.21: Bone_03's is a "Control") and, 0.3.46, on every other room's of its make (Mount Fay's, the tall ones).</summary>
+    private static readonly (string Fsm, string Name)[] Crumbling = [
+        ("bone_crumble_plat", "bone_plat_"), ("Control", "bone_plat_"),
+        ("bone_crumble_plat", "crumble_plat_peak_"), ("Control", "crumble_plat_peak_"),
+    ];
+
+    /// <summary>(0.3.46) The platforms that sink under a hero and come back up: Bilewater's moss, the Deep Docks' lava.</summary>
+    private static readonly (string Fsm, string Name)[] Sinking = [("Control", "moss_crumble_plat"), ("Control", "lava_crumble_plat")];
+
+    private const string Grate = "Start Inspect";
+
+    /// <summary>One that takes the hero along: only a hero standing in its arena.</summary>
+    public static bool Carries(string name) => name.StartsWith(Grate, StringComparison.Ordinal);
+
+    /// <summary>How a corpse's name starts: it comes out long after its room did (TrapFollow.EnabledPostfix).</summary>
+    public const string LastTalk = "Corpse ";
+
     /// <summary>Each kind: its FSM's name, how its object's name starts, the state it waits in, and each state its setting
     /// off enters with the event that enters it from the waiting state.</summary>
     public static readonly (string Fsm, string Name, string[] Waits, (string State, string Event)[] Sets)[] Kinds = [
         // a hero lands on it (COLLIDE, its checks) or hits it (DAMAGED): it crumbles, breaks and rebuilds
-        ("bone_crumble_plat", "bone_plat_", ["Idle", "Check Collision", "Check Collision 2", "Try H Crumble"],
-            [("Crumble Antic", "CRUMBLE")]),
-        // (0.3.21) the same platform's FSM under another name: Bone_03's bone_plat_02_crumble (probe_touch_sources)
-        ("Control", "bone_plat_02_crumble", ["Idle", "Check Collision", "Check Collision 2", "Try H Crumble"],
-            [("Crumble Antic", "CRUMBLE")]),
+        .. Crumbling.Select(k => (k.Fsm, k.Name, new[] { "Idle", "Check Collision", "Check Collision 2", "Try H Crumble" },
+            new[] { ("Crumble Antic", "CRUMBLE") })),
+        .. Sinking.Select(k => (k.Fsm, k.Name, new[] { "Idle" }, new[] { ("Drop Antic", "COLLIDE") })),
         // a hero lands on it (its trigger's LAND) or slashes its chain: it falls and stays down
         ("Control", "Chain Drop Platform", ["Idle"], [("Break Antic", "LAND"), ("Slash Break", "BREAK")]),
         // a floor that collapses under a hero (Bone_01's Battle Scene); its Antic Type passes inside one frame, so a
@@ -39,6 +55,39 @@ internal static class LocalTraps {
         // the Needolin by it (Drift L/R). Each game runs its own lilypads (under SSMP's copy of the trap in a friend's
         // game), so a friend's snap showed in their game only
         ("Control", "Lilypad Plat", ["Drift L", "Drift R", "Land"], [("Trap Antic 1", "ENEMY")]),
+        // (0.3.46) the traps a hero's foot, hit or an enemy springs. Told as a state ("@") where the trap's own event first
+        // asks whether it is on this game's screen, or is not taken while it gleams. Whom it catches each game finds itself
+        ("Control", "Mite Trap", ["Idle", "Gleam", "Cancel"], [("Antic", "@Antic"), ("Snap Mite", "@Antic"), ("Antic Q", "@Antic")]),
+        ("Control", "Swamp Trap Wire", ["Idle"], [("Touch", "TOUCH"), ("Snap", "TOUCH")]),
+        ("Control", "Pilgrim Trap Wire", ["Idle"], [("Touch", "@Touch"), ("Snap", "@Snap")]),
+        ("Control", "Hunter Trap Plate", ["Idle"], [("Step", "@Step")]),
+        ("Control", "Dust Trap Spike Plate", ["Idle"], [("Step", "STEP"), ("Activate Spikes", "STEP"), ("Damager On", "STEP")]),
+        ("Control", "Dust Trap Spike Dropper", ["Idle"], [("Fall Antic", "FALL"), ("Fall", "FALL")]),
+        // the cage over a trapped bench: it comes down in every game (on whoever is under it), and broken it lets them out.
+        // Its catch is heard everywhere ("+"): the hunters come for a caged friend in the game that runs them
+        ("Control", "Cage", ["Init", "Idle", "Hit"],
+            [("Capture", "ACTIVATE+HORNET CAGED"), ("Miss", "ACTIVATE"), ("Break", "@Break")]),
+        // ambushes a hero walks into: the Docks' bombers through the roof, the Whiteward husk, the Grove's barrel
+        ("Control", "Dock Bomber Ambush", ["Idle"], [("Explode", "ENTER"), ("Bomber Entry", "ENTER")]),
+        ("Control", "Husk Item Ambush", ["Idle", "Ambush Ready"], [("Ambush", "@Ambush"), ("End", "@Ambush")]),
+        ("Control", "Barrel Breaker", ["Idle"], [("Antic", "ENTER"), ("Break", "ENTER")]),
+        // arenas a player's own act starts, whose room changes with it: the table in Ant_08 the roof falls on, the gong
+        // whose hatch the Chef's kitchen drops its cooks through, the dark hall's lamps in Under_18
+        // (whose way out opens only for who picks up the nectar after it: told too, or the friend stays shut in)
+        ("Control", "BattleStart Inspect Region", ["Idle", "Wait for item get"], [("Crash", "@Crash"), ("Enable Exit", "@Enable Exit")]),
+        ("Gong Hit Reaction", "Kitchen Pipe Gong", ["Wait For Hit"], [("Hit Wait", "@Hit Wait")]),
+        ("Start Control", "Battle Start Sequence", ["Idle"], [("Start Pause", "OPEN")]),
+        // the Slab's grate a hero slams down through into the fight, shut again behind them: with everyone on it (Carries)
+        ("Control", Grate, ["Idle"], [("Crouch", "INTERACT")]),
+        // fights whose end (the way out, the stage's) comes after the beaten one's last talk, which is one player's (the
+        // room's scene host's: SSMP's CorpseStory): heard by them, it ends for all
+        ("Death", LastTalk + "Song Knight", ["NPC Idle"], [("Leave Antic", "@Leave Antic")]),
+        ("Control", LastTalk + "Garmond BlackThreaded", ["Activate NPC"],
+            [("Garmond Collapse", "@Garmond Collapse"), ("End", "+GARMOND DEFEATED")]), // (Zaza comes to him)
+        ("Control", LastTalk + "Tormented Trobbio", ["Leave End"], [("Spawn Item", "@Spawn Item")]),
+        ("Dialogue", "Bay Smeebug", ["Final NPC Ready"], [("Die", "@Die")]),
+        // the bank's chests, which nothing saves (Hang_06_bank): opened by one, open and empty for all
+        ("Chest Control", "Chest", ["Idle"], [("Open", "QUICK OPEN")]),
     ];
 
     /// <summary>(0.3.21) The word a state-told kind ("@") going off in its set state tells the room: the Lech's Wounded
@@ -71,6 +120,18 @@ internal static class LocalTraps {
     public static bool ToEveryone(string state) => state.StartsWith(TrapPrefix, StringComparison.Ordinal) &&
                                                    LastingOf(state.Substring(TrapPrefix.Length)) != null;
 
+    /// <summary>(0.3.46) A set-off's event for the object itself and the one it calls out to the whole room ("+"), if any.</summary>
+    public static (string Event, string? Heard) Split(string ev) =>
+        ev.IndexOf('+') is var plus and >= 0 ? (ev.Substring(0, plus), ev.Substring(plus + 1)) : (ev, null);
+
+    /// <summary>(0.3.46) The one of <paramref name="known"/> that is <paramref name="path"/> with more or fewer folders
+    /// above it, or null (none, or several).</summary>
+    public static string? SamePath(string path, System.Collections.Generic.IEnumerable<string> known) {
+        var same = known.Where(k => k == path || k.EndsWith("/" + path, StringComparison.Ordinal) ||
+                                    path.EndsWith("/" + k, StringComparison.Ordinal)).ToArray();
+        return same.Length == 1 ? same[0] : same.FirstOrDefault(k => k == path);
+    }
+
     /// <summary>(0.3.21) The state a room word names ("@" and the state), set directly; null for an event.</summary>
     public static string? StateOf(string ev) => ev.StartsWith("@", StringComparison.Ordinal) ? ev.Substring(1) : null;
 
@@ -79,11 +140,10 @@ internal static class LocalTraps {
     /// the states only a reset leaves for those, and every state a reset leaves from.</summary>
     public static readonly (string Fsm, string Name, string Event, string[] Into, string[] Leaves, string[] From)[]
         Resets = [
-            ("bone_crumble_plat", "bone_plat_", "HAZARD RESPAWNED", ["Hazard Respawn Reset", "Idle"],
-                ["Crumble Antic", "Break", "Core Antic"], ["Crumble Antic", "Break", "Core Antic", "Rebuild"]),
-            // the same FSM under another name: Bone_03's bone_plat_02_crumble (probe_traps falling, 2026-11-10)
-            ("Control", "bone_plat_02_crumble", "HAZARD RESPAWNED", ["Hazard Respawn Reset", "Idle"],
-                ["Crumble Antic", "Break", "Core Antic"], ["Crumble Antic", "Break", "Core Antic", "Rebuild"]),
+            .. Crumbling.Select(k => (k.Fsm, k.Name, "HAZARD RESPAWNED", new[] { "Hazard Respawn Reset", "Idle" },
+                new[] { "Crumble Antic", "Break", "Core Antic" }, new[] { "Crumble Antic", "Break", "Core Antic", "Rebuild" })),
+            .. Sinking.Select(k => (k.Fsm, k.Name, "HAZARD RESPAWNED", new[] { "Hazard Reset", "Idle" },
+                new[] { "Drop Antic", "Drop", "Return Antic" }, new[] { "Drop Antic", "Drop", "Return Antic" })),
         ];
 
     /// <summary>(0.3.21) A crumbling platform's timed states and the state each one's own wait leads to. The game whose
@@ -91,8 +151,7 @@ internal static class LocalTraps {
     /// or a respawn's pause stops the setting-off game's clock (0.17 s each), so its timers ran behind and the other game
     /// played a Core Antic or Rebuild the setting-off game never did (probe_traps fall, 2026-11-10_174448).</summary>
     public static readonly (string Fsm, string Name, (string From, string To)[] Steps)[] Steps = [
-        ("bone_crumble_plat", "bone_plat_", [("Break", "Core Antic"), ("Core Antic", "Rebuild")]),
-        ("Control", "bone_plat_02_crumble", [("Break", "Core Antic"), ("Core Antic", "Rebuild")]),
+        .. Crumbling.Select(k => (k.Fsm, k.Name, new[] { ("Break", "Core Antic"), ("Core Antic", "Rebuild") })),
     ];
 
     /// <summary>(0.3.21) How long past its own wait another game's platform waits for the step before taking it itself

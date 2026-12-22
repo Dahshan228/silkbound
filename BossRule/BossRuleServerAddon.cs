@@ -29,8 +29,9 @@ internal class BossRuleServerAddon : ServerAddon {
         _sender = serverApi.NetServer.GetNetworkSender<BossPacketId>(this);
         var receiver = serverApi.NetServer.GetNetworkReceiver<BossPacketId>(this, BossPacket.Create);
         receiver.RegisterPacketHandler<WaitStatus>(BossPacketId.WaitStatus, (_, packet) => {
-            var inRoom = InRoom(packet.Scene);
-            if (inRoom.Length > 0) _sender.SendSingleData(BossPacketId.WaitStatus, packet, inRoom);
+            // to everyone (until 0.3.46 the room's players only): the one it waits for is the one elsewhere
+            var all = _api.ServerManager.Players.Select(p => p.Id).ToArray();
+            if (all.Length > 0) _sender.SendSingleData(BossPacketId.WaitStatus, packet, all);
         });
         receiver.RegisterPacketHandler<FightStarted>(BossPacketId.FightStarted, OnFightStarted);
         receiver.RegisterPacketHandler<BossReady>(BossPacketId.BossReady, (id, packet) => {
@@ -87,6 +88,11 @@ internal class BossRuleServerAddon : ServerAddon {
             var others = InRoom(trip.Scene).Where(p => p != id).ToArray();
             if (others.Length > 0) _sender.SendSingleData(BossPacketId.RideTrip, trip, others);
         });
+        // (0.3.46) the rooms the game makes up at random are drawn alike in every game (SharedRooms)
+        var session = new System.Random().Next();
+        // asked for, not sent as they join: a game's add-ons are not ready to read then (the packet came again, an error first)
+        receiver.RegisterPacketHandler<SessionSeed>(BossPacketId.SessionSeed,
+            (id, _) => _sender.SendSingleData(BossPacketId.SessionSeed, new SessionSeed { Seed = session }, id));
         // (Silkbound) where each player is on the map, for the teammate markers' cross-scene direction: a game names
         // its scene and map zone, the server keeps it and passes it to the others; one who joins gets a snapshot
         var scenes = new Dictionary<ushort, (PlayerScene Data, bool InScene)>();
@@ -242,6 +248,12 @@ internal class BossRuleServerAddon : ServerAddon {
         receiver.RegisterPacketHandler<WorldRumble>(BossPacketId.WorldRumble, (id, rumble) => {
             var others = serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray();
             if (others.Length > 0) _sender.SendSingleData(BossPacketId.WorldRumble, rumble, others);
+        });
+
+        // (Silkbound) A room's switch one player worked works for every other player in that room
+        receiver.RegisterPacketHandler<RoomSwitch>(BossPacketId.RoomSwitch, (id, packet) => {
+            var others = serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray();
+            if (others.Length > 0) _sender.SendCollectionData(BossPacketId.RoomSwitch, packet, others);
         });
 
         // (0.3.21) A toll's payment sound goes to every other player: a game whose machine still waits plays it

@@ -36,9 +36,10 @@
         <Compile Include="..\BossRule\LateCatches.cs" Link="LateCatches.cs"/>
         <Compile Include="..\BossRule\FrameGaps.cs" Link="FrameGaps.cs"/>
         <Compile Include="..\BossRule\ArenaEnd.cs" Link="ArenaEnd.cs"/>
-        <Compile Include="..\BossRule\RoomCatalog.cs" Link="RoomCatalog.cs"/>
         <Compile Include="..\BossRule\FreeTraps.cs" Link="FreeTraps.cs"/>
         <Compile Include="..\BossRule\LocalTraps.cs" Link="LocalTraps.cs"/>
+        <Compile Include="..\BossRule\RoomSeed.cs" Link="RoomSeed.cs"/>
+        <Compile Include="..\BossRule\ArenaBox.cs" Link="ArenaBox.cs"/>
         <Compile Include="..\BossRule\BenchBellRule.cs" Link="BenchBellRule.cs"/>
         <Compile Include="..\BossRule\PerformWakes.cs" Link="PerformWakes.cs"/>
         <Compile Include="..\BossRule\DialogueShare.cs" Link="DialogueShare.cs"/>

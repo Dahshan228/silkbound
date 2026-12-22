@@ -47,6 +47,8 @@ public class BossRulePlugin : BaseUnityPlugin {
             prefix: new HarmonyMethod(typeof(SharedSkips), nameof(SharedSkips.SkipPrefix)));
         harmony.Patch(AccessTools.Method(typeof(Fsm), nameof(Fsm.ProcessEvent), [typeof(FsmEvent), typeof(FsmEventData)]),
             prefix: new HarmonyMethod(typeof(StartGate), nameof(StartGate.ProcessEventPrefix)));
+        harmony.Patch(AccessTools.Method(typeof(Fsm), nameof(Fsm.ProcessEvent), [typeof(FsmEvent), typeof(FsmEventData)]),
+            prefix: new HarmonyMethod(typeof(ArenaHold), nameof(ArenaHold.ProcessEventPrefix)));
         harmony.Patch(AccessTools.Method(typeof(BattleScene), "Awake"),
             postfix: new HarmonyMethod(typeof(ArenaWaves), nameof(ArenaWaves.RememberSpawns)));
         harmony.Patch(AccessTools.Method(typeof(BattleScene), nameof(BattleScene.StartBattle)),
@@ -56,7 +58,10 @@ public class BossRulePlugin : BaseUnityPlugin {
         harmony.Patch(AccessTools.Method(typeof(BattleScene), nameof(BattleScene.DoEndBattle)),
             prefix: new HarmonyMethod(typeof(ArenaWins), nameof(ArenaWins.EndPrefix)));
         harmony.Patch(AccessTools.Method(typeof(BattleScene), nameof(BattleScene.StartBattle)),
-            prefix: new HarmonyMethod(typeof(ArenaWaves), nameof(ArenaWaves.StartBattlePrefix)));
+            prefix: new HarmonyMethod(typeof(ArenaWaves), nameof(ArenaWaves.StartBattlePrefix)),
+            postfix: new HarmonyMethod(typeof(ArenaWaves), nameof(ArenaWaves.StartBattlePostfix)));
+        harmony.Patch(AccessTools.Method(typeof(BattleScene), nameof(BattleScene.LockInBattle)),
+            prefix: new HarmonyMethod(typeof(ArenaWaves), nameof(ArenaWaves.LockInPrefix)));
         harmony.Patch(AccessTools.Method(typeof(BattleScene), "StartWave"),
             prefix: new HarmonyMethod(typeof(ArenaWaves), nameof(ArenaWaves.StartWavePrefix)));
         harmony.Patch(AccessTools.Method(typeof(BattleWave), nameof(BattleWave.WaveStarted)),
@@ -69,6 +74,8 @@ public class BossRulePlugin : BaseUnityPlugin {
         harmony.Patch(AccessTools.Method(typeof(HutongGames.PlayMaker.Actions.SendEventByName),
                 nameof(HutongGames.PlayMaker.Actions.SendEventByName.OnEnter)),
             postfix: new HarmonyMethod(typeof(MultiHits), nameof(MultiHits.SentPostfix)));
+        harmony.Patch(AccessTools.Method(typeof(PlayMakerFSM), "OnEnable"),
+            postfix: new HarmonyMethod(typeof(TrapFollow), nameof(TrapFollow.EnabledPostfix)));
         harmony.Patch(AccessTools.Method(typeof(PlayMakerFSM), "OnDisable"),
             prefix: new HarmonyMethod(typeof(TrapFollow), nameof(TrapFollow.DisablePrefix)));
         harmony.Patch(AccessTools.Method(typeof(HutongGames.PlayMaker.Actions.Wait), "OnUpdate"),
@@ -97,6 +104,8 @@ public class BossRulePlugin : BaseUnityPlugin {
             postfix: new HarmonyMethod(typeof(DropShare), nameof(DropShare.SetItemPostfix)));
         harmony.Patch(AccessTools.Method(typeof(PersistentEnemyItemDrop), "DropItem"),
             postfix: new HarmonyMethod(typeof(DropShare), nameof(DropShare.DropItemPostfix)));
+        RoomSwitches.Patch(harmony);
+        SharedRooms.Patch(harmony);
         harmony.Patch(AccessTools.Method(typeof(PlayAudioEventBase), nameof(PlayAudioEventBase.OnEnter)),
             postfix: new HarmonyMethod(typeof(TollFollow), nameof(TollFollow.AudioPostfix)));
         harmony.Patch(AccessTools.Method(typeof(FsmState), nameof(FsmState.OnEnter)),
