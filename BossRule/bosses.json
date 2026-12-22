@@ -40,16 +40,18 @@
    "kind": "fsm",
    "object": "Boss Scene",
    "fsm": "Control",
-   "state": "Wait For Bench Break",
-   "event": "BENCH BREAK"
+   "state": "Idle|Idle 2",
+   "event": "ENTER"
   },
   "area": {
-   "kind": "room"
+   "kind": "box",
+   "box": [158.5, 192, 0, 18.5]
   },
+  "opens": "Boss Scene/Unencountered Floor",
   "needs": {},
   "follow": {
    "state": "Enter Pause",
-   "from": "Idle|Wait For Bench Break"
+   "from": "Idle|Wait For Bench Break|Idle 2"
   },
   "hp": 1000,
   "phases": [
@@ -74,15 +76,53 @@
   "boss": "Bone Beast",
   "start": {
    "kind": "fsm",
-   "object": "Bone Beast",
+   "object": "Thick Silk Vines Beast",
    "fsm": "Control",
-   "state": "Dormant",
-   "event": "BATTLE START"
+   "state": "Idle",
+   "event": "DESTROY"
   },
   "area": {
-   "kind": "room"
+   "kind": "box",
+   "box": [70.5, 100.5, -4, 30]
   },
-  "needs": {},
+  "needs": {
+   "encounteredBellBeast": false
+  },
+  "hp": 150,
+  "phases": [
+   {
+    "object": "Bone Beast",
+    "fsm": "Control",
+    "var": "P2 HP",
+    "value": 120
+   },
+   {
+    "object": "Bone Beast",
+    "fsm": "Control",
+    "var": "Rage HP",
+    "value": 75
+   }
+  ]
+ },
+ {
+  "flag": "defeatedBellBeast",
+  "scene": "Bone_05",
+  "gate": "left1",
+  "boss": "Bone Beast",
+  "start": {
+   "kind": "fsm",
+   "object": "Return Battle",
+   "fsm": "Start Return Battle",
+   "state": "Idle",
+   "event": "ENTER"
+  },
+  "area": {
+   "kind": "box",
+   "box": [70.5, 100.5, -4, 30]
+  },
+  "needs": {
+   "encounteredBellBeast": true
+  },
   "hp": 150,
   "phases": [
    {
@@ -197,13 +237,14 @@
   "boss": "Dancer A|Dancer B",
   "start": {
    "kind": "fsm",
-   "object": "Dancer Control",
-   "fsm": "Control",
-   "state": "Dormant",
-   "event": "BATTLE START"
+   "object": "Green Prince Boss NPC",
+   "fsm": "Dialogue",
+   "state": "Wait for Enter",
+   "event": "ENTERED"
   },
   "area": {
-   "kind": "room"
+   "kind": "box",
+   "box": [60, 96.5, 32, 60]
   },
   "needs": {},
   "hp": 580,
@@ -297,13 +338,14 @@
   "boss": "Coral King",
   "start": {
    "kind": "fsm",
-   "object": "Coral King",
+   "object": "Boss Scene",
    "fsm": "Control",
-   "state": "Dormant",
-   "event": "BATTLE START|BATTLE START REFIGHT"
+   "state": "Ready",
+   "event": "ENTER"
   },
   "area": {
-   "kind": "room"
+   "kind": "box",
+   "box": [36, 73, 549.5, 620]
   },
   "needs": {},
   "hp": 1650,
@@ -468,7 +510,8 @@
    "event": "ENTER"
   },
   "area": {
-   "kind": "room"
+   "kind": "box",
+   "box": [79.5, 108.5, 2, 40]
   },
   "needs": {
    "visitedCitadel": false,
@@ -501,7 +544,8 @@
    "event": "BATTLE START FIRST|BATTLE START REFIGHT"
   },
   "area": {
-   "kind": "room"
+   "kind": "box",
+   "box": [23, 76.5, 96, 143]
   },
   "needs": {},
   "hp": 800,
@@ -613,7 +657,8 @@
    "event": "ENTER"
   },
   "area": {
-   "kind": "room"
+   "kind": "box",
+   "box": [73.5, 95.5, 100, 127]
   },
   "needs": {},
   "onward": [
@@ -1020,7 +1065,8 @@
    "event": "BATTLE START"
   },
   "area": {
-   "kind": "room"
+   "kind": "box",
+   "box": [38.5, 66.5, 3, 23]
   },
   "end": {
    "object": "Black Thread States Thread Only Variant/Normal World/Boss Scene",
@@ -1220,14 +1266,16 @@
   "boss": "First Weaver",
   "start": {
    "kind": "fsm",
-   "object": "First Weaver",
-   "fsm": "Control",
-   "state": "Dormant",
-   "event": "INTRO|REFIGHT START"
+   "object": "Shrine First Weaver",
+   "fsm": "Inspection",
+   "state": "Idle",
+   "event": "INTERACT"
   },
   "area": {
-   "kind": "room"
+   "kind": "box",
+   "box": [24.5, 105, -1, 54]
   },
+  "release": true,
   "needs": {},
   "hp": 1300,
   "phases": [

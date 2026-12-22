@@ -43,6 +43,8 @@ internal static class LocalTraps {
         ("Control", "Bone_Boulder", ["Idle", "Shake"], [("Drop Antic", "DROP")]),
         // a wall a hero strikes rumbles and explodes (Bone_07's Explode Sequence)
         ("Control", "explode_wall", ["Idle"], [("Strike", "STRIKE"), ("Set PD", "STRIKE S")]),
+        // and the floor over the lava challenge's arena, the way down into it
+        ("Control", "explode_floor_battle", ["Idle"], [("Strike", "STRIKE"), ("Set PD", "STRIKE S")]),
         // a deposit each hit wears down until it breaks
         ("Control", "tool_metal_deposit", ["Idle"], [("Hit Register Event", "HIT"), ("Instant Break", "BREAK")]),
         // (0.3.21) a jail door three hits break (Bone_12): its Break lets its Jail Scene's prisoner out. Only the break
@@ -77,6 +79,10 @@ internal static class LocalTraps {
         ("Control", "BattleStart Inspect Region", ["Idle", "Wait for item get"], [("Crash", "@Crash"), ("Enable Exit", "@Enable Exit")]),
         ("Gong Hit Reaction", "Kitchen Pipe Gong", ["Wait For Hit"], [("Hit Wait", "@Hit Wait")]),
         ("Start Control", "Battle Start Sequence", ["Idle"], [("Start Pause", "OPEN")]),
+        // the Steel Servant's rite: whoever hears it out calls the Summoned Saviour for all. The boss is the scene host's to
+        // wake, so a friend whose own talk was over stood held until the host had come and heard it too
+        ("Control", "Steel Servant Scene", ["Idle", "Capture", "Flourish", "Convo"],
+            [("End Dialogue", "@End Dialogue"), ("Summon Start", "@End Dialogue")]),
         // the Slab's grate a hero slams down through into the fight, shut again behind them: with everyone on it (Carries)
         ("Control", Grate, ["Idle"], [("Crouch", "INTERACT")]),
         // fights whose end (the way out, the stage's) comes after the beaten one's last talk, which is one player's (the

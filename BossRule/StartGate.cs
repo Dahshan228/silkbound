@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using HutongGames.PlayMaker;
+using SSMP.Util;
 using SSMP.Api.Client;
 using UnityEngine;
 
@@ -56,10 +57,16 @@ internal sealed class StartGate {
     private bool _pendingBattle;
     private string _scene = "";
     private string _message = "";
+    private (string Message, float At) _due = ("", 0f);   // the line to say, and since when
     private BattleScene? _followedBattle;
     private string _followedScene = "";
     private bool _shutOnward;
+    private bool _opened;
     private bool _loadHeld, _loadTold;
+    private string? _pendingState;   // the state this room goes to for a start made in a friend's game, once it may
+    private float? _askedAt;   // when another player's game said this boss's start went through there
+    private readonly Action<BossEntry> _ask;
+    private bool _fightOn;   // the server said this fight is on: a game can stay armed through it (Won), with nobody to wait for
     private (string Scene, string Flag)? _followStartPending;
 
     private bool HasFollowStart => _entry != null && _followStartPending == (_entry.Scene, _entry.Flag);
@@ -68,7 +75,10 @@ internal sealed class StartGate {
     /// <param name="sendStatus">Sends the waiting line for a scene to the server ("" once nobody is missing).</param>
     /// <param name="fightStarted">Called when a fight starts: the entry, the other players in the arena, and whether
     /// the local player is in it.</param>
-    public StartGate(IClientManager client, Action<string, string> sendStatus, Action<BossEntry, ushort[], bool> fightStarted) {
+    /// <param name="ask">Tells the game that runs the boss that its start went through in this one, which does not.</param>
+    public StartGate(IClientManager client, Action<string, string> sendStatus, Action<BossEntry, ushort[], bool> fightStarted,
+        Action<BossEntry> ask) {
+        _ask = ask;
         _client = client;
         _sendStatus = sendStatus;
         _fightStarted = fightStarted;
@@ -82,7 +92,11 @@ internal sealed class StartGate {
     public void Arm(BossEntry entry, PlayMakerFSM? fsm, BattleScene? battle) {
         var followStartPending = _followStartPending;
         Disarm();
-        if (followStartPending == (entry.Scene, entry.Flag)) _followStartPending = followStartPending;
+        if (followStartPending == (entry.Scene, entry.Flag)) {
+            _followStartPending = followStartPending;
+            _fightOn = true;
+        }
+
         _entry = entry;
         _fsm = fsm;
         _battle = battle;
@@ -90,7 +104,7 @@ internal sealed class StartGate {
         _events = new HashSet<string>((entry.Start.Event ?? "").Split('|'));
         _area = Presence.AreaColliders(entry);
         _scene = entry.Scene;
-        _shutOnward = false;
+        _shutOnward = _opened = false;
         _loadHeld = _loadTold = false;
         Loaded.Restart();
         Armed = this;
@@ -116,12 +130,69 @@ internal sealed class StartGate {
         }
 
         if (_entry.Scene != scene || _entry.Flag != flag) return;
+        _fightOn = true;
         _followStartPending = (scene, flag);
         TryFollowStart();
     }
 
+    /// <summary>
+    /// (coop) The start went through in the game of a player who does not run the boss (they used the First Weaver's
+    /// shrine): their copy went on alone and the boss slept here. This game's own start goes first when it has one coming
+    /// (a talk it follows, a range that sees the friend's hero too); after 2 s without it, the start is made here.
+    /// </summary>
+    public void Asked(string scene, string flag) {
+        if (_client.IsSceneHost && _entry is { } entry && entry.Scene == scene && entry.Flag == flag) _askedAt ??= Time.unscaledTime;
+    }
+
+    private void StartAsked() {
+        if (_askedAt is not { } at || Time.unscaledTime - at < 2f) return;
+        _askedAt = null;
+        if (_pendingEvent != null || _pendingBattle) return;
+        FindAgain();
+        if (_battle != null) _pendingBattle = true;
+        else if (_fsm != null && _states.Contains(_fsm.ActiveStateName)) _pendingEvent = StartEvent();
+        // the friend's bench broke in their game only (the Trapper): this room is a step behind theirs
+        else if (_fsm != null && _entry!.Follow is { } follow && follow.From.Split('|').Contains(_fsm.ActiveStateName)) _pendingState = follow.State;
+        Debug.Log($"[BossRule] A friend started {_entry!.Boss}: " +
+                  (_pendingBattle || _pendingEvent != null || _pendingState != null ? "started here too" : $"nothing to start here ({_fsm?.ActiveStateName})"));
+    }
+
+    /// <summary>The entry's start event the FSM takes where it stands (a refight's differs from the first fight's).</summary>
+    private string StartEvent() {
+        var events = (_entry!.Start.Event ?? "").Split('|');
+        return events.FirstOrDefault(e => Takes(_fsm!.Fsm, e)) ?? events[0];
+    }
+
+    private static bool Takes(Fsm fsm, string name) =>
+        (fsm.ActiveState?.Transitions ?? []).Concat(fsm.GlobalTransitions).Any(t => t.EventName == name);
+
+    private static bool _waited;
+    private static float? _heldSince;
+
+    /// <summary>
+    /// (coop) No player lies frozen while a start waits: many starts are the end of a scene that took the hero's control
+    /// and leave giving it back to the fight (the First Weaver's shrine, a boss's talk). A hero held from the wait's
+    /// first moment on is given back after 1.5 s without a talk open. One that had control since is left alone: they
+    /// sat down on a bench or opened the inventory.
+    /// </summary>
+    public static void FreeHeldHero() {
+        var waits = Armed is { } gate && (gate._pendingEvent != null || gate._pendingBattle) || ArenaHold.Holding;
+        if (waits != _waited) {
+            _waited = waits;
+            _heldSince = waits ? Time.unscaledTime : null;
+        }
+
+        if (_heldSince == null || HeroController.SilentInstance is not { } hero) return;
+        if (hero.acceptingInput) _heldSince = null;
+        else if (DialogueHooks.Talking) _heldSince = Time.unscaledTime;
+        if (_heldSince == null || Time.unscaledTime - _heldSince < 1.5f) return;
+        _heldSince = null;
+        Release("still held while the start waits");
+    }
+
     public void CancelFollowStart(string scene) {
         if (_followStartPending is { } pending && pending.Scene == scene) _followStartPending = null;
+        if (_entry?.Scene == scene) _fightOn = false;
     }
 
     /// <summary>
@@ -175,7 +246,7 @@ internal sealed class StartGate {
             _followedScene = _scene;
             _battle.StartBattle();
         } else if (_fsm != null && _states.Contains(_fsm.ActiveStateName) &&
-                   (_pendingEvent ?? (_entry!.Start.Event ?? "").Split('|')[0]) is { Length: > 0 } start) {
+                   (_pendingEvent ?? StartEvent()) is { Length: > 0 } start) {
             _fsm.SendEvent(start);
         }
     }
@@ -191,6 +262,7 @@ internal sealed class StartGate {
     public static void Release(string why) {
         if (HeroController.SilentInstance is not { acceptingInput: false } hero ||
             hero.cState.transitioning || hero.cState.hazardRespawning || hero.cState.dead) return;
+        hero.StartAnimationControl();   // a scene that posed the hero (the Weaver's shrine) left the pose
         hero.RegainControl();
         Debug.Log($"[BossRule] The hero takes input again: {why}");
     }
@@ -299,8 +371,10 @@ internal sealed class StartGate {
         _battle = null;
         _pendingEvent = null;
         _pendingBattle = false;
+        _askedAt = null;
+        _pendingState = null;
         _followStartPending = null;
-        _loadHeld = _loadTold = false;
+        _loadHeld = _loadTold = _fightOn = false;
         Loaded.Restart();
         if (Armed == this) Armed = null;
     }
@@ -338,14 +412,24 @@ internal sealed class StartGate {
         }
 
         var result = Evaluate();
-        // One line per held start, from the game that runs the boss (the other games hold their own arenas quietly)
+        // One line per held start, from the game that runs the boss (the other games hold their own arenas quietly), and
+        // while a friend stands in the arena alone: their game asks for no start, and Lace only stood there
         var holding = _pendingEvent != null || _pendingBattle;
-        var message = holding && WaitRuleOn && !result.Allowed && _client.IsSceneHost ? WaitRule.Message(result) : "";
-        if (message != _message) {
+        var message = (holding || !_fightOn && _entry.Area.Kind != "room" && result.Present > 0) && WaitRuleOn && !result.Allowed && _client.IsSceneHost ? WaitRule.Message(result) : "";
+        if (message != _due.Message) _due = (message, Time.unscaledTime);
+        // (a newcomer's game does not know for a moment where its friend stands: "Waiting for" the one already in)
+        if (message != _message && (message == "" || Time.unscaledTime - _due.At > 1f)) {
             _message = message;
             _sendStatus(_scene, message);
         }
 
+        if (!_opened && result.Present > 0 && _entry.Opens is { } opens) {
+            _opened = true;
+            foreach (var over in SceneObjects.Named(opens)) over.SetActive(false);
+            Debug.Log($"[BossRule] The way in to {_entry.Boss} opens: {opens}");
+        }
+
+        if (result.Allowed) StartAsked();
         if (!MayStart(result)) return;
 
         if (_pendingEvent != null) {
@@ -356,6 +440,10 @@ internal sealed class StartGate {
         } else if (_pendingBattle) {
             _pendingBattle = false;
             _battle!.StartBattle();
+        } else if (_pendingState is { } state) {
+            var room = _fsm!;
+            Started();
+            room.SetStateAsUpdate(state);
         }
     }
 
@@ -429,7 +517,10 @@ internal sealed class StartGate {
         Debug.Log($"[BossRule] The fight with {entry.Boss} ({entry.Flag}) starts");
         Disarm();
         // The other games only let their own arena go; the boss and the server follow the scene host's game
-        if (!_client.IsSceneHost) return;
+        if (!_client.IsSceneHost) {
+            _ask(entry);
+            return;
+        }
 
         ScaleBoss(entry, presence.Count(p => p.InArea));
         _fightStarted(entry, presence.Where(p => p.InArea && p.Id != Presence.LocalId).Select(p => p.Id).ToArray(),
@@ -604,14 +695,19 @@ internal sealed class StartGate {
         if (!gate._events.Contains(fsmEvent.Name) || !gate._states.Contains(__instance.ActiveStateName)) return true;
         gate.FindAgain();
         if (__instance != gate._fsm.Fsm) return true;
+        // an event this state does not take is no start (kept as the held one, it would be let go into nothing)
+        if (gate._events.Count > 1 && !Takes(__instance, fsmEvent.Name)) return true;
 
         if (gate.MayStart()) {
             gate.Started();
             return true;
         }
 
+        if (gate._pendingEvent != fsmEvent.Name) {   // (a range asks again every frame a hero stands in it)
+            Debug.Log($"[BossRule] Holding {fsmEvent.Name} in {__instance.ActiveStateName} of {__instance.Name}");
+        }
+
         gate._pendingEvent = fsmEvent.Name;
-        Debug.Log($"[BossRule] Holding {fsmEvent.Name} in {__instance.ActiveStateName} of {__instance.Name}");
         gate.ShutsOnward();
         if (gate._entry!.Release) Release("the fight's start waits for the players not in yet");
         return false;

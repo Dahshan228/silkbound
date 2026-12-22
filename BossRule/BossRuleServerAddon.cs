@@ -40,6 +40,10 @@ internal class BossRuleServerAddon : ServerAddon {
                 _sender.SendSingleData(BossPacketId.BossReady, new BossReady { Scene = packet.Scene, Player = id }, others);
             }
         });
+        receiver.RegisterPacketHandler<StartAsked>(BossPacketId.StartAsked, (id, packet) => {
+            var others = InRoom(packet.Scene).Where(p => p != id).ToArray();
+            if (others.Length > 0) _sender.SendSingleData(BossPacketId.StartAsked, packet, others);
+        });
         receiver.RegisterPacketHandler<Downed>(BossPacketId.Downed, (id, packet) => {
             Tell(packet.Scene, _fights.Downed(packet.Scene, id));
             // (Rebind) a new watcher is no longer up: a room with no one up left ends its windows

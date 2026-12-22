@@ -20,7 +20,7 @@ internal readonly record struct ArenaBox(float Left, float Right, float Bottom, 
     /// <summary>
     /// The start trigger's and the camera locks' areas together, cut off at the nearest gate on each side of the
     /// trigger: a camera lock reaches past the gates of many arenas (Greymoor_04's by 15), where a friend is shut out.
-    /// Null with neither area: the whole room.
+    /// With neither area, the side of its gates its enemies are on (<see cref="Beside"/>).
     /// </summary>
     public static ArenaBox? Inside(IReadOnlyCollection<ArenaBox> trigger, IReadOnlyCollection<ArenaBox> locks, IEnumerable<float> gates) {
         if (trigger.Count + locks.Count == 0) return null;
@@ -40,6 +40,20 @@ internal readonly record struct ArenaBox(float Left, float Right, float Bottom, 
         }
 
         return all;
+    }
+
+    /// <summary>
+    /// The inside of an arena that has gates but names no area (Bone_Steel_Servant, Dust_03, Bone_East_25; read as the
+    /// whole room, it shut a friend at the far door out): from the nearest gate on each side of its enemies. Null with no
+    /// gate or no enemy: the whole room.
+    /// </summary>
+    public static ArenaBox? Beside(IReadOnlyCollection<float> enemies, IReadOnlyCollection<float> gates) {
+        if (enemies.Count == 0 || gates.Count == 0) return null;
+        var (from, to) = (enemies.Min(), enemies.Max());
+        return new ArenaBox(
+            gates.Where(g => g < from).Select(g => Math.Min(from, g + ClearOfGate)).DefaultIfEmpty(float.MinValue).Max(),
+            gates.Where(g => g > to).Select(g => Math.Max(to, g - ClearOfGate)).DefaultIfEmpty(float.MaxValue).Min(),
+            float.MinValue, float.MaxValue);
     }
 
     private static ArenaBox Around(IEnumerable<ArenaBox> boxes) => boxes.Aggregate((a, b) => new ArenaBox(

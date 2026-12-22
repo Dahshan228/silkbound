@@ -29,7 +29,9 @@ internal static class HeroShows {
 
     private static readonly Dictionary<ushort, float> HiddenHeard = new();
     private static readonly Dictionary<ushort, (MeshRenderer Sprite, GameObject? Name)> HiddenHere = new();
+    private static readonly Dictionary<ushort, float> CutsceneHeard = new();
     private static bool _sentHidden;
+    private static bool _sentCutscene;
     private static GameObject? _ownNameOff;
     private static float _nextSend;
 
@@ -38,7 +40,17 @@ internal static class HeroShows {
         if (message.Scene != GameManager.SilentInstance?.sceneName) return;
         if (message.Shown) HiddenHeard.Remove(message.Player);
         else HiddenHeard[message.Player] = Time.unscaledTime;
+        if (message.InCutscene) CutsceneHeard[message.Player] = Time.unscaledTime;
+        else CutsceneHeard.Remove(message.Player);
     }
+
+    /// <summary>
+    /// Whether a player's screen shows a video (this game's own: <see cref="Presence.LocalId"/>): their hero stands in
+    /// the arena, but Lace fought the friend who rode the lift first while the host still watched it come up.
+    /// </summary>
+    public static bool InCutscene(ushort id) => id == Presence.LocalId
+        ? GameManager.SilentInstance is { GameState: GlobalEnums.GameState.CUTSCENE }
+        : CutsceneHeard.TryGetValue(id, out var heard) && Time.unscaledTime - heard < HeardFor;
 
     /// <summary>Once per frame while connected: this game's word, and the others' sprites shown or hidden.</summary>
     public static void Tick() {
@@ -56,6 +68,7 @@ internal static class HeroShows {
     /// <summary>A player left the room or the session: their sprite is theirs to show again.</summary>
     public static void Forget(ushort id) {
         HiddenHeard.Remove(id);
+        CutsceneHeard.Remove(id);
         Show(id);
     }
 
@@ -63,7 +76,8 @@ internal static class HeroShows {
     public static void Reset() {
         foreach (var id in HiddenHere.Keys.ToList()) Show(id);
         HiddenHeard.Clear();
-        _sentHidden = false;
+        CutsceneHeard.Clear();
+        _sentHidden = _sentCutscene = false;
         _ownNameOff = null;   // SSMP takes the local tag away when the connection ends
     }
 
@@ -106,11 +120,13 @@ internal static class HeroShows {
         if (Send == null || HeroController.SilentInstance is not { } hero ||
             GameManager.SilentInstance?.sceneName is not { } scene) return;
         var shown = Shows(hero);
+        var cutscene = InCutscene(Presence.LocalId);
         var now = Time.unscaledTime;
-        if (shown && !_sentHidden) return;
-        if (!shown && _sentHidden && now < _nextSend) return;
-        Send(new HeroShown { Scene = scene, Shown = shown });
+        if (shown && !cutscene && !_sentHidden && !_sentCutscene) return;
+        if (shown == !_sentHidden && cutscene == _sentCutscene && now < _nextSend) return;
+        Send(new HeroShown { Scene = scene, Shown = shown, InCutscene = cutscene });
         _sentHidden = !shown;
+        _sentCutscene = cutscene;
         _nextSend = now + Resend;
     }
 

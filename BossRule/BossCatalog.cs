@@ -33,10 +33,10 @@ internal record BossStart(string Kind, string? Object, string? Fsm, string? Stat
 }
 
 /// <summary>
-/// Where players count as in the arena: inside a trigger object's collider (kind "trigger"), or anywhere in the room
-/// (kind "room").
+/// Where players count as in the arena: inside a trigger object's collider (kind "trigger"), between its gates (kind
+/// "box": left, right, bottom, top; a room whose gates shut in its middle), or anywhere in the room (kind "room").
 /// </summary>
-internal record BossArea(string Kind, string? Object);
+internal record BossArea(string Kind, string? Object, ArenaBox? Box = null);
 
 /// <summary>
 /// A number the boss compares with its health to change phase, with its value at the boss's base health: an FSM
@@ -76,6 +76,8 @@ internal record BossFollow(string State, string From, IReadOnlyList<string> Echo
 /// Eater, Grand Mother Silk: endings and quests), its <c>Flag</c> is only the entry's name and the fight is won once this FSM
 /// reaches one of its end states (Spectate). <c>Conductor</c>: (Silkbound) "object|fsm" of a room FSM that picks the
 /// boss's moves and is no enemy (Dancer Control): the scene host's runs, the others follow it (Conductors).
+/// <c>Opens</c>: an object over the way in that only the fight's start takes away (the lid under the Trapper's bench, which
+/// her cage carries one player through), gone in every game once someone is in the arena.
 /// </summary>
 internal record BossEntry(
     string Flag,
@@ -93,7 +95,8 @@ internal record BossEntry(
     BossEnd? End = null,
     bool Release = false,
     BossWon? Won = null,
-    string? Conductor = null
+    string? Conductor = null,
+    string? Opens = null
 ) {
     /// <summary>
     /// A body's base health, which the boss's health settings multiply.
@@ -148,7 +151,8 @@ internal static class BossCatalog {
             (string) Need("boss")!,
             new BossStart((string) start["kind"]!, (string?) start["object"], (string?) start["fsm"],
                 (string?) start["state"], (string?) start["event"]),
-            new BossArea((string) area["kind"]!, (string?) area["object"]),
+            new BossArea((string) area["kind"]!, (string?) area["object"],
+                area["box"] is JArray b ? new ArenaBox((float) b[0], (float) b[1], (float) b[2], (float) b[3]) : null),
             (e["needs"] as JObject)?.Properties().ToDictionary(p => p.Name, p => (bool) p.Value)
             ?? new Dictionary<string, bool>(),
             (int) Need("hp"),
@@ -172,7 +176,8 @@ internal static class BossCatalog {
             e["won"] is JObject won
                 ? new BossWon((string) won["object"]!, (string) won["fsm"]!, ((string) won["state"]!).Split('|'))
                 : null,
-            (string?) e["conductor"]
+            (string?) e["conductor"],
+            (string?) e["opens"]
         );
     }
 }

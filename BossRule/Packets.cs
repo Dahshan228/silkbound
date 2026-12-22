@@ -33,7 +33,8 @@ internal enum BossPacketId {
     HeroShown,
     PlayerScene,
     RoomSwitch,
-    SessionSeed
+    SessionSeed,
+    StartAsked
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -57,6 +58,7 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.Mark => new PacketDataCollection<Mark>(),
         BossPacketId.CutsceneState => new PacketDataCollection<CutsceneState>(),
         BossPacketId.BossReady => new BossReady(),
+        BossPacketId.StartAsked => new StartAsked(),
         BossPacketId.Dialogue => new PacketDataCollection<DialogueMessage>(),
         BossPacketId.DropTaken => new DropTaken(),
         BossPacketId.TollCoins => new TollCoins(),
@@ -171,6 +173,7 @@ internal class HeroShown : BossPacket {
     public string Scene = "";
     public ushort Player;
     public bool Shown;
+    public bool InCutscene;   // a video on their screen: nobody to start a fight with yet
 
     public override bool IsReliable => false;
 
@@ -178,12 +181,14 @@ internal class HeroShown : BossPacket {
         packet.Write(Scene);
         packet.Write(Player);
         packet.Write(Shown);
+        packet.Write(InCutscene);
     }
 
     public override void ReadData(IPacket packet) {
         Scene = packet.ReadString();
         Player = packet.ReadUShort();
         Shown = packet.ReadBool();
+        InCutscene = packet.ReadBool();
     }
 }
 
@@ -288,6 +293,25 @@ internal class BossReady : BossPacket {
     public override void ReadData(IPacket packet) {
         Scene = packet.ReadString();
         Player = packet.ReadUShort();
+    }
+}
+
+/// <summary>
+/// (0.3.46) A boss's start went through in a game that does not run it (its player used the shrine, cut the silk, walked
+/// into the talk): the game that runs the boss starts it too. From a game, handed on to the others in the room.
+/// </summary>
+internal class StartAsked : BossPacket {
+    public string Scene = "";
+    public string Flag = "";
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Scene);
+        packet.Write(Flag);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Scene = packet.ReadString();
+        Flag = packet.ReadString();
     }
 }
 

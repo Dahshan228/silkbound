@@ -36,19 +36,21 @@ internal static class Presence {
 
     /// <summary>
     /// Every connected player and whether they are in the arena: inside one of its colliders, or in the room for a
-    /// room-wide area (also when the arena's objects are missing, so a fight can never wait forever).
+    /// room-wide area (also when the arena's objects are missing, so a fight can never wait forever). One whose screen
+    /// shows a video is not in yet.
     /// </summary>
     public static IReadOnlyCollection<PlayerPresence> Collect(BossEntry entry, IClientManager client, List<Collider2D> area) {
-        var anywhere = entry.Area.Kind != "trigger" || area.Count == 0;
-        bool Inside(Vector3 p) => anywhere || area.Any(c => c != null && Contains(ArenaBounds(c), p)) ||
+        var box = entry.Area.Box;
+        var anywhere = box == null && (entry.Area.Kind != "trigger" || area.Count == 0);
+        bool Inside(Vector3 p) => anywhere || box is { } b && b.Holds(p.x, p.y) || area.Any(c => c != null && Contains(ArenaBounds(c), p)) ||
             WaitRule.InPirateIntro(entry.Scene, entry.Flag, p.x, p.y);
 
         var hero = HeroController.instance;
         var players = new List<PlayerPresence> {
-            new(LocalId, client.Username, true, hero != null && Inside(hero.transform.position))
+            new(LocalId, client.Username, true, hero != null && !HeroShows.InCutscene(LocalId) && Inside(hero.transform.position))
         };
         players.AddRange(client.Players.Select(p => new PlayerPresence(p.Id, p.Username, true,
-            p.IsInLocalScene && (anywhere || p.PlayerObject != null && Inside(p.PlayerObject.transform.position)))));
+            p.IsInLocalScene && !HeroShows.InCutscene(p.Id) && (anywhere || p.PlayerObject != null && Inside(p.PlayerObject.transform.position)))));
         return players;
     }
 

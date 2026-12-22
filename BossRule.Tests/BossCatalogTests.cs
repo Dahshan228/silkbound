@@ -215,7 +215,7 @@ public class BossCatalogTests {
     // The Widow's talk takes the talker's hero and only her own roar gives it back, which runs in the scene host's game
     // only: a game that does not run her gives its hero back once her fight starts there
     [Fact]
-    public void A_boss_whose_start_leaves_the_hero_held_says_so_and_only_the_widow_does() {
+    public void A_boss_whose_start_leaves_the_hero_held_says_so() {
         var e = BossCatalog.Load("""
             [{"flag": "spinnerDefeated", "scene": "Belltown_Shrine", "gate": "right1", "boss": "Spinner Boss",
               "start": {"kind": "fsm", "object": "Spinner Boss", "fsm": "Control", "state": "Dormant", "event": "BATTLE START"},
@@ -224,7 +224,7 @@ public class BossCatalogTests {
         Assert.True(e.Release);
         Assert.False(BossCatalog.Load(SampleJson)[0].Release);
         var shipped = BossCatalog.Load(File.ReadAllText(Path.Combine("..", "..", "..", "..", "BossRule", "bosses.json")));
-        Assert.Equal(["spinnerDefeated"], shipped.Where(b => b.Release).Select(b => b.Flag));
+        Assert.Equal(["spinnerDefeated", "defeatedFirstWeaver"], shipped.Where(b => b.Release).Select(b => b.Flag));
     }
 
     // (coop) Lost Lace, Abyss Mass, the Bell Eater and Grand Mother Silk set no save flag when beaten: each is won at an
@@ -244,6 +244,23 @@ public class BossCatalogTests {
         Assert.Equal(["silkbound:lostLace", "silkbound:songKnightSecond", "silkbound:abyssMass", "silkbound:bellEater", "silkbound:grandMotherSilk", "silkbound:blueWhale", "silkbound:bayPirateBossFinal"],
             shipped.Where(b => b.Won != null).Select(b => b.Flag));
         Assert.DoesNotContain(shipped, b => b.Won == null && b.Flag.StartsWith("silkbound:"));
+    }
+
+    [Theory] // the room's far door, and the middle of the arena
+    [InlineData("spinnerDefeated", 95, 9, 50, 8)]
+    [InlineData("defeatedBellBeast", 200, 9, 86, 4)]
+    [InlineData("defeatedLace1", 35, 4, 97, 8)]
+    [InlineData("defeatedAntTrapper", 164, 108, 172, 9)]
+    [InlineData("defeatedPhantom", 41, 71, 77, 104)]
+    [InlineData("defeatedCloverDancers", 2, 27, 80, 38)]
+    [InlineData("defeatedLaceTower", 82, 101, 59, 101)]
+    [InlineData("defeatedFirstWeaver", 18, 10, 39, 9)]
+    [InlineData("defeatedCoralKing", 55, 30, 55, 551)]
+    public void A_boss_whose_gates_shut_inside_its_room_waits_between_them(string flag, float doorX, float doorY, float x, float y) {
+        var shipped = BossCatalog.Load(File.ReadAllText(Path.Combine("..", "..", "..", "..", "BossRule", "bosses.json")));
+        var box = shipped.First(b => b.Flag == flag).Area.Box!.Value;
+        Assert.False(box.Holds(doorX, doorY));
+        Assert.True(box.Holds(x, y));
     }
 
     [Fact]
@@ -274,7 +291,23 @@ public class BossCatalogTests {
         var follow = shipped.Single(b => b.Flag == "defeatedAntTrapper").Follow;
         Assert.NotNull(follow);
         Assert.Equal("Enter Pause", follow!.State);
-        Assert.Equal(["Idle", "Wait For Bench Break"], follow.From.Split('|'));
+        Assert.Equal(["Idle", "Wait For Bench Break", "Idle 2"], follow.From.Split('|'));
+    }
+
+    // (0.3.46) a hold on the boss's own BATTLE START came after her room had shut its gates or thrown her down (the First
+    // Weaver fell out of the world while the fight waited): the room's first step is the one held, a refight's too
+    [Theory]
+    [InlineData("defeatedFirstWeaver", false, "Shrine First Weaver", "INTERACT")]
+    [InlineData("defeatedCloverDancers", false, "Green Prince Boss NPC", "ENTERED")]
+    [InlineData("defeatedCoralKing", false, "Boss Scene", "ENTER")]
+    [InlineData("defeatedAntTrapper", false, "Boss Scene", "ENTER")]
+    [InlineData("defeatedBellBeast", false, "Thick Silk Vines Beast", "DESTROY")]
+    [InlineData("defeatedBellBeast", true, "Return Battle", "ENTER")]
+    public void A_boss_is_held_at_its_rooms_first_step(string flag, bool met, string step, string start) {
+        var shipped = BossCatalog.Load(File.ReadAllText(Path.Combine("..", "..", "..", "..", "BossRule", "bosses.json")));
+        var scene = shipped.First(b => b.Flag == flag).Scene;
+        var held = BossCatalog.Candidates(shipped, scene, name => met && name.StartsWith("encountered")).First(b => b.Flag == flag);
+        Assert.Equal((step, start), (held.Start.Object, held.Start.Event));
     }
 
     [Fact]

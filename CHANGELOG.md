@@ -32,6 +32,14 @@ What changed in each Silkbound release, newest first. Silkbound continues
   than one player does. The group's extra health now comes on top.
 - **Respawning in the room you died in keeps everything shared.** Its traps, crumbling platforms, bench bells, cutscenes
   and vehicles were no longer passed on to friends after such a reload.
+- **Nine more boss rooms wait at the arena, not at the room's door:** the Bell Beast, Lace (both fights), the Widow, the
+  Phantom, the Clover Dancers, the First Weaver, the Coral King and the Hunter's March trapper started as soon as everyone
+  was in the room, and shut their gates on a friend still walking up. Whoever is in first sees who the fight waits for and can move about
+  meanwhile, and a friend who touches the shrine, cuts the silk or walks into the trap first starts the fight for everyone.
+  A friend still watching the lift come up to Lace is waited for too.
+- **The floor over the lava challenge** breaks for everyone.
+- **The Steel Servant's rite waits for everyone and is heard once.** It began while a friend was still at the far door,
+  behind the rocks its fight brings down, and left whoever heard it out frozen until the host had heard it too.
 - **Fixed:** an error when a lift was unlocked in a friend's game, and enemies mixed up with one another in some rooms.
 
 ## 0.3.45

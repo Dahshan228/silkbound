@@ -24,6 +24,9 @@ internal static class DialogueHooks {
     private static (string Sheet, string Key) _text;
     private static int _talk, _page;
 
+    /// <summary>Whether a talk's box is open in this game.</summary>
+    public static bool Talking => _npc != null;
+
     public static void Apply(Harmony harmony) {
         var me = typeof(DialogueHooks);
         harmony.Patch(AccessTools.Method(typeof(DialogueBox), nameof(DialogueBox.StartConversation),

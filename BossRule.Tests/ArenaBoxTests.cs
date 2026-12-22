@@ -24,5 +24,16 @@ public class ArenaBoxTests {
     }
 
     [Fact]
-    public void With_no_area_it_is_the_room() => Assert.Null(ArenaBox.Inside([], [], [5]));
+    public void With_no_area_it_is_the_side_of_the_gates_its_enemies_are_on() {
+        var servant = ArenaBox.Beside([26], [42])!.Value; // Bone_Steel_Servant
+        Assert.True(servant.Holds(24, 5));
+        Assert.False(servant.Holds(41, 6));
+        Assert.False(servant.Holds(128, 28));
+        var roaches = ArenaBox.Beside([117, 81], [3, 126])!.Value; // Dust_03
+        Assert.True(roaches.Holds(60, 10));
+        Assert.False(roaches.Holds(126, 40));
+        Assert.False(roaches.Holds(1, 12));
+        Assert.Null(ArenaBox.Beside([26], []));
+        Assert.Null(ArenaBox.Beside([], [42]));
+    }
 }

@@ -166,6 +166,11 @@ internal static class ArenaHold {
 
         var trigger = battle.GetComponents<Collider2D>().Where(c => c.enabled && c.isTrigger).Select(Box).ToArray();
         var locks = battle.camLocks == null ? [] : battle.camLocks.GetComponentsInChildren<Collider2D>(true).Select(Box).ToArray();
+        if (trigger.Length + locks.Length == 0) { // any of its gates by any name: Bone_Steel_Servant's is a door
+            return ArenaBox.Beside(battle.GetComponentsInChildren<HealthManager>(true).Select(h => h.transform.position.x).ToArray(),
+                battle.gates == null ? [] : battle.gates.transform.Cast<Transform>().Select(g => g.position.x).ToArray());
+        }
+
         var gates = battle.gates == null
             ? []
             : battle.gates.transform.Cast<Transform>().Where(g => g.name.IndexOf("gate", StringComparison.OrdinalIgnoreCase) >= 0)
