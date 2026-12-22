@@ -21,7 +21,8 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **Sea of Sorrow fights hold together.** The kelp crew's fight waits for everyone, starts for everyone and goes on if
   the host leaves. Thanks to Jacobious52 (PR #14).
 - **Enemies look the same on both screens.** Enemies taken by the void are black for everyone, and so is what they throw.
-  Tinted enemies keep their colour. The void cores that hold enemies are shared.
+  Tinted enemies keep their colour, and those that come in dark brighten together. The void cores that hold enemies
+  are shared.
 - **The Mist is one maze.** Every player gets the same doors, platforms and traps, so you can walk it together.
 - **Lifts, doors and music boxes are shared.** Lifts, steam doors, music boxes and the carriage move for everyone when one
   player sets them off.

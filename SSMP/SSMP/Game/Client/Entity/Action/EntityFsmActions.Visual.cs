@@ -615,14 +615,25 @@ internal static partial class EntityFsmActions {
 
     #region Tk2dSpriteTweenColor
 
-    /// <summary>Builds network data from the FSM action: the colour the scene host's sprite turns to.</summary>
+    /// <summary>
+    /// Builds network data from the FSM action: the colour the scene host's sprite has now and the one it turns to. A
+    /// wave's fliers are painted dark and turn bright as they come in within one frame, before the copy has the dark: it
+    /// turned from bright to bright.
+    /// </summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dSpriteTweenColor action) {
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var sprite = gameObject == null ? null : gameObject.GetComponent<tk2dBaseSprite>();
+        if (sprite == null) {
+            return false;
+        }
+
+        WriteColor(data, sprite.color);
         WriteColor(data, action.color.Value);
         return true;
     }
 
     /// <summary>
-    /// Applies network data to the FSM action: the copy's sprite turns from its colour to the scene host's over the
+    /// Applies network data to the FSM action: the copy's sprite turns from the one colour to the other over the
     /// action's time, and has it once the state ends, as the game's (4,909 such actions in the room dumps).
     /// </summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, Tk2dSpriteTweenColor action) {
@@ -631,6 +642,7 @@ internal static partial class EntityFsmActions {
             return;
         }
 
+        var from = ReadColor(data);
         var color = ReadColor(data);
         var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
         var sprite = gameObject == null ? null : gameObject.GetComponent<tk2dBaseSprite>();
@@ -646,7 +658,7 @@ internal static partial class EntityFsmActions {
             return;
         }
 
-        var routine = MonoBehaviourUtil.Instance.StartCoroutine(Tween(sprite.color));
+        var routine = MonoBehaviourUtil.Instance.StartCoroutine(Tween(from));
         Tweens[sprite] = (routine, color);
         new ActionInState {
             Fsm = action.Fsm,
