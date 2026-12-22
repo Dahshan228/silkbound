@@ -96,8 +96,8 @@ internal static class DialogueChat {
     /// <summary>
     /// (0.3.22, rule A4) Another player's quest taken or finished: in this player's room and view (and nothing keeping
     /// them busy), the game's own accepted or completed message, as a find shows; else 0.3.21's chat line "Ann took X".
-    /// A delivery's accept also names its carrier (rule A1: the player who took it). Only shown: it holds no one
-    /// (probe_quest_prompt).
+    /// A delivery's accept also names its carrier (rule A1: the player who took it). The message takes this
+    /// player's input until they press a button, as it does the taker's.
     /// </summary>
     private static void TakeQuest(QuestNote note) {
         var quest = QuestManager.GetQuest(note.QuestKey) as FullQuestBase;

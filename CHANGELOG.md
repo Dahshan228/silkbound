@@ -27,6 +27,9 @@ What changed in each Silkbound release, newest first. Silkbound continues
   player sets them off.
 - **Traps and crumbling ground go off for everyone.** Crumbling and sinking platforms, trip wires, spike plates, mite
   traps, cages, ambushes and the bank's chests now do the same in every game.
+- **Act 3 bosses keep the void's health.** A boss taken by the void has twice the health, but starting the fight with
+  friends reset it, so two players met a weaker Last Judge, Skull King, Savage Beastfly, Vampire Gnat or Roachkeeper Chef
+  than one player does. The group's extra health now comes on top.
 - **Fixed:** an error when a lift was unlocked in a friend's game, and enemies mixed up with one another in some rooms.
 
 ## 0.3.45

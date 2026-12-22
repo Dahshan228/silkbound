@@ -59,7 +59,7 @@ internal sealed class StartGate {
     private BattleScene? _followedBattle;
     private string _followedScene = "";
     private bool _shutOnward;
-    private bool _loadHeld;
+    private bool _loadHeld, _loadTold;
     private (string Scene, string Flag)? _followStartPending;
 
     private bool HasFollowStart => _entry != null && _followStartPending == (_entry.Scene, _entry.Flag);
@@ -91,7 +91,7 @@ internal sealed class StartGate {
         _area = Presence.AreaColliders(entry);
         _scene = entry.Scene;
         _shutOnward = false;
-        _loadHeld = false;
+        _loadHeld = _loadTold = false;
         Loaded.Restart();
         Armed = this;
         Unarmed = null;
@@ -300,7 +300,7 @@ internal sealed class StartGate {
         _pendingEvent = null;
         _pendingBattle = false;
         _followStartPending = null;
-        _loadHeld = false;
+        _loadHeld = _loadTold = false;
         Loaded.Restart();
         if (Armed == this) Armed = null;
     }
@@ -391,7 +391,8 @@ internal sealed class StartGate {
                       $"{string.Join(", ", missing)} have it");
         }
 
-        if (go && missing.Count > 0) {
+        if (go && missing.Count > 0 && !_loadTold) {
+            _loadTold = true; // asked every frame until the boss starts
             Debug.Log($"[BossRule] Starting {_entry!.Boss} without players {string.Join(", ", missing)}'s boss " +
                       $"after {ReadyWait.TimeoutS} s");
         }
@@ -449,12 +450,25 @@ internal sealed class StartGate {
 
         foreach (var body in entry.Boss.Split('|').SelectMany(SceneObjects.Named)
                      .Where(go => !go.name.EndsWith("(Clone)")).Select(go => go.GetComponent<HealthManager>()).Where(h => h != null)) {
-            body.hp = BossScaling.ScaleHp(entry.BaseHp(body.gameObject.name), multiplier);
+            body.hp = BossScaling.ScaleHp(entry.BaseHp(body.gameObject.name), multiplier * VoidHealth(body));
         }
 
         ScalePhases(entry, multiplier);
         Debug.Log($"[BossRule] {entry.Boss}: health x{multiplier} for {players} players");
     }
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, bool> HasCustomHealth =
+        AccessTools.FieldRefAccess<BlackThreadState, bool>("useCustomHPMultiplier");
+    private static readonly AccessTools.FieldRef<BlackThreadState, float> CustomHealth =
+        AccessTools.FieldRefAccess<BlackThreadState, float>("customHPMultiplier");
+
+    /// <summary>
+    /// (0.3.46) What the game multiplies a body's health by when the void has it (Act 3; BlackThreadState's setup), else
+    /// 1: the catalog's is without, so Act 3's Roachkeeper Chef fell from 1200 to 900 as two players started him.
+    /// </summary>
+    private static float VoidHealth(HealthManager body) =>
+        !body.TryGetComponent<BlackThreadState>(out var state) || !state.IsBlackThreaded ? 1f
+        : HasCustomHealth(state) ? CustomHealth(state) : 2f;
 
     /// <summary>
     /// The boss's phase switch points for this fight's health: each catalog phase's FSM variable, or the fixed number

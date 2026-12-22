@@ -36,14 +36,23 @@ internal static class ArenaWaves {
     /// <summary>(0.3.46) The arenas that run here with this hero outside: their gates and camera lock
     /// (LockInBattle) wait for the hero to walk in, who would be shut out of the fight otherwise.</summary>
     private static readonly HashSet<BattleScene> Open = [];
-    private static bool _leaveOpen, _byFriend;
+    private static bool _leaveOpen, _byFriend, _locking;
+
+    private static bool Online => ArenaWins.SceneHost?.Invoke() == true || ArenaWins.NotSceneHost?.Invoke() == true;
 
     /// <summary>Whether the room fights in this arena: here, or in the scene host's game by its word.</summary>
     public static bool RunsInRoom(BattleScene battle) =>
         StartGate.BattleStarted(battle) || HostWave.ContainsKey(PathOf(battle.transform));
 
     /// <summary>Prefix on <c>BattleScene.LockInBattle</c>.</summary>
-    public static bool LockInPrefix() => !_leaveOpen;
+    public static bool LockInPrefix(BattleScene __instance) {
+        if (_leaveOpen) return false;
+        // the chef's gong shuts the gates seconds before the fight starts, on whoever is still outside, and the start
+        // waited for them: the start shuts them
+        if (_locking || !Online || StartGate.BattleStarted(__instance) || StartGate.BattleCompleted(__instance)) return true;
+        Debug.Log($"[BossRule] The gates of {PathOf(__instance.transform)} wait for its start");
+        return false;
+    }
 
     private static readonly MethodInfo StartWave = AccessTools.Method(typeof(BattleScene), "StartWave");
 
@@ -154,8 +163,9 @@ internal static class ArenaWaves {
 
         // whatever set it off, a start while this hero is outside would shut them out (the game's alert ranges see a
         // friend's hero too: Bone_18's pilgrim)
-        _leaveOpen = room != null && !ArenaWins.IsBossArena(room, __instance) && !StartGate.BattleStarted(__instance) &&
+        _leaveOpen = room != null && Online && !StartGate.BattleStarted(__instance) &&
                      !StartGate.BattleCompleted(__instance) && !LocalHeroIn(__instance);
+        _locking = true;
 
         // StartGate may still defer a boss's start: its first wave announces it. Any other arena's goes out now, so the
         // followers' gates close and their start delay runs with this game's.
@@ -165,9 +175,10 @@ internal static class ArenaWaves {
     }
 
     /// <summary>Postfix on <c>BattleScene.StartBattle</c>: the gates wait for this hero.</summary>
-    public static void StartBattlePostfix(BattleScene __instance) {
-        if (!_leaveOpen) return;
-        _leaveOpen = false;
+    public static void StartBattlePostfix(BattleScene __instance, bool __runOriginal) {
+        var open = _leaveOpen && __runOriginal;
+        _leaveOpen = _locking = false;
+        if (!open) return;
         Open.Add(__instance);
         SetTriggers(__instance, true); // the start turned them off; they tell when the hero is in
         Debug.Log($"[BossRule] The arena {PathOf(__instance.transform)} runs with its gates open: this hero is outside");
@@ -196,7 +207,9 @@ internal static class ArenaWaves {
         foreach (var battle in Open.Where(LocalHeroIn).ToArray()) {
             Open.Remove(battle);
             SetTriggers(battle, false);
+            _locking = true;
             battle.LockInBattle();
+            _locking = false;
             Debug.Log($"[BossRule] The arena {PathOf(battle.transform)}: this hero is in, its gates shut");
         }
     }
