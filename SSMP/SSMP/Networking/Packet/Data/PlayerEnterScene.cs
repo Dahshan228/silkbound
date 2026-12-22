@@ -1,4 +1,3 @@
-using SSMP.Game;
 using System.Collections.Generic;
 using SSMP.Math;
 
@@ -219,7 +218,6 @@ internal class ServerPlayerEnterScene : IPacketData {
     /// The scale of the player.
     /// </summary>
     public bool Scale { get; set; }
-    public bool ArenaRetry { get; set; }
 
     /// <summary>
     /// The ID of the animation clip of the player.
@@ -231,7 +229,7 @@ internal class ServerPlayerEnterScene : IPacketData {
         packet.Write(NewSceneName);
 
         packet.Write(Position);
-        packet.Write(RoomEntryFlags.Encode(Scale, ArenaRetry));
+        packet.Write(Scale);
 
         packet.Write(AnimationClipId);
     }
@@ -241,9 +239,7 @@ internal class ServerPlayerEnterScene : IPacketData {
         NewSceneName = packet.ReadString();
 
         Position = packet.ReadVector2();
-        var flags = packet.ReadByte();
-        Scale = RoomEntryFlags.Right(flags);
-        ArenaRetry = RoomEntryFlags.Retry(flags);
+        Scale = packet.ReadBool();
         AnimationClipId = packet.ReadUShort();
     }
 }

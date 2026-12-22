@@ -843,8 +843,6 @@ internal class EntityManager {
     /// </summary>
     private void ClearEntities() {
         _assignment.Reset();
-        IsSceneHost = false;
-        _sceneRoleDetermined = false;
         _startupSpawns.Clear();
         _runners.Clear();
         _picked.Clear();

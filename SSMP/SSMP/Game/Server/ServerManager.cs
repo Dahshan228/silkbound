@@ -310,12 +310,23 @@ internal abstract class ServerManager : IServerManager {
         return _sceneHostEpochs.AddOrUpdate(sceneName, 1, (_, current) => current + 1);
     }
 
-    private static double RetryTime() =>
-        (double) System.Diagnostics.Stopwatch.GetTimestamp() / System.Diagnostics.Stopwatch.Frequency;
+    /// <summary>The room's host goes to one of its other players: one who is not dead, if there is one.</summary>
+    private void HandSceneOn(ServerPlayerData from, string sceneName, List<KeyValuePair<ushort, ServerPlayerData>> others) {
+        var epoch = GetNextSceneHostEpoch(sceneName);
+        var next = others.OrderBy(pair => pair.Value.Dead).First();
+        next.Value.IsSceneHost = true;
+        from.IsSceneHost = false;
 
-    private void ClearRoomEntities(string scene) {
-        foreach (var pair in _entityData) {
-            if (pair.Key.Scene == scene) _entityData.TryRemove(pair.Key, out _);
+        Logger.Info($"Player {from.Id} left scene. Host transferred to {next.Key} in scene {sceneName} (epoch {epoch})");
+
+        foreach (var pair in others) {
+            _netServer.GetUpdateManagerForClient(pair.Key)?.SetSceneHostTransfer(sceneName, epoch, demote: pair.Key != next.Key);
+        }
+    }
+
+    private void ClearRoomEntities(string sceneName) {
+        foreach (var key in _entityData.Keys) {
+            if (key.Scene == sceneName) _entityData.TryRemove(key, out _);
         }
     }
 
@@ -605,11 +616,12 @@ internal abstract class ServerManager : IServerManager {
 
         // Store it in their PlayerData object
         playerData.CurrentScene = newSceneName;
+        playerData.Dead = false;
         playerData.Position = playerEnterScene.Position;
         playerData.Scale = playerEnterScene.Scale;
         playerData.AnimationId = playerEnterScene.AnimationClipId;
 
-        OnClientEnterScene(playerData, playerEnterScene.ArenaRetry);
+        OnClientEnterScene(playerData);
         SendChangesSinceJoin(playerData);
 
         try {
@@ -623,10 +635,8 @@ internal abstract class ServerManager : IServerManager {
     /// Method that handles a player entering a scene.
     /// </summary>
     /// <param name="playerData">The ServerPlayerData corresponding to the player.</param>
-    /// <param name="arenaRetry">Whether this entry follows a death in the same wave arena.</param>
-    private void OnClientEnterScene(ServerPlayerData playerData, bool arenaRetry) {
+    private void OnClientEnterScene(ServerPlayerData playerData) {
         var enterSceneList = new List<ClientPlayerEnterScene>();
-        var alreadyPlayersInScene = false;
 
         foreach (var (key, otherPlayerData) in _playerData) {
             // Skip source player
@@ -648,8 +658,6 @@ internal abstract class ServerManager : IServerManager {
 
                 Logger.Debug($"Sending that {key} is already in scene to {playerData.Id}");
 
-                alreadyPlayersInScene = true;
-
                 // Also send a packet to the client that switched scenes,
                 // notifying that these players are already in this new scene.
                 enterSceneList.Add(
@@ -670,14 +678,21 @@ internal abstract class ServerManager : IServerManager {
         var sceneHostEpoch = 0u;
 
         if (FullSynchronisation) {
-            var retry = playerData.Retry.Enter(playerData.CurrentScene, arenaRetry, RetryTime(),
-                enterSceneList.Select(p => _playerData.TryGetValue(p.Id, out var peer) ? peer.Retry : new ArenaRetry()));
-            if (retry) {
-                // Only the last reloader has untouched originals. Never replay
-                // the abandoned attempt's HP, active bits or FSMs onto them.
+            // (coop) A reload into the same room sends no leave. After a wipe the reloads overlapped, so the room never
+            // emptied and the first one back got the lost fight's enemies: with only dead players there it starts over.
+            // And a host who reloaded beside a living friend came back as a follower but stayed the server's host, so no
+            // game ran the room.
+            var others = _playerData.Where(p => p.Key != playerData.Id && p.Value.CurrentScene == playerData.CurrentScene).ToList();
+            makeEnteringPlayerHost = !RoomOccupancy.IsPlayed(others.Select(p => p.Value.Dead));
+            if (makeEnteringPlayerHost) {
+                if (others.Count > 0) Logger.Info($"Everyone in {playerData.CurrentScene} is dead: it starts over for {playerData.Id}");
                 ClearRoomEntities(playerData.CurrentScene);
-                Logger.Info($"Arena retry in {playerData.CurrentScene}: discarded old snapshot and assigned a fresh runner");
+                foreach (var other in others) other.Value.IsSceneHost = false;
+                GetNextSceneHostEpoch(playerData.CurrentScene);
+            } else if (playerData.IsSceneHost) {
+                HandSceneOn(playerData, playerData.CurrentScene, others);
             }
+
             foreach (var (entityKey, entityData) in _entityData) {
                 // Check which entities are actually in the scene that the player is entering
                 if (!entityKey.Scene.Equals(playerData.CurrentScene)) {
@@ -755,40 +770,11 @@ internal abstract class ServerManager : IServerManager {
                 reliableEntityUpdateList.Add(reliableEntityUpdate);
             }
 
-            var isReturningPreviousHost = retry || playerData.LastHostedScene == playerData.CurrentScene;
-            var shouldDemoteCurrentHost = alreadyPlayersInScene && isReturningPreviousHost;
-            makeEnteringPlayerHost = !alreadyPlayersInScene || isReturningPreviousHost;
-
-            if (shouldDemoteCurrentHost) {
-                var epoch = GetNextSceneHostEpoch(playerData.CurrentScene);
-                foreach (var (key, otherPlayerData) in _playerData) {
-                    if (key == playerData.Id) continue;
-                    if (otherPlayerData.CurrentScene != playerData.CurrentScene) continue;
-
-                    if (otherPlayerData.IsSceneHost) {
-                        otherPlayerData.IsSceneHost = false;
-
-                        _netServer
-                            .GetUpdateManagerForClient(key)
-                            ?.SetSceneHostTransfer(playerData.CurrentScene, epoch, demote: true);
-
-                        Logger.Info(
-                            $"Demoted player {key} ({otherPlayerData.Username}) in scene {playerData.CurrentScene} since the previous host {playerData.Id} ({playerData.Username}) re-entered (epoch {epoch})"
-                        );
-                    } else {
-                        _netServer
-                            .GetUpdateManagerForClient(key)
-                            ?.SetSceneHostTransfer(playerData.CurrentScene, epoch, demote: true);
-                    }
-                }
-            }
-
             if (makeEnteringPlayerHost) {
                 Logger.Debug($"Making {playerData.Id} the scene host");
                 playerData.IsSceneHost = true;
             }
 
-            playerData.LastHostedScene = null;
             sceneHostEpoch = _sceneHostEpochs.GetOrAdd(playerData.CurrentScene, 0u);
         }
 
@@ -1311,7 +1297,6 @@ internal abstract class ServerManager : IServerManager {
         // It can happen that enter scene data arrives earlier than the leave scene packet, in which case this will
         // not be true, and we don't want to set the current scene (which is now already something else) to empty
         if (playerData.CurrentScene == sceneName) {
-            playerData.Retry.Leave();
             playerData.CurrentScene = "";
         }
 
@@ -1328,20 +1313,7 @@ internal abstract class ServerManager : IServerManager {
         }
 
         if (FullSynchronisation && playerData.IsSceneHost && scenePlayers.Count > 0) {
-            var epoch = GetNextSceneHostEpoch(sceneName);
-            var newHostPair = scenePlayers[0];
-            newHostPair.Value.IsSceneHost = true;
-            playerData.IsSceneHost = false;
-
-            Logger.Info(
-                $"Player {id} left scene. Host transferred to {newHostPair.Key} in scene {sceneName} (epoch {epoch})"
-            );
-
-            foreach (var pair in scenePlayers) {
-                var updateManager = _netServer.GetUpdateManagerForClient(pair.Key);
-                bool isNewHost = (pair.Key == newHostPair.Key);
-                updateManager?.SetSceneHostTransfer(sceneName, epoch, demote: !isNewHost);
-            }
+            HandSceneOn(playerData, sceneName, scenePlayers);
         }
 
         foreach (var pair in scenePlayers) {
@@ -1437,48 +1409,7 @@ internal abstract class ServerManager : IServerManager {
 
         Logger.Info($"Received PlayerDeath data from ({id}, {playerData.Username})");
 
-        if (ServerSaveData.IsSteelSoul()) {
-            // We are running a Steel Soul save file, so we wipe the player-specific data for the player
-            lock (ServerSaveData) {
-                ServerSaveData.PlayerSaveData.Remove(playerData.AuthKey);
-            }
-
-            Logger.Info("  Wiped player save data (Steel Soul)");
-        }
-
-        if (FullSynchronisation && playerData.IsSceneHost) {
-            var sceneName = playerData.CurrentScene;
-            var scenePlayers = new List<KeyValuePair<ushort, ServerPlayerData>>();
-            foreach (var pair in _playerData) {
-                if (pair.Key != id && pair.Value.CurrentScene == sceneName) {
-                    scenePlayers.Add(pair);
-                }
-            }
-
-            if (scenePlayers.Count > 0) {
-                var epoch = GetNextSceneHostEpoch(sceneName);
-                var newHostPair = scenePlayers[0];
-                newHostPair.Value.IsSceneHost = true;
-                playerData.IsSceneHost = false;
-                playerData.LastHostedScene = sceneName;
-
-                Logger.Info(
-                    $"Player {id} ({playerData.Username}) died. Host transferred to {newHostPair.Key} ({newHostPair.Value.Username}) in scene {sceneName} (epoch {epoch})"
-                );
-
-                foreach (var pair in scenePlayers) {
-                    var updateManager = _netServer.GetUpdateManagerForClient(pair.Key);
-                    var isNewHost = (pair.Key == newHostPair.Key);
-                    updateManager?.SetSceneHostTransfer(sceneName, epoch, demote: !isNewHost);
-                }
-            }
-        }
-
-        SendDataInSameScene(
-            id,
-            playerData.CurrentScene,
-            otherId => { _netServer.GetUpdateManagerForClient(otherId)?.AddPlayerDeathData(id); }
-        );
+        playerData.Dead = true;
     }
 
     /// <summary>

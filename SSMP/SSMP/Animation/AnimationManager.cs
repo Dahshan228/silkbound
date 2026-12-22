@@ -30,8 +30,6 @@ internal class AnimationManager {
     /// animation events are logged.
     /// </summary>
     private static bool _debugLogAnimations = false;
-
-    internal ArenaDeath PendingArenaDeath { get; } = new();
     
     /// <summary>
     /// The distance threshold for playing certain effects.
@@ -932,7 +930,6 @@ internal class AnimationManager {
     /// Deregister the game hooks for the animation manager.
     /// </summary>
     public void DeregisterHooks() {
-        PendingArenaDeath.Clear();
         SceneManager.activeSceneChanged -= OnSceneChange;
         DeregistersAnimatorHooks();
 
@@ -2149,12 +2146,7 @@ internal class AnimationManager {
             return;
         }
 
-        // The next reliable entry can identify a shared retry even if the
-        // death animation was dropped or both loads overlap.
-        PendingArenaDeath.Record(SceneUtil.GetCurrentSceneName(),
-            UnityEngine.Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)
-                .Any(b => b.waves is { Count: > 1 }));
-        Logger.Debug("Client has died, sending death animation");
+        Logger.Debug("Client has died, sending PlayerDeath data");
 
         // Let the server know that we have died
         byte[] effectInfo = [

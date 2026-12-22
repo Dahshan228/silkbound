@@ -55,11 +55,10 @@ internal class ServerPlayerData : IServerPlayer {
     public bool IsSceneHost { get; set; }
 
     /// <summary>
-    /// The name of the scene this player last hosted before dying or leaving.
+    /// (coop) Whether this player died in their current room and has not come back into a room yet. They stay in the
+    /// room for the others (their death is shown there), but nobody plays it for them (<see cref="RoomOccupancy"/>).
     /// </summary>
-    public string? LastHostedScene { get; set; }
-
-    internal ArenaRetry Retry { get; } = new();
+    public bool Dead { get; set; }
 
     /// <summary>
     /// Reference of the authorized list for checking whether this player is authorized.

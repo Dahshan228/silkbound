@@ -344,6 +344,7 @@ internal class ClientManager : IClientManager {
         CustomHooks.HeroControllerStartAction += OnHeroControllerStart;
 
         EventHooks.HeroControllerUpdate += OnHeroControllerUpdate;
+        EventHooks.GameManagerPlayerDead += OnPlayerDead;
 
         CustomHooks.AfterEnterSceneHeroTransformed += OnEnterScene;
 
@@ -372,6 +373,7 @@ internal class ClientManager : IClientManager {
         CustomHooks.HeroControllerStartAction -= OnHeroControllerStart;
 
         EventHooks.HeroControllerUpdate -= OnHeroControllerUpdate;
+        EventHooks.GameManagerPlayerDead -= OnPlayerDead;
 
         CustomHooks.AfterEnterSceneHeroTransformed -= OnEnterScene;
 
@@ -1404,6 +1406,11 @@ internal class ClientManager : IClientManager {
         }
     }
 
+    /// <summary>(coop) This player really died: the server no longer counts them as playing their room.</summary>
+    private void OnPlayerDead() {
+        if (_netClient.IsConnected) _netClient.UpdateManager.SetDeath();
+    }
+
     /// <summary>
     /// Callback method for the local player enters a scene. Used to network to the server that a scene is entered.
     /// </summary>
@@ -1436,8 +1443,7 @@ internal class ClientManager : IClientManager {
             SceneUtil.GetCurrentSceneName(),
             position,
             scale.x > 0,
-            animationClipId,
-            _animationManager.PendingArenaDeath.Consume(sceneName)
+            animationClipId
         );
     }
 

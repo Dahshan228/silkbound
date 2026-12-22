@@ -1378,7 +1378,7 @@ internal class Entity {
     public void InitializeClient(uint sceneHostEpoch = 0) {
         // On demotion the original and every component must relinquish authority.
         // InitializeClient alone leaves the HP poll reading the hidden original.
-        if (!_isControlled) {
+        if (!_isControlled && Object.Host != null && Object.Client != null) {
             MakeFollower(sceneHostEpoch);
             return;
         }
