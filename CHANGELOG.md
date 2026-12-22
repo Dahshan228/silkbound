@@ -45,6 +45,8 @@ What changed in each Silkbound release, newest first. Silkbound continues
   the embers around them, not only the colour of each slash.
 - **Nobody is left frozen at the pirate captain's crest.** When the host closed the crest's message first, a friend still
   reading it could never move again.
+- **Friends aren't torn to pieces on the boat.** Another player's hero was drawn in shreds while riding the Sea of Sorrow's
+  boat, and in any other move your game had not shown yet.
 - **Fixed:** an error when a lift was unlocked in a friend's game, and enemies mixed up with one another in some rooms.
 
 ## 0.3.45

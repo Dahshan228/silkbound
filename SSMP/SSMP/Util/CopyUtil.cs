@@ -145,6 +145,11 @@ internal static class CopyUtil {
         GameObject targetObject,
         Dictionary<object, object> objectDict
     ) {
+        // (Silkbound) a collection the hero has not drawn from yet has no material on its sprites until its first use
+        // (Init), and the copy, whose materialInsts are set below, never does that itself: another player's hero drew those
+        // clips with the last clip's texture, in shreds (the boatbug's ride, Sit Look Left Idle), and each frame of it threw
+        _ = original.inst;
+
         var newSpriteCollectionData = targetObject.AddComponent<tk2dSpriteCollectionData>();
 
         newSpriteCollectionData.version = original.version;
