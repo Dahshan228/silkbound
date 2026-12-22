@@ -67,6 +67,7 @@ public static class EventHooks {
     /// Hook for GameManager.QuitGame.
     /// </summary>
     private static Hook? _gameManagerQuitGameHook;
+    private static Hook? _gameManagerPlayerDeadHook;
 
     /// <summary>(coop) Hook for GameManager.RunStartNewGame: a new game's load, which the waiting room holds.</summary>
     private static Hook? _gameManagerRunStartNewGameHook;
@@ -225,6 +226,12 @@ public static class EventHooks {
     public static event Action? GameManagerQuitGame;
 
     /// <summary>
+    /// (coop) Event that is called as the game's own death goes ahead (GameManager.PlayerDead, from HeroController.Die):
+    /// not for a death BossRule makes a Rebind down or a watch, which <see cref="HeroControllerDie"/> still tells of.
+    /// </summary>
+    public static event Action? GameManagerPlayerDead;
+
+    /// <summary>
     /// Event that is called when GameManager.SaveGame is called.
     /// </summary>
     public static event Action<int>? GameManagerSaveGame;
@@ -376,6 +383,11 @@ public static class EventHooks {
             typeof(GameManager).GetMethod(nameof(GameManager.ContinueGame)),
             OnGameManagerContinueGame
         );
+        _gameManagerPlayerDeadHook = new Hook(
+            typeof(GameManager).GetMethod(nameof(GameManager.PlayerDead)),
+            OnGameManagerPlayerDead
+        );
+
         _gameManagerQuitGameHook = new Hook(
             typeof(GameManager).GetMethod(nameof(GameManager.QuitGame)),
             OnGameManagerQuitGame
@@ -593,6 +605,11 @@ public static class EventHooks {
         }
 
         GameManagerContinueGame?.Invoke();
+    }
+
+    private static IEnumerator OnGameManagerPlayerDead(Func<GameManager, float, IEnumerator> orig, GameManager self, float waitTime) {
+        GameManagerPlayerDead?.Invoke();
+        return orig(self, waitTime);
     }
 
     private static IEnumerator OnGameManagerQuitGame(Func<GameManager, IEnumerator> orig, GameManager self) {

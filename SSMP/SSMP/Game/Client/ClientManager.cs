@@ -344,6 +344,7 @@ internal class ClientManager : IClientManager {
         CustomHooks.HeroControllerStartAction += OnHeroControllerStart;
 
         EventHooks.HeroControllerUpdate += OnHeroControllerUpdate;
+        EventHooks.GameManagerPlayerDead += OnPlayerDead;
 
         CustomHooks.AfterEnterSceneHeroTransformed += OnEnterScene;
 
@@ -372,6 +373,7 @@ internal class ClientManager : IClientManager {
         CustomHooks.HeroControllerStartAction -= OnHeroControllerStart;
 
         EventHooks.HeroControllerUpdate -= OnHeroControllerUpdate;
+        EventHooks.GameManagerPlayerDead -= OnPlayerDead;
 
         CustomHooks.AfterEnterSceneHeroTransformed -= OnEnterScene;
 
@@ -981,6 +983,7 @@ internal class ClientManager : IClientManager {
 
             // Whether there were players in the scene or not, we have now determined whether
             // we are the scene host
+            _entityManager.FinishEntry(alreadyInScene.SceneHostEpoch);
             _sceneHostDetermined = true;
         }
     }
@@ -1168,11 +1171,7 @@ internal class ClientManager : IClientManager {
             return;
         }
 
-        if (hostTransfer.Demote) {
-            _entityManager.InitializeSceneClient(hostTransfer.SceneHostEpoch);
-        } else {
-            _entityManager.BecomeSceneHost(hostTransfer.SceneHostEpoch);
-        }
+        _entityManager.TransferRole(hostTransfer.SceneHostEpoch, hostTransfer.Demote);
     }
 
     /// <summary>
@@ -1405,6 +1404,11 @@ internal class ClientManager : IClientManager {
             // Update the last scale, since it changed
             _lastScale = newScale;
         }
+    }
+
+    /// <summary>(coop) This player really died: the server no longer counts them as playing their room.</summary>
+    private void OnPlayerDead() {
+        if (_netClient.IsConnected) _netClient.UpdateManager.SetDeath();
     }
 
     /// <summary>
