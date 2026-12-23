@@ -23,7 +23,11 @@ internal sealed class GameScreen {
 
     public string Title { get; }
 
-    public bool Shown { get; private set; }
+    /// <summary>Whether it is up. One the game destroyed while it was (the title loading again under it) is not: hiding it
+    /// threw, and the join that wanted it hidden never got into the game.</summary>
+    public bool Shown { get => _shown && Alive; private set => _shown = value; }
+
+    private bool _shown;
 
     /// <summary>Whether its game object still exists (a scene change can take the game's menus with it).</summary>
     public bool Alive => _screen;
