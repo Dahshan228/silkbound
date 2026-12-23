@@ -630,13 +630,21 @@ internal class CoinTake : BossPacket {
     }
 }
 
-/// <summary>(0.3.46) The session's number, asked for by each game as it joins (<see cref="SharedRooms"/>).</summary>
+/// <summary>(0.3.46) The session's number, asked for by each game as it joins (<see cref="SharedRooms"/>), and the server's
+/// clock in seconds, asked for again every 10 s (0.3.47, <see cref="SharedSea"/>).</summary>
 internal class SessionSeed : BossPacket {
     public int Seed;
+    public double Clock;
 
-    public override void WriteData(IPacket packet) => packet.Write(Seed);
+    public override void WriteData(IPacket packet) {
+        packet.Write(Seed);
+        packet.Write(Clock);
+    }
 
-    public override void ReadData(IPacket packet) => Seed = packet.ReadInt();
+    public override void ReadData(IPacket packet) {
+        Seed = packet.ReadInt();
+        Clock = packet.ReadDouble();
+    }
 }
 
 /// <summary>(Silkbound 0.3.27) The scene host's world rumble (<see cref="WorldRumbles"/>): its scene, manager and seed.</summary>

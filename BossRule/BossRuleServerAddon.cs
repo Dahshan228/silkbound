@@ -106,9 +106,11 @@ internal class BossRuleServerAddon : ServerAddon {
         });
         // (0.3.46) the rooms the game makes up at random are drawn alike in every game (SharedRooms)
         var session = new System.Random().Next();
+        var sessionClock = System.Diagnostics.Stopwatch.StartNew();
         // asked for, not sent as they join: a game's add-ons are not ready to read then (the packet came again, an error first)
         receiver.RegisterPacketHandler<SessionSeed>(BossPacketId.SessionSeed,
-            (id, _) => _sender.SendSingleData(BossPacketId.SessionSeed, new SessionSeed { Seed = session }, id));
+            (id, _) => _sender.SendSingleData(BossPacketId.SessionSeed,
+                new SessionSeed { Seed = session, Clock = sessionClock.Elapsed.TotalSeconds }, id));
         // (Silkbound) where each player is on the map, for the teammate markers' cross-scene direction: a game names
         // its scene and map zone, the server keeps it and passes it to the others; one who joins gets a snapshot
         var scenes = new Dictionary<ushort, (PlayerScene Data, bool InScene)>();

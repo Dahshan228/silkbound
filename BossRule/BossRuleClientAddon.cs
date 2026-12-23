@@ -270,7 +270,10 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<DropTaken>(BossPacketId.DropTaken, DropShare.Received);
         receiver.RegisterPacketHandler<TollCoins>(BossPacketId.TollCoins, TollFollow.Received);
         receiver.RegisterPacketHandler<RoomSwitch>(BossPacketId.RoomSwitch, RoomSwitches.Received);
-        receiver.RegisterPacketHandler<SessionSeed>(BossPacketId.SessionSeed, s => SharedRooms.Session = s.Seed);
+        receiver.RegisterPacketHandler<SessionSeed>(BossPacketId.SessionSeed, s => {
+            SharedRooms.Session = s.Seed;
+            SharedSea.Received(s.Clock);
+        });
         receiver.RegisterPacketHandler<CoinTake>(BossPacketId.CoinTake, SharedCoins.Received);
         receiver.RegisterPacketHandler<CoinFling>(BossPacketId.CoinFling, SharedCoins.ReceivedFling);
         receiver.RegisterPacketHandler<WorldRumble>(BossPacketId.WorldRumble, r => WorldRumbles.Received(r.Scene, r.Manager, r.Seed));
@@ -317,7 +320,7 @@ internal class BossRuleClientAddon : ClientAddon {
         clientApi.ClientManager.ConnectEvent += () => {
             _connected = true;
             _wantArm = true;
-            sender.SendSingleData(BossPacketId.SessionSeed, new SessionSeed());
+            SharedSea.Connect(() => sender.SendSingleData(BossPacketId.SessionSeed, new SessionSeed()));   // the session's number too
             ArenaHold.Client = clientApi.ClientManager;
             Spectate.Leaving = false;
             DialogueChat.Reset();
@@ -356,6 +359,7 @@ internal class BossRuleClientAddon : ClientAddon {
             TollFollow.Send = null;
             RoomSwitches.Send = null;
             SharedRooms.Session = null;
+            SharedSea.Disconnect();
             SharedCoins.Send = null;
             SharedCoins.SendFling = null;
             WorldRumbles.Send = null;
@@ -469,6 +473,7 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) TeammateIndicators.Tick();
         if (_connected) TeammateMapIcons.Tick();
         if (_connected) PlayerList.Tick();
+        if (_connected) SharedSea.Tick();
     }
 
     /// <summary>

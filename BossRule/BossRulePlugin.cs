@@ -111,6 +111,7 @@ public class BossRulePlugin : BaseUnityPlugin {
             postfix: new HarmonyMethod(typeof(DropShare), nameof(DropShare.DropItemPostfix)));
         RoomSwitches.Patch(harmony);
         SharedRooms.Patch(harmony);
+        SharedSea.Patch(harmony);
         harmony.Patch(AccessTools.Method(typeof(PlayAudioEventBase), nameof(PlayAudioEventBase.OnEnter)),
             postfix: new HarmonyMethod(typeof(TollFollow), nameof(TollFollow.AudioPostfix)));
         harmony.Patch(AccessTools.Method(typeof(FsmState), nameof(FsmState.OnEnter)),
