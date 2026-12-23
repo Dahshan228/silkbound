@@ -343,7 +343,7 @@ internal class BossRuleClientAddon : ClientAddon {
             Rides.Send = trip => sender.SendSingleData(BossPacketId.RideTrip, trip);
             HeroShows.Send = shown => sender.SendCollectionData(BossPacketId.HeroShown, shown);
             TeammateIndicators.SendScene = scene => sender.SendCollectionData(BossPacketId.PlayerScene, scene);
-            PlayerList.Connect(clientApi, ping => sender.SendSingleData(BossPacketId.PlayerPing, ping));
+            PlayerList.Connect(clientApi, ping => sender.SendCollectionData(BossPacketId.PlayerPing, ping));
         };
         clientApi.ClientManager.DisconnectEvent += () => {
             _connected = false;

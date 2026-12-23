@@ -146,7 +146,8 @@ internal static class PlayerList {
 
     /// <summary>Once per frame while connected, from the plugin: the F4 toggle, the ping send and the list's rows and fade.</summary>
     public static void Tick() {
-        if (_key != null && ShortcutDown(_key.Value)) _open = !_open;
+        // a press where the list cannot show (a menu, the chat, a pause) is not kept for later
+        if (_key != null && ShortcutDown(_key.Value) && CanShow()) _open = !_open;
         SendOwn();
         Prune();
         if (!_open || !CanShow()) {

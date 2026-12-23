@@ -87,7 +87,8 @@ internal abstract class BossPacket : IPacketData {
         // (Silkbound) a collection: two switches can be worked in one frame
         BossPacketId.RoomSwitch => new PacketDataCollection<RoomSwitch>(),
         BossPacketId.SessionSeed => new SessionSeed(),
-        BossPacketId.PlayerPing => new PlayerPing(),
+        // (Silkbound) a collection: two players' pings can be passed on in one send
+        BossPacketId.PlayerPing => new PacketDataCollection<PlayerPing>(),
         _ => new Outcome()
     };
 

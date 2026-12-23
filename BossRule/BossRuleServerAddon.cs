@@ -99,8 +99,10 @@ internal class BossRuleServerAddon : ServerAddon {
         // stays as sent, the sender's own word
         receiver.RegisterPacketHandler<PlayerPing>(BossPacketId.PlayerPing, (id, ping) => {
             ping.Player = id;
-            var others = serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray();
-            if (others.Length > 0) _sender.SendSingleData(BossPacketId.PlayerPing, ping, others);
+            foreach (var peer in serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray()) {
+                try { _sender.SendCollectionData(BossPacketId.PlayerPing, ping, peer); }
+                catch (System.InvalidOperationException) { /* this one just left: the others still get it */ }
+            }
         });
         // (0.3.46) the rooms the game makes up at random are drawn alike in every game (SharedRooms)
         var session = new System.Random().Next();
