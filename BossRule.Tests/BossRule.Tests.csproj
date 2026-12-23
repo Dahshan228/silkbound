@@ -48,6 +48,7 @@
         <Compile Include="..\BossRule\FightRule.cs" Link="FightRule.cs"/>
     <Compile Include="..\BossRule\LureRule.cs" Link="LureRule.cs"/>
     <Compile Include="..\BossRule\TeammateIndicatorLayout.cs" Link="TeammateIndicatorLayout.cs"/>
+    <Compile Include="..\BossRule\PlayerListLayout.cs" Link="PlayerListLayout.cs"/>
     </ItemGroup>
 
     <ItemGroup>

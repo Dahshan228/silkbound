@@ -110,6 +110,9 @@ internal static class TeammateMapIcons {
 
     private static bool IsMapOpen => TeammateIndicatorLayout.IsSceneMapOpen(_quickMapOpen, _worldMapOpen, _worldMapZoomed);
 
+    /// <summary>The map is showing (the quick map or the world map): the player list hides under it.</summary>
+    internal static bool MapShowing => _quickMapOpen || _worldMapOpen;
+
     /// <summary>Connected: the pins may show on the map from now.</summary>
     public static void Connect(IClientManager client) {
         Disconnect();

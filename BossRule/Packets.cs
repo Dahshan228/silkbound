@@ -34,7 +34,8 @@ internal enum BossPacketId {
     PlayerScene,
     RoomSwitch,
     SessionSeed,
-    StartAsked
+    StartAsked,
+    PlayerPing
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -86,6 +87,7 @@ internal abstract class BossPacket : IPacketData {
         // (Silkbound) a collection: two switches can be worked in one frame
         BossPacketId.RoomSwitch => new PacketDataCollection<RoomSwitch>(),
         BossPacketId.SessionSeed => new SessionSeed(),
+        BossPacketId.PlayerPing => new PlayerPing(),
         _ => new Outcome()
     };
 
@@ -818,5 +820,31 @@ internal class PlayerScene : BossPacket {
         AnchorScene = packet.ReadString();
         AnchorX = packet.ReadFloat();
         AnchorY = packet.ReadFloat();
+    }
+}
+
+/// <summary>
+/// (Silkbound) A player's round-trip time to the server, for the F4 player list: from that player's game to the
+/// server (which sets <see cref="Player"/> to the sender's id) and on to every other player. <see cref="Host"/> is
+/// the sender's own word (their game runs the server), kept as sent by the relay. Not reliable: the next one comes
+/// in 2 s, and a lost one is replaced.
+/// </summary>
+internal class PlayerPing : BossPacket {
+    public ushort Player;
+    public ushort Ping;
+    public bool Host;
+
+    public override bool IsReliable => false;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write(Player);
+        packet.Write(Ping);
+        packet.Write(Host);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Player = packet.ReadUShort();
+        Ping = packet.ReadUShort();
+        Host = packet.ReadBool();
     }
 }
