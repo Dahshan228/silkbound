@@ -285,6 +285,8 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<HeroShown>(BossPacketId.HeroShown, HeroShows.Received);
         // (Silkbound) which room each player is in, for the teammate markers' cross-scene aim
         receiver.RegisterPacketHandler<PlayerScene>(BossPacketId.PlayerScene, TeammateIndicators.ReceivedScene);
+        // (Silkbound) the other players' pings, for the F4 player list
+        receiver.RegisterPacketHandler<PlayerPing>(BossPacketId.PlayerPing, PlayerList.Received);
         HeroShows.PlayerObject = id => LureShare.PlayerObject?.Invoke(id);
         clientApi.ClientManager.PlayerLeaveSceneEvent += player => HeroShows.Forget(player.Id);
         clientApi.ClientManager.PlayerDisconnectEvent += player => HeroShows.Forget(player.Id);
@@ -294,6 +296,7 @@ internal class BossRuleClientAddon : ClientAddon {
         clientApi.ClientManager.PlayerDisconnectEvent += player => LureShare.Forget(player.Id);
         clientApi.ClientManager.PlayerDisconnectEvent += player => TeammateIndicators.Forget(player.Id);
         clientApi.ClientManager.PlayerDisconnectEvent += player => TeammateMapIcons.Forget(player.Id);
+        clientApi.ClientManager.PlayerDisconnectEvent += player => PlayerList.Forget(player.Id);
 
         ArenaHold.SendStatus = (scene, message) => {
             if (_connected) sender.SendSingleData(BossPacketId.WaitStatus, new WaitStatus { Scene = scene, Message = message });
@@ -340,11 +343,13 @@ internal class BossRuleClientAddon : ClientAddon {
             Rides.Send = trip => sender.SendSingleData(BossPacketId.RideTrip, trip);
             HeroShows.Send = shown => sender.SendCollectionData(BossPacketId.HeroShown, shown);
             TeammateIndicators.SendScene = scene => sender.SendCollectionData(BossPacketId.PlayerScene, scene);
+            PlayerList.Connect(clientApi, ping => sender.SendCollectionData(BossPacketId.PlayerPing, ping));
         };
         clientApi.ClientManager.DisconnectEvent += () => {
             _connected = false;
             TeammateIndicators.Disconnect();
             TeammateMapIcons.Disconnect();
+            PlayerList.Disconnect();
             SharedReports.Reset();
             DialogueHooks.Send = null;
             DropShare.Send = null;
@@ -463,6 +468,7 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) NameTags.Tick();
         if (_connected) TeammateIndicators.Tick();
         if (_connected) TeammateMapIcons.Tick();
+        if (_connected) PlayerList.Tick();
     }
 
     /// <summary>

@@ -36,6 +36,7 @@ public class BossRulePlugin : BaseUnityPlugin {
         ServerAddon.RegisterAddon(new GameVersionServerAddon());
         Marks.Init(Config, Logger, folder);
         IndicatorMenu.Init(Config);
+        PlayerList.Init(Config);
 
         var harmony = new Harmony("bossrule");
         IndicatorMenu.Apply(harmony);
