@@ -116,6 +116,7 @@ public static class EventHooks {
     /// (coop) Hook for HeroAudioController.PlayFootstep, for the hero's footsteps.
     /// </summary>
     private static Hook? _heroAudioPlayFootstepHook;
+    private static Hook? _simpleCounterAppearHook;
     private static Hook? _heartGetUpHook;
     private static Hook? _itemGetReactionHook;
 
@@ -187,6 +188,11 @@ public static class EventHooks {
     /// the host's profile screen goes back to the multiplayer menu, not the title).
     /// </summary>
     public static Func<bool>? TakeGoToMainMenu;
+
+    /// <summary>
+    /// (Silkbound) Event that is called after a minigame's counter comes up in the screen's corner (SimpleCounter.Appear).
+    /// </summary>
+    public static event Action<SimpleCounter>? SimpleCounterAppear;
 
     /// <summary>
     /// Event that is called after UIManager.ReturnToMainMenu is called.
@@ -462,6 +468,11 @@ public static class EventHooks {
             OnHeroAudioPlayFootstep
         );
 
+        _simpleCounterAppearHook = new Hook(
+            typeof(SimpleCounter).GetMethod(nameof(SimpleCounter.Appear)),
+            OnSimpleCounterAppear
+        );
+
         _gameMapPositionCompassAndCorpseHook = new Hook(
             typeof(GameMap).GetMethod(nameof(GameMap.PositionCompassAndCorpse)),
             OnGameMapPositionCompassAndCorpse
@@ -545,6 +556,11 @@ public static class EventHooks {
         orig(self, state);
 
         UIManagerSetState?.Invoke(self, state);
+    }
+
+    private static void OnSimpleCounterAppear(Action<SimpleCounter> orig, SimpleCounter self) {
+        orig(self);
+        SimpleCounterAppear?.Invoke(self);
     }
 
     private static void OnUIManagerUIGoToMainMenu(Action<UIManager> orig, UIManager self) {

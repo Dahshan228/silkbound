@@ -4,6 +4,7 @@ using System.Text;
 using GlobalEnums;
 using SSMP.Api.Client;
 using SSMP.Game.Settings;
+using SSMP.Hooks;
 using SSMP.Ui.Component;
 using SSMP.Util;
 using UnityEngine;
@@ -50,6 +51,11 @@ internal class ChatBox : IChatBox {
     /// </summary>
     private const float InputMarginBottom = 20f;
     /// <summary>
+    /// (Silkbound) How far the messages move up while a minigame's counter is in their corner (the fishing game's, the
+    /// flea festival's).
+    /// </summary>
+    private const float CounterHeight = 75f;
+    /// <summary>
     /// The margin of the chat with the left side of the screen.
     /// </summary>
     private const float MarginLeft = 25f;
@@ -94,6 +100,11 @@ internal class ChatBox : IChatBox {
     /// The current scroll offset based on how much the user has scrolled the chat when opened.
     /// </summary>
     private int _scrollOffset;
+    /// <summary>
+    /// (Silkbound) The minigame counter that last came up, and whether the messages stand above it.
+    /// </summary>
+    private SimpleCounter? _counter;
+    private bool _aboveCounter;
 
     /// <summary>
     /// Event that is called when the user submits a message in the chat input.
@@ -113,7 +124,14 @@ internal class ChatBox : IChatBox {
         _chatInput = CreateChatInput(chatBoxGroup);
         InitializeTextSettings();
 
-        MonoBehaviourUtil.Instance.OnUpdateEvent += () => CheckKeyBinds(modSettings);
+        EventHooks.SimpleCounterAppear += counter => _counter = counter;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += () => {
+            CheckKeyBinds(modSettings);
+            var counterShown = _counter != null && _counter.isActiveAndEnabled;
+            if (counterShown == _aboveCounter) return;
+            _aboveCounter = counterShown;
+            UpdateMessageVisibility();
+        };
     }
 
     /// <summary>
@@ -343,7 +361,7 @@ internal class ChatBox : IChatBox {
 
             if (isVisible) {
                 var visualSlot = displayPosition - _scrollOffset;
-                var yPos = InputMarginBottom + InputHeight + BoxInputMargin +
+                var yPos = InputMarginBottom + InputHeight + BoxInputMargin + (_aboveCounter ? CounterHeight : 0f) +
                            (visualSlot * MessageHeight);
 
                 message.SetPosition(new Vector2(MessageSize.x / 2f + MarginLeft, yPos));
