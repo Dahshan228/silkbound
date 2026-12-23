@@ -313,6 +313,14 @@ internal class NetClient : INetClient {
                 // we let the packet manager handle the rest of the packet data
                 if (ConnectionStatus == ClientConnectionStatus.Connected) {
                     _packetManager.HandleClientUpdatePacket(clientUpdatePacket);
+                } else {
+                    // The server already counts this client in once it has acknowledged the server info, which the main
+                    // thread may still have to read: these packets are acknowledged too, so they wait behind it
+                    ThreadUtil.RunActionOnMainThread(() => {
+                        if (ConnectionStatus == ClientConnectionStatus.Connected) {
+                            _packetManager.HandleClientUpdatePacket(clientUpdatePacket);
+                        }
+                    });
                 }
             } catch (Exception e) {
                 Logger.Error($"Error processing incoming packet: {e}");

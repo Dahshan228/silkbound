@@ -73,14 +73,20 @@ internal class PacketHandlerRegistry<TPacketId, THandler>
     /// </summary>
     /// <param name="packetId">The packet ID.</param>
     /// <param name="invoker">Action that invokes the handler with appropriate parameters.</param>
-    /// <returns>True if handler was found and invoked, false otherwise.</returns>
+    /// <remarks>
+    /// The handler is looked up when it runs, not when the packet arrives: a client registers its handlers on the main
+    /// thread seconds after the server counts it in, and a reliable packet of that time (another player's PlayerConnect,
+    /// a SaveUpdate) was acknowledged, then dropped for good.
+    /// </remarks>
     public void Execute(TPacketId packetId, Action<THandler> invoker) {
-        if (!_handlers.TryGetValue(packetId, out var handler)) {
-            Logger.Error($"There is no {_registryName} packet handler registered for ID: {packetId}");
-            return;
-        }
+        _dispatcher.Dispatch(() => {
+            if (!_handlers.TryGetValue(packetId, out var handler)) {
+                Logger.Error($"There is no {_registryName} packet handler registered for ID: {packetId}");
+                return;
+            }
 
-        _dispatcher.Dispatch(() => SafeInvoke(packetId, handler, invoker));
+            SafeInvoke(packetId, handler, invoker);
+        });
     }
 
     /// <summary>
