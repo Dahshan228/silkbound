@@ -631,18 +631,22 @@ internal class CoinTake : BossPacket {
 }
 
 /// <summary>(0.3.46) The session's number, asked for by each game as it joins (<see cref="SharedRooms"/>), and the server's
-/// clock in seconds, asked for again every 10 s (0.3.47, <see cref="SharedSea"/>).</summary>
+/// clock in seconds, asked for again every second (0.3.47, <see cref="SharedSea"/>). Asked is the asking game's own clock
+/// as it asked, sent back to it.</summary>
 internal class SessionSeed : BossPacket {
     public int Seed;
+    public double Asked;
     public double Clock;
 
     public override void WriteData(IPacket packet) {
         packet.Write(Seed);
+        packet.Write(Asked);
         packet.Write(Clock);
     }
 
     public override void ReadData(IPacket packet) {
         Seed = packet.ReadInt();
+        Asked = packet.ReadDouble();
         Clock = packet.ReadDouble();
     }
 }

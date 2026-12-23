@@ -272,7 +272,7 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<RoomSwitch>(BossPacketId.RoomSwitch, RoomSwitches.Received);
         receiver.RegisterPacketHandler<SessionSeed>(BossPacketId.SessionSeed, s => {
             SharedRooms.Session = s.Seed;
-            SharedSea.Received(s.Clock);
+            SharedSea.Received(s.Asked, s.Clock);
         });
         receiver.RegisterPacketHandler<CoinTake>(BossPacketId.CoinTake, SharedCoins.Received);
         receiver.RegisterPacketHandler<CoinFling>(BossPacketId.CoinFling, SharedCoins.ReceivedFling);
@@ -320,7 +320,7 @@ internal class BossRuleClientAddon : ClientAddon {
         clientApi.ClientManager.ConnectEvent += () => {
             _connected = true;
             _wantArm = true;
-            SharedSea.Connect(() => sender.SendSingleData(BossPacketId.SessionSeed, new SessionSeed()));   // the session's number too
+            SharedSea.Connect(now => sender.SendSingleData(BossPacketId.SessionSeed, new SessionSeed { Asked = now }));   // the session's number too
             ArenaHold.Client = clientApi.ClientManager;
             Spectate.Leaving = false;
             DialogueChat.Reset();

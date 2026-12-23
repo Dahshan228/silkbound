@@ -5,15 +5,17 @@ namespace BossRule.Tests;
 
 public class SeaRuleTests {
     [Fact]
-    public void The_clock_is_the_answer_and_half_its_trip() {
+    public void The_clock_goes_by_the_quickest_answer() {
         var clock = new ClockRule();
         Assert.False(clock.Known);
-        clock.Answered(10, 10.2, 500);
-        Assert.Equal(500.1, clock.At(10.2), 6);
-        clock.Answered(20, 21, 700);   // a slow answer: passed over
-        Assert.Equal(510.1, clock.At(20.2), 6);
-        for (var i = 0; i < 20; i++) clock.Answered(30, 31, 900);   // slow for good: believed in the end
-        Assert.Equal(900.5, clock.At(31), 6);
+        clock.Answered(10, 13, 502.9);   // held up on its way back by a room loading: 1.4 s off, all there is
+        Assert.Equal(504.4, clock.At(13), 6);
+        clock.Answered(14, 14.2, 504.1);
+        Assert.Equal(504.2, clock.At(14.2), 6);
+        for (var i = 0; i < 9; i++) clock.Answered(20 + i, 22 + i, 0);   // the next room's: passed over
+        Assert.Equal(520, clock.At(30), 6);
+        for (var i = 0; i < 10; i++) clock.Answered(40, 41, 900);   // slow for good: believed in the end
+        Assert.Equal(900.5, clock.At(41), 6);
     }
 
     [Theory]
