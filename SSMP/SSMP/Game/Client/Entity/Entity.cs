@@ -1821,6 +1821,11 @@ internal class Entity {
 
         _lastIsActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
 
+        // (Silkbound) shown by the last scene host, but off in this game's version of the room: the server is told, or it
+        // hands the enemy on to whoever comes in next. After the Pirate Captain's crest each game loads his room again
+        // without him, and the last one in got him back.
+        if (!_lastIsActive) _netClient.UpdateManager.UpdateEntityIsActive(Id, false);
+
         foreach (var component in _components.Values) {
             component.InitializeHost(sceneHostEpoch);
         }
@@ -2305,6 +2310,29 @@ internal class Entity {
                 }
             }
         }
+    }
+
+    /// <summary>The object a room switch turns on and the one it turns off, by the saved progress it reads.</summary>
+    private static readonly System.Reflection.FieldInfo?[] SwitchedParts = [
+        HarmonyLib.AccessTools.Field(typeof(TestGameObjectActivator), "activateGameObject"),
+        HarmonyLib.AccessTools.Field(typeof(TestGameObjectActivator), "deactivateGameObject")
+    ];
+
+    /// <summary>
+    /// (Silkbound) As this game comes into a room: a dead enemy the scene host still shows is not shown here once the
+    /// room's own switch on the saved progress has put its part of the room away. The Pirate Captain's room loads again
+    /// after his crest without him; back in it first, he stood there from the game of the friend still in the old one.
+    /// </summary>
+    internal void HidesPutAway() {
+        if (Object.Client == null || !Object.Client.activeSelf || Object.Host == null || Object.Host.transform.parent == null) return;
+        var health = Object.Client.GetComponent<HealthManager>();
+        if (health == null || health.hp > 0) return;
+        var off = Object.Host.transform.parent.GetComponentsInParent<Transform>(true).Select(t => t.gameObject)
+            .Where(o => !o.activeSelf).ToHashSet();
+        if (off.Count == 0 || !UnityEngine.Object.FindObjectsByType<TestGameObjectActivator>(FindObjectsSortMode.None)
+                .Any(s => SwitchedParts.Any(f => f?.GetValue(s) is GameObject part && off.Contains(part)))) return;
+        Logger.Info($"(coop) {Object.Host.name} is dead and put away in this game's room: its copy is not shown");
+        DeferredParentResets.SetActive(Object.Client, false);
     }
 
     /// <summary>

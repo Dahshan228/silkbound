@@ -89,4 +89,14 @@ public class CutsceneRunTests {
         run.Entered("Set Finished", followed: true);
         Assert.False(run.Follows(11, "End", "Set Finished"));
     }
+
+    [Theory]
+    [InlineData("door_memoryEnd", "Crest Get Shrine Return", "Check Unlocked", true)]   // back from the crest's scene
+    [InlineData("door_memoryEnd", "Crest Get Shrine", "Check Unlocked", true)]
+    [InlineData("left1", "Crest Get Shrine", "Check Unlocked", false)]                  // walked in: a crest had puts it away
+    [InlineData(null, "Crest Get Shrine", "Check Unlocked", false)]
+    [InlineData("door_memoryEnd", "Weaver Shrine", "Check Unlocked", false)]
+    [InlineData("door_memoryEnd", "Crest Get Shrine", "Crest Upgrade Msg", false)]
+    public void A_shrine_stays_for_the_hero_it_wakes(string? gate, string shrine, string state, bool wakes) =>
+        Assert.Equal(wakes, CutsceneRun.WakesHero(gate, shrine, state));
 }

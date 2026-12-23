@@ -110,6 +110,18 @@ internal sealed class CutsceneFollower {
     private static readonly HashSet<Fsm> CopyParts = new();
 
     /// <summary>
+    /// (Silkbound) Postfix on <c>GetIsCrestUnlocked.IsTrue</c>: a crest shrine puts itself away once its crest is had, but
+    /// it is also what wakes the hero who comes back to it from the crest's scene. A friend back first has the crest, which
+    /// is everyone's: the shrine of the one after them was gone, and their hero lay there held for good (the Pirate
+    /// Captain's, 2026-12-23: the friend closed the crest's message ten seconds after the host).
+    /// </summary>
+    public static void CrestUnlockedPostfix(HutongGames.PlayMaker.Actions.GetIsCrestUnlocked __instance, ref bool __result) {
+        if (__result && CutsceneRun.WakesHero(GameManager.SilentInstance?.GetEntryGateName(), __instance.Fsm?.GameObjectName, __instance.State?.Name)) {
+            __result = false;
+        }
+    }
+
+    /// <summary>
     /// (Silkbound) Postfix on <c>Tk2dPlayAnimationWait.OnEnter</c>: a watched cutscene on an enemy's copy waits its clip's
     /// own length. The copy's animator plays the scene host's clips, so a clip the copy's cutscene played itself never
     /// completed there: the Town Assault captain's Jump Away stopped at the Pirate Boss's Antic Q in the friend's game, and

@@ -12,6 +12,10 @@ namespace BossRule;
 /// states too, a state it skipped by a follow would have sent the leader back (the Silkspear shrine's dialogue twice).
 /// </summary>
 internal sealed class CutsceneRun {
+    /// <summary>Whether a shrine asks if its crest is had while this game's hero comes back to it.</summary>
+    internal static bool WakesHero(string? gate, string? shrine, string? state) =>
+        gate == "door_memoryEnd" && state == "Check Unlocked" && shrine?.StartsWith("Crest Get Shrine", System.StringComparison.Ordinal) == true;
+
     private readonly IReadOnlyCollection<string> _starts;
     private readonly IReadOnlyCollection<string> _skip;
     private readonly HashSet<string> _entered = new();

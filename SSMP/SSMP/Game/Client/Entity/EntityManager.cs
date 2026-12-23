@@ -570,6 +570,8 @@ internal class EntityManager {
 
         if (hideAfterDeath)
             entity.UpdateIsActive(false);
+        else if (!runs && alreadyInSceneUpdate)
+            entity.HidesPutAway();
 
         return true;
     }

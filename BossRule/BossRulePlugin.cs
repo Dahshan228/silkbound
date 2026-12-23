@@ -56,6 +56,8 @@ public class BossRulePlugin : BaseUnityPlugin {
             prefix: new HarmonyMethod(typeof(StartGate), nameof(StartGate.StartBattlePrefix)));
         harmony.Patch(AccessTools.Method(typeof(HutongGames.PlayMaker.Actions.Tk2dPlayAnimationWait), "OnEnter"),
             postfix: new HarmonyMethod(typeof(CutsceneFollower), nameof(CutsceneFollower.CopyClipWaitPostfix)));
+        harmony.Patch(AccessTools.PropertyGetter(typeof(HutongGames.PlayMaker.Actions.GetIsCrestUnlocked), "IsTrue"),
+            postfix: new HarmonyMethod(typeof(CutsceneFollower), nameof(CutsceneFollower.CrestUnlockedPostfix)));
         harmony.Patch(AccessTools.Method(typeof(BattleScene), nameof(BattleScene.DoEndBattle)),
             prefix: new HarmonyMethod(typeof(ArenaWins), nameof(ArenaWins.EndPrefix)));
         harmony.Patch(AccessTools.Method(typeof(BattleScene), nameof(BattleScene.StartBattle)),
