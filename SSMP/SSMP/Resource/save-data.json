@@ -12024,7 +12024,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
       "Additive": false,
-      "Kind": "Shared"
+      "Kind": "Personal"
     },
     "BoatbugTrips": {
       "Sync": true,

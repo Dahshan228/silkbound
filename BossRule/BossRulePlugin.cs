@@ -92,6 +92,8 @@ public class BossRulePlugin : BaseUnityPlugin {
         // (Rebind) a hazard's down sits on safe ground; a Bind at a downed friend's cocoon heals them, not the binder
         harmony.Patch(AccessTools.Method(typeof(HeroController), nameof(HeroController.TakeDamage)),
             prefix: new HarmonyMethod(typeof(Rebind), nameof(Rebind.TakeDamagePrefix)));
+        harmony.Patch(AccessTools.Method(typeof(HeroController), nameof(HeroController.WillDamageCauseDeath)),
+            postfix: new HarmonyMethod(typeof(Rebind), nameof(Rebind.WillDamageCauseDeathPostfix)));
         harmony.Patch(AccessTools.Method(typeof(HeroController), nameof(HeroController.AddHealth)),
             prefix: new HarmonyMethod(typeof(Rebind), nameof(Rebind.AddHealthPrefix)));
         harmony.Patch(AccessTools.Method(typeof(HeroController), nameof(HeroController.BindCompleted)),

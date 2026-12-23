@@ -86,11 +86,24 @@ internal sealed class Rebind {
         // damage ticks (acid, frost) can call the death again while down: nothing happens
         if (r._down) return true;
 
-        var friendUp = r._client.Players.Any(p => p.IsInLocalScene && !IsDowned(p.Id) && !Spectate.IsWatching(p.Id));
-        if (!RebindRule.MayGoDown(r.Settings.RebindEnabled, nonLethal, friendUp, r._used, r.Settings.RebindsPerFight)) return false;
+        if (!RebindRule.MayGoDown(r.Settings.RebindEnabled, nonLethal, r.FriendUp(), r._used, r.Settings.RebindsPerFight)) return false;
 
         r.GoDown(hero);
         return true;
+    }
+
+    /// <summary>Whether another player stands in this room (not downed, not watching).</summary>
+    private bool FriendUp() => _client.Players.Any(p => p.IsInLocalScene && !IsDowned(p.Id) && !Spectate.IsWatching(p.Id));
+
+    /// <summary>
+    /// Postfix on <c>HeroController.WillDamageCauseDeath</c>, which a boss's grab asks before its last hit (the Blue
+    /// Angel's cutscene). A yes leaves the hero dead where the cutscene plays, far off the arena, and never tells the
+    /// boss it is over: alone, the room is loaded again, but a friend fought on against a boss that waited unseen for
+    /// good, the cocoon out of their reach. With a friend up the grab ends as one survived, and its damage still takes
+    /// the last mask: the hero falls in the arena.
+    /// </summary>
+    public static void WillDamageCauseDeathPostfix(ref bool __result) {
+        if (__result && Instance?.FriendUp() == true) __result = false;
     }
 
     /// <summary>Prefix on <c>HeroController.TakeDamage</c>: the kind of the last damage taken.</summary>
