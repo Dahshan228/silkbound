@@ -13,6 +13,8 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **An enemy a friend kills stays dead for you,** also when the thing that struck it isn't in your room. Thanks to
   GustavoHenriqueRS (PR #17).
 - **Joining again after going back to the title** with the multiplayer menu open no longer hangs.
+- **More of the Sea of Sorrow is shared.** Levers, breakable walls, pickups, arenas and enemies in many of its rooms were
+  saved for one player only: the fort's crane came down for whoever struck its lever, and stayed up for the other.
 - **One sea for everyone.** The bay's swell and waves, the submersible's sway and the Armada's ships, rings and passing
   fleet are at the same place on every screen, so a friend stands on the deck and not above it.
 - **The Blue Angel's grab** no longer leaves her stuck when it kills one of you, and the cocoon can be reached.
