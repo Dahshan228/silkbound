@@ -3,7 +3,7 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
-## Next
+## 0.3.47
 
 - **Who is playing, and how good is their connection?** Press F4 for a list of everyone in the game with their ping.
   Thanks to Maronus (PR #16).
