@@ -56,6 +56,12 @@ internal static class SharedSea {
     private static double _ahead;
     private static float _nextSet;
 
+    /// <summary>The host's clock right now; null alone, and until its first answer.</summary>
+    public static double? Clock => _clock.Known ? _clock.At(Time.realtimeSinceStartupAsDouble) : null;
+
+    /// <summary>A frame just stood still: what goes by the clock goes all the way to its place, not gently.</summary>
+    public static bool Jumping => _jumps > 0;
+
     public static void Patch(Harmony harmony) {
         harmony.Patch(AccessTools.Method(typeof(VectorCurveAnimator), nameof(VectorCurveAnimator.StartAnimation), [typeof(bool)]),
             postfix: new HarmonyMethod(typeof(SharedSea), nameof(StartedPostfix)));
@@ -76,7 +82,7 @@ internal static class SharedSea {
 
     public static void Received(double asked, double host) => _clock.Answered(asked, Time.realtimeSinceStartupAsDouble, host);
 
-    /// <summary>The submersible, and in the Blue Island's basement the part it hangs from. The game's other swaying things
+    /// <summary>The submersible, in the Blue Island's basement the part it hangs from, and the Armada's far ships. The game's other swaying things
     /// (lamps, ropes) keep a moment of their own each, or they would all swing as one.</summary>
     public static void SwayPostfix(AmbientSway __instance) {
         // Treasure Island stops it on the black screen a hero arrives on (then slides it in, with them on it), and the
@@ -84,7 +90,7 @@ internal static class SharedSea {
         // never start to move. The island's ride in also goes level while the swell moves under it, and left it as high or low
         // as the swell had been: it settles back to its own height on the water
         var hangs = __instance.transform.Find("submersible parent/submersible_outer") != null;
-        if (__instance.name != "submersible_outer" && !hangs) return;
+        if (__instance.name != "submersible_outer" && !hangs && !__instance.name.StartsWith("airship_", StringComparison.Ordinal)) return;
         var still = _ask != null && (hangs || __instance.transform.parent?.parent?.name == "Storm");
         if (still) __instance.enabled = false;
         Sways.RemoveAll(s => s.Part == null);

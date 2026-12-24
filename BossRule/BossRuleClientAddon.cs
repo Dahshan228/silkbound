@@ -474,6 +474,7 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) TeammateMapIcons.Tick();
         if (_connected) PlayerList.Tick();
         if (_connected) SharedSea.Tick();
+        if (_connected) SharedShips.Tick();
     }
 
     /// <summary>

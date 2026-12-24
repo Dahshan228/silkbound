@@ -8,6 +8,7 @@ namespace BossRule;
 /// one was slow cannot be told (a game loading a room holds its answer up), so the quickest of the last ten is believed.</summary>
 internal sealed class ClockRule {
     private readonly Queue<(double Trip, double Ahead)> _answers = new();
+    private double _ahead;
 
     public bool Known => _answers.Count > 0;
 
@@ -15,10 +16,11 @@ internal sealed class ClockRule {
         var trip = now - asked;
         _answers.Enqueue((trip, host + trip / 2 - now));
         if (_answers.Count > 10) _answers.Dequeue();
+        _ahead = _answers.Min().Ahead;
     }
 
     /// <summary>The host's clock at this game's <paramref name="now"/>.</summary>
-    public double At(double now) => now + _answers.Min().Ahead;
+    public double At(double now) => now + _ahead;
 }
 
 /// <summary>(0.3.47) Where the sea is at a moment of the shared clock (<see cref="SharedSea"/>).</summary>

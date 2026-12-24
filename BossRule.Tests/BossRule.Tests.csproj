@@ -50,6 +50,7 @@
     <Compile Include="..\BossRule\TeammateIndicatorLayout.cs" Link="TeammateIndicatorLayout.cs"/>
     <Compile Include="..\BossRule\PlayerListLayout.cs" Link="PlayerListLayout.cs"/>
     <Compile Include="..\BossRule\SeaRule.cs" Link="SeaRule.cs"/>
+    <Compile Include="..\BossRule\FleetRule.cs" Link="FleetRule.cs"/>
     </ItemGroup>
 
     <ItemGroup>
