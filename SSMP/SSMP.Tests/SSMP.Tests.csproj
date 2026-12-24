@@ -130,6 +130,7 @@
         <Compile Include="..\SSMP\Game\Client\Entity\Component\WhalePose.cs" Link="Linked\WhalePose.cs"/>
         <Compile Include="..\SSMP\Game\Client\Skin\DressColors.cs" Link="Linked\DressColors.cs"/>
         <Compile Include="..\SSMP\Game\GameVersion.cs" Link="Linked\GameVersion.cs"/>
+        <Compile Include="..\SSMP\Api\Addon\Addon.cs" Link="Linked\Addon.cs"/>
         <Compile Include="..\SSMP\Internals\CrestType.cs" Link="Linked\CrestType.cs"/>
         <Compile Include="..\SSMP\Logging\Logger.cs" Link="Linked\Logger.cs"/>
         <Compile Include="..\SSMP\Logging\ILogger.cs" Link="Linked\ILogger.cs"/>

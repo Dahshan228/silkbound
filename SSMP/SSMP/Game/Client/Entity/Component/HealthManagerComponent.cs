@@ -848,6 +848,7 @@ internal class HealthManagerComponent : EntityComponent {
             var played = HitKind.Plays();
             if (played && !HitKind.IsHit(due[i].Kind)) continue;
             var source = NearestRemotePlayer(healthManager.transform.position);
+            if (source == null) source = AbsentHitter(healthManager.transform.position);
             var hit = new HitInstance {
                 Source = source,
                 AttackType = played ? (AttackTypes) attack : AttackTypes.Nail,
@@ -881,9 +882,31 @@ internal class HealthManagerComponent : EntityComponent {
             }
 
             var hp = healthManager.hp;
-            healthManager.Hit(hit);
+            try {
+                healthManager.Hit(hit);
+            } catch (Exception e) {
+                // only the hit's looks: thrown on, it kept the health change and the death behind it from applying
+                Logger.Error($"Could not play another player's hit on {healthManager.name}:\n{e}");
+            }
+
             healthManager.hp = hp;
         }
+    }
+
+    private static GameObject? _absentHitter;
+
+    /// <summary>
+    /// Stands in for a hitter with no object here (they left the room or dropped right after the hit): the game's
+    /// TakeDamage reads the hit's Source without a check, and its exception lost the hit and the death with it.
+    /// </summary>
+    private static GameObject AbsentHitter(Vector3 at) {
+        if (_absentHitter == null) {
+            _absentHitter = new GameObject("Absent Hitter");
+            UnityEngine.Object.DontDestroyOnLoad(_absentHitter);
+        }
+
+        _absentHitter.transform.position = at;
+        return _absentHitter;
     }
 
     /// <summary>
