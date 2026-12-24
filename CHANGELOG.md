@@ -3,6 +3,29 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## Next
+
+- **Who is playing, and how good is their connection?** Press F4 for a list of everyone in the game with their ping.
+  Thanks to Maronus (PR #16).
+- **Joining no longer loses anything.** What the host's game sent while a friend was still loading in could be thrown
+  away: the friend stayed off the host's list, or was not shown in the room they were in. That goes for coming back too.
+  Thanks to GustavoHenriqueRS (PR #17).
+- **An enemy a friend kills stays dead for you,** also when the thing that struck it isn't in your room. Thanks to
+  GustavoHenriqueRS (PR #17).
+- **Joining again after going back to the title** with the multiplayer menu open no longer hangs.
+- **One sea for everyone.** The bay's swell and waves, the submersible's sway and the Armada's ships, rings and passing
+  fleet are at the same place on every screen, so a friend stands on the deck and not above it.
+- **The Blue Angel's grab** no longer leaves her stuck when it kills one of you, and the cocoon can be reached.
+- **The boatbug's fishing game** pays each player for their own catch, whoever gets home first.
+- **The Pirate Captain's crest** no longer holds whoever closes its message last, and the dead captain is gone for everyone.
+- **Void enemies in Act 3 look and fight the same for everyone.** Some ordinary ones were black on a friend's screen.
+- **A door behind a waiting boss stays shut** until the fight starts, as the other ways out do.
+- **Dying or resting brings back everything it should.** An enemy that came out at that very moment could stop it halfway.
+- **Balloons wobble for everyone,** and a friend's swings are as quick as their own while they are on Flea Brew.
+- **Chat lines stand above a minigame's counter** instead of on it.
+
+Everyone needs the same version to play together.
+
 ## 0.3.46
 
 - **Arenas run on the same waves for everyone.** Each wave starts in every player's game, with the same enemies, and
