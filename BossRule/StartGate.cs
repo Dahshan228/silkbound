@@ -650,24 +650,9 @@ internal sealed class StartGate {
     /// rooms' ways out. A hero whose way in is not one of the room's exits (a bench, a respawn) is not held back.
     /// A shut exit turns the hero back as the game's own turn-back does (a hero facing away): out of its trigger, stopped,
     /// so nobody walks on past the room's edge, off screen, or down a pit with no floor.
-    /// ponytail: walk-through exits only; a door's exit (TransitionPoint.isADoor) is not held.
     /// </summary>
     public static bool TryDoTransitionPrefix(TransitionPoint __instance, Collider2D heroCollider) {
-        var gate = Armed;
-        var boss = gate != null && (gate._pendingEvent != null || gate._pendingBattle) && gate.WaitRuleOn;
-        var scene = boss ? gate!._scene : ArenaHold.Holding ? GameManager.SilentInstance?.sceneName : null;
-        if (scene == null || !InRoom(__instance, scene)) return true;
-        var entry = GameManager.SilentInstance is { } gm ? gm.entryGateName : null;
-        if (string.IsNullOrEmpty(entry) || __instance.gameObject.name == entry ||
-            !TransitionPoint.TransitionPoints.Exists(t => t && t.gameObject.name == entry && InRoom(t, scene))) {
-            return true;
-        }
-
-        if (Time.unscaledTime - _exitToldAt > 5f) {
-            _exitToldAt = Time.unscaledTime;
-            Debug.Log($"[BossRule] Holding {(boss ? gate!._entry?.Boss : "the arena")}: {__instance.gameObject.name} stays shut until the fight starts");
-        }
-
+        if (!StaysShut(__instance)) return true;
         var exit = __instance.GetComponent<Collider2D>().bounds;
         var hero = heroCollider.bounds;
         var back = __instance.GetGatePosition() switch {
@@ -684,6 +669,32 @@ internal sealed class StartGate {
 
         heroCollider.transform.Translate(back, Space.World);
         return false;
+    }
+
+    /// <summary>
+    /// (0.3.47) Prefix on <c>TransitionPoint.Interact</c> (Up at a door): the same for a door, which was left open (Seth's room
+    /// and Bone_East_25 have one behind the boss). Nothing has been taken from the hero yet, so the press just does nothing.
+    /// </summary>
+    public static bool InteractPrefix(TransitionPoint __instance) => !StaysShut(__instance);
+
+    /// <summary>Whether an exit is held: a start waits in its room, and it is not the way this game's hero came in.</summary>
+    private static bool StaysShut(TransitionPoint exit) {
+        var gate = Armed;
+        var boss = gate != null && (gate._pendingEvent != null || gate._pendingBattle) && gate.WaitRuleOn;
+        var scene = boss ? gate!._scene : ArenaHold.Holding ? GameManager.SilentInstance?.sceneName : null;
+        if (scene == null || !InRoom(exit, scene)) return false;
+        var entry = GameManager.SilentInstance is { } gm ? gm.entryGateName : null;
+        if (string.IsNullOrEmpty(entry) || exit.gameObject.name == entry ||
+            !TransitionPoint.TransitionPoints.Exists(t => t && t.gameObject.name == entry && InRoom(t, scene))) {
+            return false;
+        }
+
+        if (Time.unscaledTime - _exitToldAt > 5f) {
+            _exitToldAt = Time.unscaledTime;
+            Debug.Log($"[BossRule] Holding {(boss ? gate!._entry?.Boss : "the arena")}: {exit.gameObject.name} stays shut until the fight starts");
+        }
+
+        return true;
     }
 
     /// <summary>
