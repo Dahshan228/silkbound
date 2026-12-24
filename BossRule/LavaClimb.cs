@@ -158,6 +158,13 @@ internal static class LavaClimb {
             Undo.Add(() => state.Transitions = own);
         }
 
+        // nor does a respawn of its own (up at the top) take the stopped lava along: only a restart does
+        foreach (var stop in _lava.FsmStates.Where(s => s.Name == "Damage Stop")) {
+            var own = stop.Transitions;
+            stop.Transitions = [];
+            Undo.Add(() => stop.Transitions = own);
+        }
+
         var camera = _lava.GetComponentsInChildren<PlayMakerFSM>(true).FirstOrDefault(f => f.FsmName == "Camera Control");
         foreach (var state in camera?.FsmStates.Where(s => s.Name == "Cam Follow") ?? []) Chase(state, _eye);
         Debug.Log($"[BossRule] Lava climb: shared by {_climb.Others.Count() + 1}");
@@ -214,8 +221,7 @@ internal static class LavaClimb {
         PlayMakerFSM.BroadcastEvent("LAVA DEATH");       // the bottom's platform gets ready
         ComeBack(hero, Bottom);
         _prey!.position = _eye!.position = Bottom;
-        _lava!.SetState("Damage Stop");
-        _lava.SendEvent("HAZARD RESPAWN RESET");         // the lava back under the hero
+        _lava!.SetState("Set Restart Time");             // the lava back under the hero
         PlayMakerFSM.BroadcastEvent("HAZARD RESPAWNED"); // the walls and platforms whole again; the lava waits, then rises
         EventRegister.SendEvent("HAZARD RESPAWNED");
     }
