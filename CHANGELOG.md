@@ -16,8 +16,8 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **More of the Sea of Sorrow is shared.** Levers, breakable walls, pickups, arenas and enemies in many of its rooms were
   saved for one player only: the fort's crane came down for whoever struck its lever, and stayed up for the other.
 - **The climb out of the rising lava is one climb.** The lava chases whoever is lowest. Fall in and you are out, watching
-  a friend; when one of you makes it to the top, everyone who fell is brought up next to them, with one mask if the fall would have killed them. If you all fall, you all
-  start again at the bottom.
+  a friend; when one of you makes it to the top, everyone who fell is brought up next to them, with one mask left if the
+  fall would have killed them. If you all fall, you all start again at the bottom.
 - **One sea for everyone.** The bay's swell and waves, the submersible's sway and the Armada's ships, rings and passing
   fleet are at the same place on every screen, so a friend stands on the deck and not above it.
 - **The Blue Angel's grab** no longer leaves her stuck when it kills one of you, and the cocoon can be reached.
