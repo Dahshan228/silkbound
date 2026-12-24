@@ -51,6 +51,7 @@
     <Compile Include="..\BossRule\PlayerListLayout.cs" Link="PlayerListLayout.cs"/>
     <Compile Include="..\BossRule\SeaRule.cs" Link="SeaRule.cs"/>
     <Compile Include="..\BossRule\FleetRule.cs" Link="FleetRule.cs"/>
+    <Compile Include="..\BossRule\LavaClimbRule.cs" Link="LavaClimbRule.cs"/>
     </ItemGroup>
 
     <ItemGroup>

@@ -270,6 +270,7 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<DropTaken>(BossPacketId.DropTaken, DropShare.Received);
         receiver.RegisterPacketHandler<TollCoins>(BossPacketId.TollCoins, TollFollow.Received);
         receiver.RegisterPacketHandler<RoomSwitch>(BossPacketId.RoomSwitch, RoomSwitches.Received);
+        receiver.RegisterPacketHandler<LavaNews>(BossPacketId.Lava, LavaClimb.Received);
         receiver.RegisterPacketHandler<SessionSeed>(BossPacketId.SessionSeed, s => {
             SharedRooms.Session = s.Seed;
             SharedSea.Received(s.Asked, s.Clock);
@@ -328,6 +329,9 @@ internal class BossRuleClientAddon : ClientAddon {
             TeammateMapIcons.Connect(clientApi.ClientManager);
             DialogueHooks.Send = body => sender.SendCollectionData(BossPacketId.Dialogue, new DialogueMessage { Body = body });
             DropShare.Send = (scene, id) => sender.SendSingleData(BossPacketId.DropTaken, new DropTaken { Scene = scene, Id = id });
+            LavaClimb.Connect(clientApi.ClientManager);
+            LavaClimb.SceneHost = () => clientApi.ClientManager.IsSceneHost;
+            LavaClimb.Send = news => sender.SendCollectionData(BossPacketId.Lava, news);
             RoomSwitches.Send = worked => sender.SendCollectionData(BossPacketId.RoomSwitch, worked);
             TollFollow.Send = (scene, state) => sender.SendSingleData(BossPacketId.TollCoins, new TollCoins { Scene = scene, State = state });
             SharedCoins.Send = take => sender.SendCollectionData(BossPacketId.CoinTake, take);
@@ -358,6 +362,8 @@ internal class BossRuleClientAddon : ClientAddon {
             DropShare.Send = null;
             TollFollow.Send = null;
             RoomSwitches.Send = null;
+            LavaClimb.Reset();
+            LavaClimb.Send = null;
             SharedRooms.Session = null;
             SharedSea.Disconnect();
             SharedCoins.Send = null;
@@ -397,6 +403,7 @@ internal class BossRuleClientAddon : ClientAddon {
         };
         SceneManager.activeSceneChanged += (_, next) => {
             _gate.Disarm();
+            LavaClimb.Reset();
             _rebind.OnSceneChanged();
             _spectate.OnSceneChanged(next.name);
             TeammateIndicators.Clear();
@@ -475,6 +482,7 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) PlayerList.Tick();
         if (_connected) SharedSea.Tick();
         if (_connected) SharedShips.Tick();
+        if (_connected) LavaClimb.Tick();
     }
 
     /// <summary>

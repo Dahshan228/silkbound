@@ -35,7 +35,8 @@ internal enum BossPacketId {
     RoomSwitch,
     SessionSeed,
     StartAsked,
-    PlayerPing
+    PlayerPing,
+    Lava
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -89,6 +90,8 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.SessionSeed => new SessionSeed(),
         // (Silkbound) a collection: two players' pings can be passed on in one send
         BossPacketId.PlayerPing => new PacketDataCollection<PlayerPing>(),
+        // (0.3.47) a collection: two players can fall into the lava in one frame
+        BossPacketId.Lava => new PacketDataCollection<LavaNews>(),
         _ => new Outcome()
     };
 
@@ -859,5 +862,27 @@ internal class PlayerPing : BossPacket {
         Player = packet.ReadUShort();
         Ping = packet.ReadUShort();
         Host = packet.ReadBool();
+    }
+}
+
+/// <summary>
+/// (0.3.47) A shared lava climb (<see cref="LavaClimb"/>): the server sets <see cref="Player"/> to the sender's id and
+/// passes it to the others.
+/// </summary>
+internal class LavaNews : BossPacket {
+    public LavaKind Kind;
+    public ushort Player;
+    public float Y;
+
+    public override void WriteData(IPacket packet) {
+        packet.Write((byte) Kind);
+        packet.Write(Player);
+        packet.Write(Y);
+    }
+
+    public override void ReadData(IPacket packet) {
+        Kind = (LavaKind) packet.ReadByte();
+        Player = packet.ReadUShort();
+        Y = packet.ReadFloat();
     }
 }

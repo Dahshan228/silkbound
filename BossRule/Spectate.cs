@@ -192,6 +192,12 @@ internal sealed class Spectate {
             return false;
         }
 
+        // (0.3.47) in the lava climb a friend who makes it up brings this player along
+        if (LavaClimb.TakesDeath(__instance, nonLethal)) {
+            __result = Nothing();
+            return false;
+        }
+
         // (Rebind) a friend up in the room can free this player: down in their cocoon, not dead yet
         if (Rebind.TakesDeath(__instance, nonLethal)) {
             __result = Nothing();
@@ -299,7 +305,7 @@ internal sealed class Spectate {
         client.SetLocalPlayerTargetable(true);
     }
 
-    private static void ShowHero(HeroController hero, bool shown) {
+    internal static void ShowHero(HeroController hero, bool shown) {
         foreach (var renderer in hero.GetComponents<MeshRenderer>()) renderer.enabled = shown;
     }
 

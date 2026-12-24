@@ -93,7 +93,8 @@ internal sealed class Rebind {
     }
 
     /// <summary>Whether another player stands in this room (not downed, not watching).</summary>
-    private bool FriendUp() => _client.Players.Any(p => p.IsInLocalScene && !IsDowned(p.Id) && !Spectate.IsWatching(p.Id));
+    private bool FriendUp() => _client.Players.Any(p => p.IsInLocalScene && !IsDowned(p.Id) && !Spectate.IsWatching(p.Id) &&
+        !LavaClimb.Fell(p.Id));
 
     /// <summary>
     /// Postfix on <c>HeroController.WillDamageCauseDeath</c>, which a boss's grab asks before its last hit (the Blue

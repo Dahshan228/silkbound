@@ -104,6 +104,11 @@ internal class BossRuleServerAddon : ServerAddon {
                 catch (System.InvalidOperationException) { /* this one just left: the others still get it */ }
             }
         });
+        receiver.RegisterPacketHandler<LavaNews>(BossPacketId.Lava, (id, news) => {
+            news.Player = id;
+            var others = serverApi.ServerManager.Players.Where(p => p.Id != id).Select(p => p.Id).ToArray();
+            if (others.Length > 0) _sender.SendCollectionData(BossPacketId.Lava, news, others);
+        });
         // (0.3.46) the rooms the game makes up at random are drawn alike in every game (SharedRooms)
         var session = new System.Random().Next();
         var sessionClock = System.Diagnostics.Stopwatch.StartNew();
