@@ -323,8 +323,6 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
         foreach (var resentPacketData in _resendPacketData.Values) {
             AddResendData(resentPacketData, CachedAllPacketData!);
         }
-
-        IsAllPacketDataCached = true;
     }
 
     /// <inheritdoc />

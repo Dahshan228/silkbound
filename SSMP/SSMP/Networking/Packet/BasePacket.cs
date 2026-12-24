@@ -557,6 +557,8 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
         foreach (var packetIdDataPair in NormalPacketData) {
             CachedAllPacketData.Add(packetIdDataPair.Key, packetIdDataPair.Value);
         }
+
+        IsAllPacketDataCached = true;
     }
 
     /// <summary>
