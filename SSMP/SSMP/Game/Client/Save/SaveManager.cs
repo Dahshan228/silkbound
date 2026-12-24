@@ -1113,6 +1113,10 @@ internal class SaveManager {
             Logger.Info($"Semi-persistent values reset in this game: {resets.Count} sent as resets");
         }
 
+        // (0.3.47) one that came out this very frame (an enemy's copy, as the room loads) hears the reset before its Start
+        // set it up, and threw: every object after it, and the save's own values, kept what the reset should have cleared
+        foreach (var item in Object.FindObjectsByType<PersistentBoolItem>(FindObjectsSortMode.None)) _ = item.ItemData;
+        foreach (var item in Object.FindObjectsByType<PersistentIntItem>(FindObjectsSortMode.None)) _ = item.ItemData;
         orig(self);
     }
 
