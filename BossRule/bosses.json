@@ -1173,13 +1173,13 @@
    },
    {
     "object": "Conductor Boss",
-    "fsm": "Custom Stun Control",
+    "fsm": "Stun Control",
     "var": "P2 HP",
     "value": 750
    },
    {
     "object": "Conductor Boss",
-    "fsm": "Custom Stun Control",
+    "fsm": "Stun Control",
     "var": "P3 HP",
     "value": 400
    }

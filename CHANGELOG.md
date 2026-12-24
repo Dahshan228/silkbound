@@ -3,6 +3,12 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## Next
+
+- **The Conductor is stunned when he should be again.** With friends in the fight his health went up but the points where he
+  is stunned did not, since the game's 16 December update.
+- Works on Silksong 1.1.33502 (the 22 December update).
+
 ## 0.3.47
 
 - **Who is playing, and how good is their connection?** Press F4 for a list of everyone in the game with their ping.

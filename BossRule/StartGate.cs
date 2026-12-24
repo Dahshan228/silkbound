@@ -570,7 +570,10 @@ internal sealed class StartGate {
         foreach (var phase in entry.Phases) {
             var fsm = SceneObjects.Named(phase.Object).Where(go => !go.name.EndsWith("(Clone)"))
                 .SelectMany(go => go.GetComponents<PlayMakerFSM>()).FirstOrDefault(f => f.FsmName == phase.Fsm);
-            if (fsm == null) continue;
+            if (fsm == null) { // a game update renamed it (the Conductor's Custom Stun Control, 1.1.33404)
+                Debug.LogWarning($"[BossRule] {entry.Boss}: phase {phase.Object}/{phase.Fsm} not found, not scaled");
+                continue;
+            }
 
             var value = BossScaling.ScaleThreshold(phase.Value, multiplier);
             var number = phase.Var != null
