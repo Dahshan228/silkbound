@@ -16,9 +16,9 @@ namespace BossRule;
 internal static class SharedShips {
     private const float CatchUp = 0.5f;   // how much faster or slower than its own pace a ship in view falls into step
     private const float Down = 5.4f;   // the longest way down again (Leave)
-    private const int Appearing = 1, Holding = 2;
+    private const int Appearing = 1, Holding = 2, Leaving = 4;
 
-    private static readonly int ArriveId = Animator.StringToHash("Arrive");
+    private static readonly int ArriveId = Animator.StringToHash("Arrive"), LeaveId = Animator.StringToHash("Leave");
     private static readonly AccessTools.FieldRef<AirshipControl, Vector2> Way = AccessTools.FieldRefAccess<AirshipControl, Vector2>("movementTarget");
     private static readonly AccessTools.FieldRef<AirshipControl, AnimationCurve> Curve = AccessTools.FieldRefAccess<AirshipControl, AnimationCurve>("moveCurve");
     private static readonly AccessTools.FieldRef<AirshipControl, float> Duration = AccessTools.FieldRefAccess<AirshipControl, float>("moveDuration");
@@ -113,10 +113,8 @@ internal static class SharedShips {
 
             var age = (float) (clock - passage.Start);
             if (!ship.gameObject.activeSelf) {
-                // ponytail: a ship already on its way down as this game comes in is not shown; seek into Leave if that is ever missed
-                if (age >= passing.Arrival + passage.Stay) continue;
-                // ponytail: friends who were far apart as it came up see it a few widths apart until it has gone by (some 20 s);
-                // place it by one player's camera for everyone if that is ever noticed
+                if (passing.Arrival > 0f && age >= passing.Arrival + passage.Stay) continue;   // gone by
+                // friends more than a screen or two apart as it came up each see it pass by themselves: only the backdrop
                 passing.X = FleetRule.Place(passage.Spot, ___mainCamTrans.position.x);
                 Appear(passing, passage, age);
             }
@@ -136,9 +134,21 @@ internal static class SharedShips {
         var art = Art(ship);
         art.Update(0f);
         passing.Arrival = art.GetCurrentAnimatorStateInfo(0).length;
-        art.Play(ArriveId, 0, Mathf.Min(age / passing.Arrival, 1f));
-        State(ship) = age < passing.Arrival ? Appearing : Holding;
-        TimeLeft(ship) = passing.Arrival - age;
+        var left = age - passing.Arrival - passage.Stay;
+        if (left < 0f) {
+            art.Play(ArriveId, 0, Mathf.Min(age / passing.Arrival, 1f));
+            State(ship) = age < passing.Arrival ? Appearing : Holding;
+            TimeLeft(ship) = passing.Arrival - age;
+            return;
+        }
+
+        // already on its way down as this game came in
+        art.Play(LeaveId, 0, 0f);
+        art.Update(0f);
+        var length = art.GetCurrentAnimatorStateInfo(0).length;
+        art.Play(LeaveId, 0, Mathf.Min(left / length, 1f));
+        State(ship) = Leaving;
+        TimeLeft(ship) = length - left;   // none left: the game's next step puts it away
     }
 
     private static string PathOf(Transform t) => (t.parent == null ? "" : PathOf(t.parent)) + "/" + t.name;
