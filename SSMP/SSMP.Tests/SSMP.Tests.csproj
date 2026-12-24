@@ -4,6 +4,7 @@
         <TargetFramework>net9.0</TargetFramework>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
 
     <!-- SSMP's Unity-free files, compiled here without the game. -->
@@ -68,6 +69,14 @@
         <Compile Include="..\SSMP\Game\Client\Entity\Action\ScenePath.cs" Link="Linked\ScenePath.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Action\RegisterEventRules.cs" Link="Linked\RegisterEventRules.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\Pieces.cs" Link="Linked\Pieces.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\BasePacket.cs" Link="Linked\BasePacket.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\Packet.cs" Link="Linked\Packet.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\LengthCountingPacket.cs" Link="Linked\LengthCountingPacket.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\IPacket.cs" Link="Linked\IPacket.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\IPacketData.cs" Link="Linked\IPacketData.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\AddonPacketData.cs" Link="Linked\AddonPacketData.cs"/>
+        <Compile Include="..\SSMP\Math\Vector2.cs" Link="Linked\Vector2.cs"/>
+        <Compile Include="..\SSMP\Math\Vector3.cs" Link="Linked\Vector3.cs"/>
         <Compile Include="..\SSMP\Game\Client\WaitingRoom.cs" Link="Linked\WaitingRoom.cs"/>
         <Compile Include="..\SSMP\Game\Client\Economy\CoinPlan.cs" Link="Linked\CoinPlan.cs"/>
         <Compile Include="..\SSMP\Game\Client\Economy\CocoonRule.cs" Link="Linked\CocoonRule.cs"/>

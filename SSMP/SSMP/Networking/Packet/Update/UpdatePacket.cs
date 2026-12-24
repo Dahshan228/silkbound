@@ -319,34 +319,17 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
     protected override void CacheAllPacketData() {
         base.CacheAllPacketData();
 
-        void AddResendData<TKey>(
-            Dictionary<TKey, IPacketData> dataDict,
-            Dictionary<TKey, IPacketData> cachedData
-        ) {
-            foreach (var packetIdDataPair in dataDict) {
-                // Get the ID and the data itself
-                var packetId = packetIdDataPair.Key;
-                var packetData = packetIdDataPair.Value;
-
-                // Check whether for this ID there already exists data
-                if (cachedData.TryGetValue(packetId, out var existingPacketData)) {
-                    // If the existing data is a PacketDataCollection, we can simply add all the data instance to it
-                    // If not, we simply discard the resent data, since it is older
-                    if (existingPacketData is RawPacketDataCollection existingPacketDataCollection
-                        && packetData is RawPacketDataCollection packetDataCollection) {
-                        existingPacketDataCollection.DataInstances.AddRange(packetDataCollection.DataInstances);
-                    }
-                } else {
-                    // If no data exists for this ID, we can simply set the resent data for that key
-                    cachedData[packetId] = packetData;
-                }
-            }
-        }
-
         // Iteratively add the resent packet data, but make sure to merge it with existing data
         foreach (var resentPacketData in _resendPacketData.Values) {
             AddResendData(resentPacketData, CachedAllPacketData!);
         }
+
+        IsAllPacketDataCached = true;
+    }
+
+    /// <inheritdoc />
+    protected override void CacheAddonPacketData() {
+        base.CacheAddonPacketData();
 
         // Iteratively add the resent addon data, but make sure to merge it with existing data
         foreach (var resentAddonData in _resendAddonPacketData.Values) {
@@ -362,7 +345,34 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
             }
         }
 
-        IsAllPacketDataCached = true;
+        IsAddonDataCached = true;
+    }
+
+    /// <summary>
+    /// Add resent data to the cached data, merging collections; other data already there is newer and stays.
+    /// </summary>
+    private static void AddResendData<TKey>(
+        Dictionary<TKey, IPacketData> dataDict,
+        Dictionary<TKey, IPacketData> cachedData
+    ) {
+        foreach (var packetIdDataPair in dataDict) {
+            // Get the ID and the data itself
+            var packetId = packetIdDataPair.Key;
+            var packetData = packetIdDataPair.Value;
+
+            // Check whether for this ID there already exists data
+            if (cachedData.TryGetValue(packetId, out var existingPacketData)) {
+                // If the existing data is a PacketDataCollection, we can simply add all the data instance to it
+                // If not, we simply discard the resent data, since it is older
+                if (existingPacketData is RawPacketDataCollection existingPacketDataCollection
+                    && packetData is RawPacketDataCollection packetDataCollection) {
+                    existingPacketDataCollection.DataInstances.AddRange(packetDataCollection.DataInstances);
+                }
+            } else {
+                // If no data exists for this ID, we can simply set the resent data for that key
+                cachedData[packetId] = packetData;
+            }
+        }
     }
 
     /// <summary>

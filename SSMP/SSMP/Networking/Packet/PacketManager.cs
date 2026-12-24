@@ -4,6 +4,7 @@ using SSMP.Logging;
 using SSMP.Networking.Packet.Connection;
 using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
+using SSMP.Util;
 
 namespace SSMP.Networking.Packet;
 
@@ -122,6 +123,19 @@ internal class PacketManager {
                 _clientUpdateRegistry.Execute(id, handler => handler(data))
         );
 
+        if (!packet.HasUnreadAddonData) {
+            HandleClientAddonData(packet);
+            return;
+        }
+
+        // Came before the addons had their IDs: read behind the connect event that gives them (see ClientUpdatePacket)
+        ThreadUtil.RunActionOnMainThread(() => {
+            packet.ReadKeptAddonData();
+            HandleClientAddonData(packet);
+        });
+    }
+
+    private void HandleClientAddonData(ClientUpdatePacket packet) {
         foreach (var pair in packet.GetAddonPacketData()) {
             HandleClientAddonPacket(
                 pair.Key, pair.Value.PacketData, _clientAddonUpdateRegistries, "client addon update"

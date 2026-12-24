@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using SSMP.Logging;
 
@@ -12,9 +13,9 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
     // ReSharper disable once StaticMemberInGenericType
     /// <summary>
     /// A dictionary containing addon packet info per addon ID in order to read and convert raw addon
-    /// packet data into IPacketData instances.
+    /// packet data into IPacketData instances. Filled on the main thread, read where packets arrive.
     /// </summary>
-    public static Dictionary<byte, AddonPacketInfo> AddonPacketInfoDict { get; } = new();
+    public static ConcurrentDictionary<byte, AddonPacketInfo> AddonPacketInfoDict { get; } = new();
 
     // TODO: refactor these dictionaries into a class that contains them for readability
     /// <summary>
@@ -41,6 +42,27 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
     /// Whether the dictionary containing all packet data is cached already or needs to be calculated first.
     /// </summary>
     protected bool IsAllPacketDataCached;
+
+    /// <summary>
+    /// The same for the addon data, which can still wait to be read when the packet data is first asked for.
+    /// </summary>
+    protected bool IsAddonDataCached;
+
+    /// <summary>
+    /// (Silkbound 0.3.47) Data of addons this game has no packet info for yet, each read by its action.
+    /// </summary>
+    private readonly List<Action> _unreadAddonData = [];
+
+    /// <summary>
+    /// Whether data for an addon without packet info is kept until <see cref="ReadKeptAddonData"/>; without it, it
+    /// makes the whole packet malformed.
+    /// </summary>
+    protected virtual bool KeepsUnknownAddonData => false;
+
+    /// <summary>
+    /// Whether this packet holds addon data that is still to be read.
+    /// </summary>
+    public bool HasUnreadAddonData => _unreadAddonData.Count > 0;
 
     /// <summary>
     /// Whether this packet contains data that needs to be reliable.
@@ -353,6 +375,11 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
             var addonId = packet.ReadByte();
 
             if (!AddonPacketInfoDict.TryGetValue(addonId, out var addonPacketInfo)) {
+                if (KeepsUnknownAddonData) {
+                    KeepAddonData(addonId, packet.ReadBytes(packet.ReadUShort()), addonDataDict);
+                    continue;
+                }
+
                 // If the addon packet info for this addon could not be found, we need to throw an exception
                 throw new Exception($"Addon with ID {addonId} has no defined addon packet info");
             }
@@ -386,6 +413,34 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
 
             addonDataDict[addonId] = addonPacketData;
         }
+    }
+
+    /// <summary>
+    /// Keep addon data in its place in the given dictionary, empty until <see cref="ReadKeptAddonData"/> reads it.
+    /// </summary>
+    private void KeepAddonData(byte addonId, byte[] data, Dictionary<byte, AddonPacketData> addonDataDict) {
+        var kept = new AddonPacketData(0);
+        addonDataDict[addonId] = kept;
+        _unreadAddonData.Add(() => {
+            if (!AddonPacketInfoDict.TryGetValue(addonId, out var info)) {
+                Logger.Warn($"Dropped data for addon ID {addonId}: this game has no such addon");
+                return;
+            }
+
+            try {
+                ReadAddonPacketData(new Packet(data), info.PacketIdSize, info.PacketDataInstantiator, kept.PacketData);
+            } catch (Exception e) {
+                Logger.Debug($"Addon with ID {addonId} has thrown an exception while reading addon packet data:\n{e}");
+            }
+        });
+    }
+
+    /// <summary>
+    /// Read the addon data kept until now, once the addons have their IDs; before <see cref="GetAddonPacketData"/>.
+    /// </summary>
+    public void ReadKeptAddonData() {
+        foreach (var read in _unreadAddonData) read();
+        _unreadAddonData.Clear();
     }
 
     /// <summary>
@@ -481,8 +536,8 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
     /// </summary>
     /// <returns>A dictionary containing addon IDs mapped to addon packet data.</returns>
     public Dictionary<byte, AddonPacketData> GetAddonPacketData() {
-        if (!IsAllPacketDataCached) {
-            CacheAllPacketData();
+        if (!IsAddonDataCached) {
+            CacheAddonPacketData();
         }
 
         // After the above conditional caching, we know that the cached packet data variable is non-null
@@ -491,8 +546,8 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
     }
 
     /// <summary>
-    /// Computes all packet data (normal, resent, addon and addon resent data), caches it and sets a boolean
-    /// indicating that this cache is now available.
+    /// Computes all packet data (normal and resent), caches it and sets a boolean indicating that this cache is now
+    /// available.
     /// </summary>
     protected virtual void CacheAllPacketData() {
         // Construct a new dictionary for all the data
@@ -502,8 +557,12 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
         foreach (var packetIdDataPair in NormalPacketData) {
             CachedAllPacketData.Add(packetIdDataPair.Key, packetIdDataPair.Value);
         }
+    }
 
-        // Do the same as above but for addon data
+    /// <summary>
+    /// The same as <see cref="CacheAllPacketData"/> for the addon data.
+    /// </summary>
+    protected virtual void CacheAddonPacketData() {
         CachedAllAddonData = new Dictionary<byte, AddonPacketData>();
 
         // Iteratively add the addon data

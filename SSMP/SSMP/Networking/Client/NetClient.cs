@@ -9,6 +9,7 @@ using SSMP.Api.Client.Networking;
 using SSMP.Logging;
 using SSMP.Networking.Chunk;
 using SSMP.Networking.Packet;
+using SSMP.Networking.Packet.Connection;
 using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
 using SSMP.Networking.Transport.Common;
@@ -253,8 +254,10 @@ internal class NetClient : INetClient {
             Logger.Error($"Error in NetClient.InternalDisconnect: {e}");
         }
 
-        // Clear all client addon packet handlers, because their IDs become invalid
+        // Clear all client addon packet handlers and what reads their packets, because their IDs become invalid
         _packetManager.ClearClientAddonUpdatePacketHandlers();
+        ClientUpdatePacket.AddonPacketInfoDict.Clear();
+        ClientConnectionPacket.AddonPacketInfoDict.Clear();
 
         // Fire DisconnectEvent on main thread for all disconnects (internal or explicit)
         // This provides a consistent notification for observers to clean up resources
@@ -336,12 +339,7 @@ internal class NetClient : INetClient {
             UpdateManager.TimeoutEvent -= OnConnectTimedOut;
             UpdateManager.TimeoutEvent += OnUpdateTimedOut;
 
-            lock (_connectionLock) {
-                ConnectionStatus = ClientConnectionStatus.Connected;
-            }
-
-            EnterPostAuthChunkMode();
-
+            // Queued before the status changes: packets handled from then on run behind it
             ThreadUtil.RunActionOnMainThread(() => {
                     try {
                         ConnectEvent?.Invoke(serverInfo);
@@ -350,6 +348,12 @@ internal class NetClient : INetClient {
                     }
                 }
             );
+
+            lock (_connectionLock) {
+                ConnectionStatus = ClientConnectionStatus.Connected;
+            }
+
+            EnterPostAuthChunkMode();
             return;
         }
 

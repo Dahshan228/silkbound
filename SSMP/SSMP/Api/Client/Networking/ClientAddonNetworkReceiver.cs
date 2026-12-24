@@ -56,14 +56,6 @@ internal class ClientAddonNetworkReceiver {
             throw new InvalidOperationException("Client addon has no ID, can not commit packet handlers");
         }
 
-        // Assign the addon packet info in the dictionary of the client update packet
-        var addonPacketInfo = new AddonPacketInfo(
-            PacketInstantiator!,
-            PacketIdSize
-        );
-        ClientUpdatePacket.AddonPacketInfoDict[ClientAddon.Id.Value] = addonPacketInfo;
-        ClientConnectionPacket.AddonPacketInfoDict[ClientAddon.Id.Value] = addonPacketInfo;
-
         foreach (var idHandlerPair in PacketHandlers) {
             PacketManager.RegisterClientAddonUpdatePacketHandler(
                 ClientAddon.Id.Value,
@@ -71,6 +63,15 @@ internal class ClientAddonNetworkReceiver {
                 idHandlerPair.Value
             );
         }
+
+        // Assign the addon packet info in the dictionary of the client update packet: last, as packets arriving on
+        // another thread are read and handled from here on
+        var addonPacketInfo = new AddonPacketInfo(
+            PacketInstantiator!,
+            PacketIdSize
+        );
+        ClientUpdatePacket.AddonPacketInfoDict[ClientAddon.Id.Value] = addonPacketInfo;
+        ClientConnectionPacket.AddonPacketInfoDict[ClientAddon.Id.Value] = addonPacketInfo;
     }
 }
 

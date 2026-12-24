@@ -7,6 +7,13 @@ namespace SSMP.Networking.Packet.Update;
 /// </summary>
 internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
     /// <inheritdoc />
+    /// <remarks>
+    /// The server sends addon data from the moment it counts a player in; the player's game gets its addon IDs a little
+    /// later, on its main thread. Rejected, such a packet was lost whole on Steam, whose packets are not sent again.
+    /// </remarks>
+    protected override bool KeepsUnknownAddonData => true;
+
+    /// <inheritdoc />
     protected override IPacketData InstantiatePacketDataFromId(ClientUpdatePacketId packetId) {
         switch (packetId) {
             case ClientUpdatePacketId.Slice:
