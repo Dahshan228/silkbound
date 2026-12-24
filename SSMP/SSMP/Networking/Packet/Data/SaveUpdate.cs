@@ -25,7 +25,8 @@ internal class SaveUpdate : IPacketData {
     public byte[] Value { get; set; } = null!;
 
     /// <summary>
-    /// The sending game's number for this update, so the server applies each one once (0 from the server).
+    /// The sender's number for this update, so each one is applied once and in the order sent (InOrder). The server's
+    /// start at 1 for each connection, a game's at its clock.
     /// </summary>
     public ulong Number { get; set; }
 

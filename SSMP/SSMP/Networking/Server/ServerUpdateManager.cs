@@ -612,6 +612,9 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
         }
     }
 
+    /// <summary>The number of the last save update sent to this player; they are applied in that order (InOrder).</summary>
+    private ulong _saveUpdates;
+
     /// <summary>
     /// Set save update data.
     /// </summary>
@@ -625,6 +628,7 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
                 new SaveUpdate {
                     SaveDataIndex = index,
                     Value = value,
+                    Number = ++_saveUpdates,
                     Claim = claim
                 }
             );

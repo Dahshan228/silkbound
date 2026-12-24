@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using SSMP.Animation;
 using SSMP.Api.Command.Server;
 using SSMP.Api.Eventing.ServerEvents;
@@ -2138,16 +2140,42 @@ internal abstract class ServerManager : IServerManager {
             return;
         }
 
-        // Each number once: a held update coming again with a rejoin, or one resent on UDP, is not applied twice
         lock (ServerSaveData) {
-            if (!AppliedNumbers(playerData.AuthKey).TryAdd(packet.Number)) {
-                Logger.Info($"Save update {packet.Number} from ({id}, {playerData.Username}) was applied before");
-                return;
-            }
+            playerData.SaveUpdates.Add(packet.Number, (packet, playerData.IsSceneHost), Seconds());
         }
 
-        ApplySaveUpdate(id, playerData.Username, playerData.AuthKey, playerData.IsSceneHost, packet);
+        ApplyArrived(playerData, _runId);
     }
+
+    /// <summary>
+    /// (0.3.47) Apply a player's arrived save updates whose turn it is. One still waiting for an earlier one is looked
+    /// at again once its wait is over, also when the player has left by then (not in another server run).
+    /// </summary>
+    private void ApplyArrived(ServerPlayerData playerData, ulong runId) {
+        lock (ServerSaveData) {
+            if (runId != _runId) {
+                return;
+            }
+
+            var arrived = playerData.SaveUpdates;
+            while (arrived.TryTake(Seconds(), out var number, out var next)) {
+                // Each number once: a held update coming again with a rejoin, or one resent on UDP, is not applied twice
+                if (!AppliedNumbers(playerData.AuthKey).TryAdd(number)) {
+                    Logger.Info($"Save update {number} from ({playerData.Id}, {playerData.Username}) was applied before");
+                    continue;
+                }
+
+                ApplySaveUpdate(playerData.Id, playerData.Username, playerData.AuthKey, next.SceneHost, next.Update);
+            }
+
+            if (arrived.Waiting) {
+                Task.Delay(TimeSpan.FromSeconds(InOrder<SaveUpdate>.WaitSeconds + 0.05))
+                    .ContinueWith(_ => ApplyArrived(playerData, runId));
+            }
+        }
+    }
+
+    private static double Seconds() => Stopwatch.GetTimestamp() / (double) Stopwatch.Frequency;
 
     /// <summary>
     /// The numbers of the save updates applied from the player with this auth key in this server run, kept over

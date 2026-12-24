@@ -12,6 +12,8 @@ What changed in each Silkbound release, newest first. Silkbound continues
   Thanks to GustavoHenriqueRS (PR #17).
 - **An enemy a friend kills stays dead for you,** also when the thing that struck it isn't in your room. Thanks to
   GustavoHenriqueRS (PR #17).
+- **Nothing gets mixed up on a bad connection.** When a bit of data was lost on the way, two changes to the shared save
+  could arrive the wrong way round: a berry you both took counted twice for one of you, or a change was undone.
 - **Joining again after going back to the title** with the multiplayer menu open no longer hangs.
 - **More of the Sea of Sorrow is shared.** Levers, breakable walls, pickups, arenas and enemies in many of its rooms were
   saved for one player only: the fort's crane came down for whoever struck its lever, and stayed up for the other.

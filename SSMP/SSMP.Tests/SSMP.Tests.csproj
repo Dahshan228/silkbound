@@ -60,6 +60,7 @@
         <Compile Include="..\SSMP\Networking\Matchmaking\Protocol\MmsModels.cs" Link="Linked\MmsModels.cs"/>
         <Compile Include="..\SSMP\Game\Server\BugMark.cs" Link="Linked\BugMark.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\HeldSaveUpdates.cs" Link="Linked\HeldSaveUpdates.cs"/>
+        <Compile Include="..\SSMP\Game\Client\Save\InOrder.cs" Link="Linked\InOrder.cs"/>
         <Compile Include="..\SSMP\Game\Server\Save\AppliedSaveNumbers.cs" Link="Linked\AppliedSaveNumbers.cs"/>
         <Compile Include="..\SSMP\Game\Server\Save\ActionClaims.cs" Link="Linked\ActionClaims.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\FleaCampSeats.cs" Link="Linked\FleaCampSeats.cs"/>

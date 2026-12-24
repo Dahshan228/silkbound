@@ -1,7 +1,9 @@
 using SSMP.Api.Server;
+using SSMP.Game.Client.Save;
 using SSMP.Game.Server.Auth;
 using SSMP.Internals;
 using SSMP.Math;
+using SSMP.Networking.Packet.Data;
 
 namespace SSMP.Game.Server;
 
@@ -59,6 +61,12 @@ internal class ServerPlayerData : IServerPlayer {
     /// room for the others (their death is shown there), but nobody plays it for them (<see cref="RoomOccupancy"/>).
     /// </summary>
     public bool Dead { get; set; }
+
+    /// <summary>
+    /// (0.3.47) This player's save updates that arrived, applied in the order sent, each with whether the player was the
+    /// scene host when it came. Used under the server's save data lock.
+    /// </summary>
+    public InOrder<(SaveUpdate Update, bool SceneHost)> SaveUpdates { get; } = new();
 
     /// <summary>
     /// Reference of the authorized list for checking whether this player is authorized.

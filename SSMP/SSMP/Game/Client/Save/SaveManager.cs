@@ -9,6 +9,7 @@ using MonoMod.RuntimeDetour;
 using SSMP.Collection;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Save.Complex;
+using SSMP.Game.Server.Save;
 using SSMP.Game.Settings;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
@@ -204,6 +205,10 @@ internal class SaveManager {
     /// </summary>
     private readonly HeldSaveUpdates _held;
 
+    /// <summary>(0.3.47) The server's save updates of this connection, applied once each and in the order sent.</summary>
+    private InOrder<SaveUpdate> _arrived = new(1);
+    private AppliedSaveNumbers _applied = new();
+
     public SaveManager(NetClient netClient, EntityManager entityManager, ServerSettings serverSettings) {
         _netClient = netClient;
         _entityManager = entityManager;
@@ -298,6 +303,7 @@ internal class SaveManager {
             Logger.Error($"Could not hook saved objects' start, one switched on is looked for within 0.5 s:\n{e}");
         }
         MonoBehaviourUtil.Instance.OnUpdateEvent += ClaimHooks.OnUpdate;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += ApplyArrived;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePlayerData;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePersistents;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdateCompounds;
@@ -327,6 +333,7 @@ internal class SaveManager {
         _intStartHook = null;
         if (_roomSaves != null) _roomSaves.SavePersistentObjects -= OnRoomSaved;
         _roomSaves = null;
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= ApplyArrived;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdatePlayerData;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdatePersistents;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdateCompounds;
@@ -341,6 +348,8 @@ internal class SaveManager {
     private void OnConnect(ServerInfo serverInfo) {
         // The server took the held save updates with the join (or they were another run's)
         _held.Connected(serverInfo.RunId);
+        _arrived = new InOrder<SaveUpdate>(1);
+        _applied = new AppliedSaveNumbers();
 
         if (serverInfo.FullSynchronisation) {
             ResetLastPlayerData();
@@ -1538,6 +1547,18 @@ internal class SaveManager {
     /// </summary>
     /// <param name="saveUpdate">The save update that was received.</param>
     public void UpdateSaveWithData(SaveUpdate saveUpdate) {
+        _arrived.Add(saveUpdate.Number, saveUpdate, Time.unscaledTimeAsDouble);
+        ApplyArrived();
+    }
+
+    /// <summary>(0.3.47) Apply the arrived save updates whose turn it is; each frame, for one whose wait is over.</summary>
+    private void ApplyArrived() {
+        while (_arrived.TryTake(Time.unscaledTimeAsDouble, out var number, out var saveUpdate)) {
+            if (_applied.TryAdd(number)) ApplySaveUpdate(saveUpdate);
+        }
+    }
+
+    private void ApplySaveUpdate(SaveUpdate saveUpdate) {
         Logger.Info($"Received save update for index: {saveUpdate.SaveDataIndex}");
 
         var index = saveUpdate.SaveDataIndex;
