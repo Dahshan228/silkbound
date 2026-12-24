@@ -53,6 +53,10 @@ internal abstract class SlashBase : ParryableEffect {
             slashEffects.Add(SlashEffect.Longclaw);
         }
 
+        if (HeroController.instance.IsUsingQuickening) {
+            slashEffects.Add(SlashEffect.Quick);
+        }
+
         if (repeat) {
             slashEffects.Add(SlashEffect.Repeat);
         }
@@ -210,6 +214,12 @@ internal abstract class SlashBase : ParryableEffect {
         mesh.enabled = true;
 
         HandleSlashSpriteAnimation(anim, poly, mesh, crestType, slashParent, animName);
+
+        // (0.3.47) with Flea Brew the game plays the slash and the hero's own swing faster, each clip at its next start as before
+        if (slashEffects.Contains(SlashEffect.Quick)) {
+            anim.ClipFps *= configGroup.Config.QuickAttackSpeedMult;
+            if (playerObject.TryGetComponent<tk2dSpriteAnimator>(out var hero)) hero.ClipFps *= configGroup.Config.QuickAttackSpeedMult;
+        }
 
         var longclaw = slashEffects.Contains(SlashEffect.Longclaw);
         
@@ -427,7 +437,6 @@ internal abstract class SlashBase : ParryableEffect {
         };
 
         var clipByName = anim.GetClipByName(animName);
-        // TODO: FPS increase by Quickening from NailSlash
         anim.Play(clipByName, Mathf.Epsilon, clipByName.fps);
     }
 
@@ -630,5 +639,7 @@ internal abstract class SlashBase : ParryableEffect {
         Charged,
         /// <summary>(Silkbound) The Sea of Sorrow's Salt on the needle (with Flintslate or Pollip for their salt mixes).</summary>
         Salt,
+        /// <summary>(0.3.47) Flea Brew: the whole swing is quicker.</summary>
+        Quick,
     }
 }
