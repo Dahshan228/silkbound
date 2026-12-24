@@ -282,6 +282,37 @@ internal class BlackThreadAttackComponent : EntityComponent {
         return false;
     }
 
+    private static readonly AccessTools.FieldRef<BlackThreadState, MeshRenderer[]> RenderersOf =
+        AccessTools.FieldRefAccess<BlackThreadState, MeshRenderer[]>("tk2dSpriteRenderers");
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, Color[]> StartColoursOf =
+        AccessTools.FieldRefAccess<BlackThreadState, Color[]>("startColors");
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, SpriteRenderer[]?> ExtraSpritesOf =
+        AccessTools.FieldRefAccess<BlackThreadState, SpriteRenderer[]?>("extraSpriteRenderers");
+
+    private static readonly AccessTools.FieldRef<BlackThreadState, MeshRenderer[]?> ExtraMeshesOf =
+        AccessTools.FieldRefAccess<BlackThreadState, MeshRenderer[]?>("extraMeshRenderers");
+
+    /// <summary>
+    /// (0.3.47) Before the game's <c>FirstThreadedSetUp</c>: a copy's parts that are enemies of their own are taken off it
+    /// after its Awake listed their sprites here. The set-up threw at the first one gone, so none of the rest was done
+    /// (Dock_03: 14 copies in the friend's game with the void look half set and no attack to show).
+    /// </summary>
+    public static void DropGoneParts(BlackThreadState state) {
+        if (SpritesOf(state) is { } sprites && sprites.Any(s => !s)) {
+            var kept = Enumerable.Range(0, sprites.Length).Where(i => sprites[i]).ToArray();
+            T[] Keep<T>(T[] all) => kept.Select(i => all[i]).ToArray();
+            SpritesOf(state) = Keep(sprites);
+            RenderersOf(state) = Keep(RenderersOf(state));
+            InitialColoursOf(state) = Keep(InitialColoursOf(state));
+            StartColoursOf(state) = Keep(StartColoursOf(state));
+        }
+
+        if (ExtraSpritesOf(state) is { } extra && extra.Any(r => !r)) ExtraSpritesOf(state) = extra.Where(r => r).ToArray();
+        if (ExtraMeshesOf(state) is { } meshes && meshes.Any(r => !r)) ExtraMeshesOf(state) = meshes.Where(r => r).ToArray();
+    }
+
     /// <summary>
     /// The part of the skipped set-up every enemy needs, threaded or not: in the void-touched world the game's Start
     /// switches each enemy's shader to its black look, and the set-up then puts that at none. Skipped, every ordinary

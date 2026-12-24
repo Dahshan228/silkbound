@@ -28,7 +28,7 @@ internal partial class GamePatcher {
     private Hook? _followRotationHook;
     private Hook? _blackThreadStartHook, _blackThreadAttackHook, _blackThreadCancelHook;
     private ILHook? _blackThreadAttackAimHook;
-    private Hook? _blackThreadRangeHook, _blackThreadSetupHook, _blackThreadTurnHook;
+    private Hook? _blackThreadRangeHook, _blackThreadSetupHook, _blackThreadPartsHook, _blackThreadTurnHook;
 
     private static readonly AccessTools.FieldRef<FollowTransform, Transform[]> FollowTransformFallbacks =
         AccessTools.FieldRefAccess<FollowTransform, Transform[]>("fallbackTargets");
@@ -227,6 +227,11 @@ internal partial class GamePatcher {
                 if (!BlackThreadAttackComponent.SetsUpOwnThread(self, isFirst)) return;
                 orig(self, isFirst);
                 BlackThreadAttackComponent.ThreadSetUp(self);
+            }));
+        _blackThreadPartsHook ??= TryCreateHook(typeof(BlackThreadState), "FirstThreadedSetUp",
+            (Action<Action<BlackThreadState>, BlackThreadState>) ((orig, self) => {
+                BlackThreadAttackComponent.DropGoneParts(self);
+                orig(self);
             }));
         _blackThreadTurnHook ??= TryCreateHook(typeof(BlackThreadState), "SetVisiblyThreaded",
             (Action<Action<BlackThreadState>, BlackThreadState>) ((orig, self) => {
@@ -466,8 +471,9 @@ internal partial class GamePatcher {
         _blackThreadAttackAimHook = null;
         _blackThreadRangeHook?.Dispose();
         _blackThreadSetupHook?.Dispose();
+        _blackThreadPartsHook?.Dispose();
         _blackThreadTurnHook?.Dispose();
-        _blackThreadRangeHook = _blackThreadSetupHook = _blackThreadTurnHook = null;
+        _blackThreadRangeHook = _blackThreadSetupHook = _blackThreadPartsHook = _blackThreadTurnHook = null;
         _hardLandShakeHook = null;
         _healthManagerInvincibleHook = null;
 
