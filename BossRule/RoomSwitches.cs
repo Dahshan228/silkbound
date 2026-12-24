@@ -12,7 +12,7 @@ namespace BossRule;
 /// (Silkbound) A room's switches that nothing saves work in every game in the room: a floor plate that comes up again
 /// (<see cref="TempPressurePlate"/>: it calls a lift, opens the docks' steam doors, starts a music box), a lift set off
 /// from inside (<see cref="LiftControl"/>), Bone_16's carriage (<see cref="ManualLift"/>) and the bells of a music box
-/// (<see cref="BouncePodSequence"/>). Each worked for its own game's hero only: the friend saw the other hero ride up
+/// (<see cref="BouncePodSequence"/>), a balloon that wobbles as it is struck (<see cref="BounceBalloon"/>). Each worked for its own game's hero only: the friend saw the other hero ride up
 /// through a lift that stood still, and a closed door stayed closed. The game whose hero worked it tells the others, and
 /// their own switch does what it does for a hero.
 /// </summary>
@@ -27,6 +27,14 @@ internal static class RoomSwitches {
         AccessTools.FieldRefAccess<PressurePlateBase, Collider2D>("col");
     private static readonly AccessTools.FieldRef<BouncePodSequence, BouncePod[]> Bells =
         AccessTools.FieldRefAccess<BouncePodSequence, BouncePod[]>("pods");
+    private static readonly AccessTools.FieldRef<BounceBalloon, bool> Inflated =
+        AccessTools.FieldRefAccess<BounceBalloon, bool>("isInflated");
+    private static readonly AccessTools.FieldRef<BounceBalloon, Animator> BalloonArt =
+        AccessTools.FieldRefAccess<BounceBalloon, Animator>("animator");
+    private static readonly AccessTools.FieldRef<BounceBalloon, AudioEventRandom> BalloonSound =
+        AccessTools.FieldRefAccess<BounceBalloon, AudioEventRandom>("bounceSound");
+    private static readonly AccessTools.FieldRef<BounceBalloon, ParticleSystemPool> BalloonPuff =
+        AccessTools.FieldRefAccess<BounceBalloon, ParticleSystemPool>("hitParticles");
 
     public static void Patch(Harmony harmony) {
         void Before(Type type, string method, string prefix) => harmony.Patch(AccessTools.Method(type, method),
@@ -39,6 +47,7 @@ internal static class RoomSwitches {
         After(typeof(ManualLift), "UpdateDirection", nameof(CarriagePostfix));
         After(typeof(BouncePod), "SendBounceHit", nameof(BellPostfix));
         After(typeof(BouncePod), "SendInertHit", nameof(BellPostfix));
+        Before(typeof(BounceBalloon), nameof(BounceBalloon.Hit), nameof(BalloonPrefix));
     }
 
     private static void Tell(SwitchKind kind, Component thing, int value = 0, float at = 0f) {
@@ -72,6 +81,14 @@ internal static class RoomSwitches {
         Tell(SwitchKind.Bell, box, Array.IndexOf(Bells(box), __instance));
     }
 
+    /// <summary>A balloon was struck by this game's hero: it stood still under a friend bouncing on it.</summary>
+    public static void BalloonPrefix(BounceBalloon __instance, HitInstance damageInstance) {
+        if (damageInstance.IsHeroDamage && !RemoteAttackComponent.IsRemoteAttack(damageInstance.Source) && Inflated(__instance) &&
+            !__instance.PreventBounce) {
+            Tell(SwitchKind.Balloon, __instance);
+        }
+    }
+
     /// <summary>Another game's hero worked a switch: this game's own one does the same.</summary>
     public static void Received(RoomSwitch packet) {
         if (packet.Scene != GameManager.SilentInstance?.sceneName) return;
@@ -85,6 +102,7 @@ internal static class RoomSwitches {
                     break;
                 case SwitchKind.Carriage when Find<ManualLift>(packet) is { } carriage: Drive(carriage, packet); break;
                 case SwitchKind.Bell when Find<BouncePodSequence>(packet) is { } box: Strike(box, packet.Value); break;
+                case SwitchKind.Balloon when Find<BounceBalloon>(packet) is { } balloon: Wobble(balloon); break;
                 default: return;
             }
 
@@ -119,6 +137,14 @@ internal static class RoomSwitches {
         var bells = Bells(box);
         if (index < 0 || index >= bells.Length || !bells[index]) return;
         AccessTools.Method(typeof(BouncePod), "DoInertHit").Invoke(bells[index], [true, AttackTypes.Generic]);
+    }
+
+    // what BounceBalloon.Hit shows, with no bounce for this game's hero
+    private static void Wobble(BounceBalloon balloon) {
+        if (!Inflated(balloon)) return;
+        if (BalloonArt(balloon) is { } art && art) art.Play("Bounce", 0, 0f);
+        BalloonSound(balloon).SpawnAndPlayOneShot(balloon.transform.position);
+        if (BalloonPuff(balloon) is { } puff && puff) puff.PlayParticles();
     }
 
     private static bool Aboard(LiftControl lift) =>

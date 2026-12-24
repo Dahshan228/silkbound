@@ -471,7 +471,7 @@ internal class DropTaken : BossPacket {
 }
 
 /// <summary>What a <see cref="RoomSwitch"/> is.</summary>
-internal enum SwitchKind : byte { Plate, Lift, Carriage, Bell }
+internal enum SwitchKind : byte { Plate, Lift, Carriage, Bell, Balloon }
 
 /// <summary>
 /// (Silkbound) A room's switch a player's hero worked (<see cref="RoomSwitches"/>): which one (its room, path and place)
