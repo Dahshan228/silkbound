@@ -101,20 +101,22 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SetFsmFloat action) {
-        // TODO: if action.setValue can be a reference, make sure to network it
         if (action.setValue == null) {
             return false;
         }
 
         var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
-        return gameObject != action.Fsm.GameObject;
+        if (gameObject == action.Fsm.GameObject) {
+            return false;
+        }
+
+        data.Packet.Write(action.setValue.Value);
+        return true;
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetFsmFloat action) {
-        if (action.setValue == null) {
-            return;
-        }
+        var setValue = data.Packet.ReadFloat();
 
         var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
         if (gameObject == null) {
@@ -128,7 +130,7 @@ internal static partial class EntityFsmActions {
 
         var fsmFloat = fsm.FsmVariables.GetFsmFloat(action.variableName.Value);
 
-        fsmFloat?.Value = action.setValue.Value;
+        fsmFloat?.Value = setValue;
     }
 
     #endregion
@@ -137,20 +139,22 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SetFsmString action) {
-        // TODO: if action.setValue can be a reference, make sure to network it
         if (action.setValue == null) {
             return false;
         }
 
         var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
-        return gameObject != action.Fsm.GameObject;
+        if (gameObject == action.Fsm.GameObject) {
+            return false;
+        }
+
+        data.Packet.Write(action.setValue.Value ?? "");
+        return true;
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetFsmString action) {
-        if (action.setValue == null) {
-            return;
-        }
+        var setValue = data.Packet.ReadString();
 
         var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
         if (gameObject == null) {
@@ -167,7 +171,7 @@ internal static partial class EntityFsmActions {
             return;
         }
 
-        fsmString.Value = action.setValue.Value;
+        fsmString.Value = setValue;
     }
 
     #endregion
