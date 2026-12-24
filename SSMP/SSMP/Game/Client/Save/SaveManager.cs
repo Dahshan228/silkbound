@@ -1617,6 +1617,14 @@ internal class SaveManager {
             }
             Logger.Info($"Received save update ({index}, {name})");
 
+            // (0.3.47) the crane's drop saves "dropped" as it starts, and its machine reads that as its lever wakes it:
+            // the friend's came before this game's lever was through, and its platform jumped down. In that room this
+            // game's own drop sets it (the lever is shared). The only such value in the game
+            if (name == "Bay_Fort_06_shortcut_progress" &&
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Bay_Fort_06") {
+                return;
+            }
+
             if (ComplexFieldSpecs.All.ContainsKey(name)) {
                 ApplyComplexUpdate(name, (byte[]) DecodeSaveDataValue(name, encodedValue));
                 return;
