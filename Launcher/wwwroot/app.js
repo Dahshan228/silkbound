@@ -57,6 +57,7 @@
     editionTabs: document.getElementById("edition-tabs"),
     dockStatus: document.getElementById("dock-status"),
     btnVanilla: document.getElementById("btn-vanilla"),
+    btnPlayInstalled: document.getElementById("btn-play-installed"),
     btnPlay: document.getElementById("btn-play"),
     progressWrap: document.getElementById("progress-wrap"),
     progressLabel: document.getElementById("progress-label"),
@@ -182,6 +183,11 @@
     }
 
     els.btnVanilla.disabled = !inst || !!inst.isRunning;
+
+    // an older version stays playable: friends who play together all need the same one
+    els.btnPlayInstalled.classList.toggle("hidden", !(isInstalled && updateReady));
+    els.btnPlayInstalled.disabled = !!inst?.isRunning;
+    els.btnPlayInstalled.textContent = `Play ${inst?.installedVersion || "Silkbound"}`;
 
     let playText = "Play Silkbound";
     if (!inst) playText = "Locate Game";
@@ -657,6 +663,11 @@
     els.btnVanilla.addEventListener("click", () => {
     window.SilkAudio.startGame();
     post("launch", { modded: false });
+  });
+
+  els.btnPlayInstalled.addEventListener("click", () => {
+    window.SilkAudio.startGame();
+    post("launch", { modded: true });
   });
 
   // Delegated hover sound on interactive controls (matching Silksong MenuSelectable.OnSelect)

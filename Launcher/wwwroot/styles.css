@@ -944,6 +944,7 @@ html.browser-mode .titlebar {
 
 .dock-actions {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: 12px;
 }
@@ -969,6 +970,9 @@ html.browser-mode .titlebar {
 }
 
 .btn-vanilla:disabled { opacity: 0.35; cursor: default; }
+.btn-vanilla.hidden { display: none; }
+/* an install's progress bar takes its place */
+.launch-dock:has(.progress-wrap:not(.hidden)) #btn-play-installed { display: none; }
 
 .btn-play {
   height: 44px;
