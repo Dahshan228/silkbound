@@ -88,9 +88,10 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     private ushort _localSequence;
 
     /// <summary>
-    /// The last received sequence number.
+    /// The last received sequence number. Starts just before the first one: started at 0, it acknowledged the other
+    /// side's packet 0 before anything had arrived, and their round trip was measured as next to nothing.
     /// </summary>
-    private ushort _remoteSequence;
+    private ushort _remoteSequence = ushort.MaxValue;
 
     /// <summary>
     /// Whether this update manager is actually updating and sending packets.
@@ -430,7 +431,7 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         lock (Lock) {
             _receivedSequences?.Clear();
             _localSequence = 0;
-            _remoteSequence = 0;
+            _remoteSequence = ushort.MaxValue;
             CurrentUpdatePacket = new TOutgoing();
 
             _rttTracker?.Reset();

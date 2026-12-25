@@ -70,6 +70,20 @@
         <Compile Include="..\SSMP\Game\Client\Entity\Action\ScenePath.cs" Link="Linked\ScenePath.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Action\RegisterEventRules.cs" Link="Linked\RegisterEventRules.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\Pieces.cs" Link="Linked\Pieces.cs"/>
+        <Compile Include="..\SSMP\Networking\UpdateManager.cs" Link="Linked\UpdateManager.cs"/>
+        <Compile Include="..\SSMP\Networking\ReliabilityManager.cs" Link="Linked\ReliabilityManager.cs"/>
+        <Compile Include="..\SSMP\Networking\RttTracker.cs" Link="Linked\RttTracker.cs"/>
+        <Compile Include="..\SSMP\Networking\CongestionManager.cs" Link="Linked\CongestionManager.cs"/>
+        <Compile Include="..\SSMP\Networking\Transport\Common\IEncryptedTransport.cs" Link="Linked\IEncryptedTransport.cs"/>
+        <Compile Include="..\SSMP\Networking\Transport\Common\IEncryptedTransportClient.cs" Link="Linked\IEncryptedTransportClient.cs"/>
+        <Compile Include="..\SSMP\Networking\Transport\Common\IReliableTransport.cs" Link="Linked\IReliableTransport.cs"/>
+        <Compile Include="..\SSMP\Networking\Transport\Common\IReliableTransportClient.cs" Link="Linked\IReliableTransportClient.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\Update\UpdatePacket.cs" Link="Linked\UpdatePacket.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\Data\EntityUpdate.cs" Link="Linked\EntityUpdate.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\Data\ObjectPool.cs" Link="Linked\ObjectPool.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\Data\PacketDataCollection.cs" Link="Linked\PacketDataCollection.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\Data\RawPacketDataCollection.cs" Link="Linked\RawPacketDataCollection.cs"/>
+        <Compile Include="..\SSMP\Util\EnumCache.cs" Link="Linked\EnumCache.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\BasePacket.cs" Link="Linked\BasePacket.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\Packet.cs" Link="Linked\Packet.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\LengthCountingPacket.cs" Link="Linked\LengthCountingPacket.cs"/>

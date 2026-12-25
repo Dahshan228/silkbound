@@ -40,7 +40,7 @@ internal class ReliabilityManager<TOutgoing, TPacketId>(
         var maxExpectedRtt = rttTracker.MaximumExpectedRtt;
         long currentTimestamp = Stopwatch.GetTimestamp();
 
-        foreach (var (key, tracked) in _sentPackets) {
+        foreach (var tracked in _sentPackets.Values) {
             long elapsedTicks = currentTimestamp - tracked.Timestamp;
             long elapsedMs = elapsedTicks * 1000 / Stopwatch.Frequency;
 
@@ -48,8 +48,10 @@ internal class ReliabilityManager<TOutgoing, TPacketId>(
                 continue;
             }
 
+            // Its round trip is still measured if it is acknowledged after all: with only the quick ones counted, an average
+            // that was too low stayed so, and every packet was sent again for good (issue #18: a friend over 200 ms away
+            // timed out)
             tracked.Lost = true;
-            rttTracker.StopTracking(key);
             if (tracked.Packet.ContainsReliableData) {
                 updateManager.ResendReliableData(tracked.Packet);
             }

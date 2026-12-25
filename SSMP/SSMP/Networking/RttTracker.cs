@@ -19,9 +19,9 @@ internal sealed class RttTracker {
     private const int MinRttThreshold = 200;
 
     /// <summary>
-    /// Maximum RTT threshold in milliseconds.
+    /// Maximum RTT threshold in milliseconds. A round trip longer than this has every packet sent again.
     /// </summary>
-    private const int MaxRttThreshold = 1000;
+    private const int MaxRttThreshold = 3000;
 
     /// <summary>
     /// EMA smoothing factor (0.1 = 10% of new sample, 90% of existing average).
@@ -51,7 +51,7 @@ internal sealed class RttTracker {
 
     /// <summary>
     /// Gets the adaptive timeout threshold for packet loss detection.
-    /// Returns 2× average RTT, clamped between 200-1000ms after first ACK,
+    /// Returns 2× average RTT, clamped between 200-3000ms after first ACK,
     /// or 5000ms during initial connection phase.
     /// </summary>
     public int MaximumExpectedRtt {
@@ -66,8 +66,7 @@ internal sealed class RttTracker {
     }
 
     /// <summary>
-    /// Maximum number of packets to track before starting cleanup.
-    /// Cleanup removes the oldest expected sequence on each send.
+    /// How many packets back one is still tracked; one older than the ACK window is never acknowledged.
     /// </summary>
     private const int MaxTrackedPackets = 128;
 
@@ -78,15 +77,7 @@ internal sealed class RttTracker {
     public void OnSendPacket(ushort sequence) {
         _trackedPackets[sequence] = Stopwatch.GetTimestamp();
 
-        // Remove an arbitrary tracked sequence if the dictionary is getting too large.
-        // This runs once per send and removes at most one entry, preventing unbounded growth
-        // while keeping the amount of cleanup work per send bounded.
-        if (_trackedPackets.Count > MaxTrackedPackets) {
-            foreach (var key in _trackedPackets.Keys) {
-                _trackedPackets.TryRemove(key, out _);
-                break;
-            }
-        }
+        _trackedPackets.TryRemove((ushort) (sequence - MaxTrackedPackets), out _);
     }
 
     /// <summary>
@@ -103,14 +94,6 @@ internal sealed class RttTracker {
         long elapsedMs = elapsedTicks * 1000 / Stopwatch.Frequency;
         
         UpdateAverageRtt(elapsedMs);
-    }
-
-    /// <summary>
-    /// Removes a packet from tracking (e.g., when marked as lost).
-    /// </summary>
-    /// <param name="sequence">The packet sequence number to stop tracking.</param>
-    public void StopTracking(ushort sequence) {
-        _trackedPackets.TryRemove(sequence, out _);
     }
 
     /// <summary>
