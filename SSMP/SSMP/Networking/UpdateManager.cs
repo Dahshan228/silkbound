@@ -527,6 +527,32 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     public abstract void ResendReliableData(TOutgoing lostPacket);
 
     /// <summary>
+    /// (0.3.48) Whether each entity was last sent as shown or hidden.
+    /// </summary>
+    private readonly Dictionary<ushort, bool> _lastActive = new();
+
+    /// <summary>
+    /// Note an entity being sent as shown or hidden. Call under <see cref="Lock"/>.
+    /// </summary>
+    protected void NoteActive(ushort entityId, bool isActive) => _lastActive[entityId] = isActive;
+
+    /// <summary>
+    /// A lost packet goes out again behind newer ones: its entities go as they were last sent, not as they were then.
+    /// A room's dead enemies are sent as shown when a player starts to run it and as hidden a frame later; with the first
+    /// packet lost, they stood in the other player's game for good, not to be killed (issue #15). Call under
+    /// <see cref="Lock"/>.
+    /// </summary>
+    protected void RefreshActive(TOutgoing lostPacket) {
+        foreach (var data in lostPacket.GetPacketData().Values) {
+            if (data is not PacketDataCollection<ReliableEntityUpdate> updates) continue;
+            foreach (var instance in updates.DataInstances) {
+                var update = (ReliableEntityUpdate) instance;
+                if (_lastActive.TryGetValue(update.Id, out var isActive)) update.IsActive = isActive;
+            }
+        }
+    }
+
+    /// <summary>
     /// Sends the given packet over the corresponding medium.
     /// </summary>
     /// <param name="packet">The raw packet instance.</param>

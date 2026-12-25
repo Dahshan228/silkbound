@@ -7,6 +7,8 @@ What changed in each Silkbound release, newest first. Silkbound continues
 
 - **A friend far away no longer times out.** With a ping over about 200 ms the host kept sending everything again, more each
   time, until the connection was full: a fight could end it within a minute (issue #18). Matchmaking and Direct IP games.
+- **An enemy that is dead stays gone for everyone.** Going back into a room, a bit of data lost on the way could leave enemies
+  that were dead for whoever came in first standing on the other player's screen, not to be killed (may be issue #15).
 - **The Conductor is stunned when he should be again.** With friends in the fight his health went up but the points where he
   is stunned did not, since the game's 16 December update.
 - **The launcher can play an older version.** With one installed, its only button was Update; now there is a Play button next

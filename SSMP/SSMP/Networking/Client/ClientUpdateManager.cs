@@ -34,6 +34,7 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
         }
 
         lock (Lock) {
+            RefreshActive(lostPacket);
             CurrentUpdatePacket.SetLostReliableData(lostPacket);
         }
     }
@@ -290,6 +291,7 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
                 FindOrCreateEntityUpdate<ReliableEntityUpdate>(entityId, ServerUpdatePacketId.ReliableEntityUpdate);
             entityUpdate.UpdateTypes.Add(EntityUpdateType.Active);
             entityUpdate.IsActive = isActive;
+            NoteActive(entityId, isActive);
         }
     }
 
