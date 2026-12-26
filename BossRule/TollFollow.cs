@@ -21,8 +21,8 @@ internal static class TollFollow {
     private const string FsmName = TollRule.MachineFsm;
     private const float LookEvery = 1.0f;
 
-    /// <summary>Sends this game's payment sound (scene, the sub-FSM's state) to the other games; null while not connected.</summary>
-    public static System.Action<string, string>? Send;
+    /// <summary>Sends this game's payment sound (scene, machine, the sub-FSM's state) to the other games; null while not connected.</summary>
+    public static System.Action<string, string, string>? Send;
 
     private static bool _playing;  // an action played here for another game's payment: not sent back
 
@@ -37,19 +37,19 @@ internal static class TollFollow {
             if (_playing || Send == null || host == null || !TollRule.IsMachine(host.Name, host.GameObject.name)) return;
             var scene = host.GameObject.scene.name;
             Debug.Log($"[BossRule] Toll paid here: {__instance.State.Name}'s sound goes to the other games ({scene})");
-            Send(scene, __instance.State.Name);
+            Send(scene, host.GameObject.name, __instance.State.Name);
         } catch (System.Exception e) {
             Debug.LogWarning($"[BossRule] A toll payment's sound is not sent: {e.GetBaseException().Message}");
         }
     }
 
-    /// <summary>Another game's payment sound: each machine here still waiting unpaid plays that state's own sounds.</summary>
+    /// <summary>Another game's payment sound: that machine here, still waiting unpaid, plays that state's own sounds.</summary>
     public static void Received(TollCoins packet) {
         if (!PlaysSounds() || packet.Scene != GameManager.SilentInstance?.sceneName) return;
+        _payingAt = packet.Machine;
         foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
-            var activated = fsm.FsmVariables.GetFsmBool("Activated");
-            if (!fsm.isActiveAndEnabled || !TollRule.IsMachine(fsm.FsmName, fsm.name) || activated == null ||
-                !TollRule.PlaysCoinsHere(fsm.ActiveStateName, activated.Value)) continue;
+            if (!fsm.isActiveAndEnabled || fsm.name != packet.Machine || !TollRule.IsMachine(fsm.FsmName, fsm.name) ||
+                !TollRule.PlaysCoinsHere(fsm.ActiveStateName, Paid(fsm))) continue;
             foreach (var state in fsm.Fsm.SubFsmList.SelectMany(sub => sub.States).Where(s => s.Name == packet.State)) {
                 Debug.Log($"[BossRule] Toll paid in another game: {fsm.name} plays {state.Name}'s sounds ({packet.Scene})");
                 Play(state.Actions);
@@ -69,6 +69,34 @@ internal static class TollFollow {
         }
     }
 
+    /// <summary>The PlayerData bool a station's or a tube's machine is paid by; null for a bell bench's.</summary>
+    private static string? PaidBool(PlayMakerFSM fsm) => TollRule.PaidBools
+        .Select(name => fsm.FsmVariables.FindFsmString(name)?.Value).FirstOrDefault(value => !string.IsNullOrEmpty(value));
+
+    private static bool Paid(PlayMakerFSM fsm) => PaidBool(fsm) is { } paid
+        ? PlayerData.instance.GetBool(paid)
+        : fsm.FsmVariables.FindFsmBool("Activated") is { Value: true };
+
+    /// <summary>
+    /// (0.3.49) A Bell Beast station paid for in another game: its strum, its floor and its map as the game plays them, on
+    /// to the beast that can be called. The state before is the payer's (its hero, its talk's end), but for the prompt it
+    /// takes off the machine. Of the city's two machines the one that was paid.
+    /// </summary>
+    private static void PlayStation(PlayMakerFSM fsm) {
+        var paid = PaidBool(fsm);
+        var all = _machines.Where(m => m && m.isActiveAndEnabled && PaidBool(m) == paid).ToList();
+        if (fsm.Fsm.GetState("Sequence Animation") == null || !TollRule.NoneAtIt(all.Select(m => m.ActiveStateName))) return;
+        var here = all.FirstOrDefault(m => m.name == _payingAt) ?? fsm;
+        Debug.Log($"[BossRule] Station paid for in another game: {here.name} plays it ({paid})");
+        foreach (var action in here.Fsm.GetState("Return Control")?.Actions ?? []) {
+            if (action.GetType().Name == "ActivateInteractible") action.OnEnter();
+        }
+
+        here.SetStateAsUpdate("Sequence Animation");
+    }
+
+    private static string? _payingAt;  // the machine another game's player last put coins in
+
     private sealed class Retract {
         public PlayMakerFSM Fsm = null!;
         public float Due = -1f;  // -1: the animation's length is read the frame after it starts
@@ -83,19 +111,25 @@ internal static class TollFollow {
     public static void Tick() {
         var scene = GameManager.SilentInstance?.sceneName;
         if (scene != _scene || Time.unscaledTime >= _nextLook) {
-            if (scene != _scene) Retracts.Clear();
+            if (scene != _scene) {
+                Retracts.Clear();
+                _payingAt = null;
+            }
+
             _scene = scene;
             _nextLook = Time.unscaledTime + LookEvery;
             _machines = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
-                .Where(f => f.FsmName == FsmName && f.name.StartsWith("bell_toll_machine")).ToArray();
+                .Where(f => TollRule.IsMachine(f.FsmName, f.name)).ToArray();
         }
 
         foreach (var fsm in _machines) {
             if (!fsm || !fsm.isActiveAndEnabled || Retracts.Any(r => r.Fsm == fsm)) continue;
             var retract = fsm.FsmStates.FirstOrDefault(s => s.Name == "Retract Animation");
-            var activated = fsm.FsmVariables.GetFsmBool("Activated");
-            if (retract == null || activated == null || !TollRule.PaidElsewhere(fsm.ActiveStateName, activated.Value))
+            if (!TollRule.PaidElsewhere(fsm.ActiveStateName, Paid(fsm))) continue;
+            if (retract == null) {
+                PlayStation(fsm);
                 continue;
+            }
 
             Debug.Log($"[BossRule] Toll paid in another game: {fsm.name} retracts ({scene})");
             if (PlaysSounds()) Play(retract.Actions);

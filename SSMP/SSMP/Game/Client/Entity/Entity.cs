@@ -211,6 +211,9 @@ internal class Entity {
     private ushort _childAnimationOrder;
     private int _lastChildAnimationOrder = -1;
 
+    /// <summary>(0.3.49) The newest data applied of each type whose older data is dropped (UpdateOrder.Overtaken).</summary>
+    private readonly Dictionary<EntityComponentType, (ushort Sender, ushort Order)> _newestData = new();
+
     /// <summary>
     /// List of snapshots for each FSM of a host entity that contain latest values for state and FSM variables.
     /// Used to check whether state/variables change and to update the server accordingly.
@@ -1396,12 +1399,8 @@ internal class Entity {
     }
 
     private void SendAnimation(byte animationId, byte wrapMode) {
-        if (!EntityParenting.SendsChildAnimationReliably(_hasParent)) {
-            _netClient.UpdateManager.UpdateEntityAnimation(Id, animationId, wrapMode);
-            return;
-        }
-
-        // Parent FSM clips and child motion share one ordered path, so an old Idle cannot replace a newer turn.
+        // Every entity's clips take one ordered path, so an old Idle cannot replace a newer turn. (0.3.49) Not only the
+        // child parts': a body's went out once and unreliably, and with that packet lost Lace's copy never made the attack.
         var data = new EntityNetworkData { Type = EntityComponentType.ChildAnimation };
         data.Packet.Write(_childAnimationEpoch);
         data.Packet.Write(++_childAnimationOrder);
@@ -1411,9 +1410,10 @@ internal class Entity {
     }
 
     private void ResetChildAnimation(uint epoch) {
+        // the order goes on: from 0 again in the same epoch, the new clips would count as old ones
         _childAnimationEpoch = epoch;
-        _childAnimationOrder = 0;
         _lastChildAnimationOrder = -1;
+        _newestData.Clear();
     }
 
     /// <summary>
@@ -1883,6 +1883,20 @@ internal class Entity {
             for (var i = 0; i < snapshot.Strings.Length; i++) snapshot.Strings[i] = fsm.FsmVariables.StringVariables[i].Value;
             for (var i = 0; i < snapshot.Vector2s.Length; i++) snapshot.Vector2s[i] = fsm.FsmVariables.Vector2Variables[i].Value;
             for (var i = 0; i < snapshot.Vector3s.Length; i++) snapshot.Vector3s[i] = fsm.FsmVariables.Vector3Variables[i].Value;
+        }
+    }
+
+    /// <summary>
+    /// (0.3.49) In a game that follows it: its script ended it in the game that runs it (GrabHandover.DiedByScript), or
+    /// brought it back (a memory's flies). Its copy is dead here too, and its original, which a takeover would show.
+    /// </summary>
+    internal void DiesByScript(bool died) {
+        foreach (var body in new[] { Object.Host, Object.Client }) {
+            if (body == null || !body.TryGetComponent<HealthManager>(out var health)) continue;
+            health.OnAwake(); // (an original never switched on has not run its own: SetIsDead throws)
+            health.SetIsDead(died);
+            if (body.TryGetComponent<MeshRenderer>(out var renderer)) renderer.enabled = !died;
+            if (body.TryGetComponent<Collider2D>(out var collider)) collider.enabled = !died;
         }
     }
 
@@ -2401,7 +2415,7 @@ internal class Entity {
             }
 
             if (data.Type == EntityComponentType.ChildAnimation) {
-                if (!_isControlled || !_hasParent || data.Packet.Length != 8) continue;
+                if (!_isControlled || data.Packet.Length != 8) continue;
                 var epoch = data.Packet.ReadUInt();
                 var order = data.Packet.ReadUShort();
                 if (EntityParenting.IsOldChildAnimation(epoch, order, _childAnimationEpoch, _lastChildAnimationOrder))
@@ -2487,6 +2501,8 @@ internal class Entity {
 
                 continue;
             }
+
+            if (UpdateOrder.Overtaken(_newestData, data)) continue;
 
             if (_components.TryGetValue(data.Type, out var component)) {
                 component.Update(data, alreadyInSceneUpdate);

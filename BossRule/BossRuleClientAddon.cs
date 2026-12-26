@@ -333,7 +333,7 @@ internal class BossRuleClientAddon : ClientAddon {
             LavaClimb.SceneHost = () => clientApi.ClientManager.IsSceneHost;
             LavaClimb.Send = news => sender.SendCollectionData(BossPacketId.Lava, news);
             RoomSwitches.Send = worked => sender.SendCollectionData(BossPacketId.RoomSwitch, worked);
-            TollFollow.Send = (scene, state) => sender.SendSingleData(BossPacketId.TollCoins, new TollCoins { Scene = scene, State = state });
+            TollFollow.Send = (scene, machine, state) => sender.SendSingleData(BossPacketId.TollCoins, new TollCoins { Scene = scene, Machine = machine, State = state });
             SharedCoins.Send = take => sender.SendCollectionData(BossPacketId.CoinTake, take);
             SharedCoins.SendFling = fling => sender.SendCollectionData(BossPacketId.CoinFling, fling);
             WorldRumbles.Send = (scene, manager, seed) =>

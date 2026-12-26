@@ -266,21 +266,6 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     }
 
     /// <summary>
-    /// Update an entity's animation ID in the current packet.
-    /// </summary>
-    /// <param name="entityId">The ID of the entity.</param>
-    /// <param name="animationId">The new animation ID of the entity.</param>
-    /// <param name="animationWrapMode">The wrap mode of the animation of the entity.</param>
-    public void UpdateEntityAnimation(ushort entityId, byte animationId, byte animationWrapMode) {
-        lock (Lock) {
-            var entityUpdate = FindOrCreateEntityUpdate<EntityUpdate>(entityId, ServerUpdatePacketId.EntityUpdate);
-            entityUpdate.UpdateTypes.Add(EntityUpdateType.Animation);
-            entityUpdate.AnimationId = animationId;
-            entityUpdate.AnimationWrapMode = animationWrapMode;
-        }
-    }
-
-    /// <summary>
     /// Update whether an entity is active or not.
     /// </summary>
     /// <param name="entityId">The ID of the entity.</param>

@@ -9,10 +9,6 @@ namespace UnityEngine {
     }
 }
 
-namespace SSMP.Game.Client.Entity.Component {
-    internal enum EntityComponentType : ushort { None }
-}
-
 namespace SSMP.Networking {
     internal static class ConnectionManager {
         public const int AckSize = 64;

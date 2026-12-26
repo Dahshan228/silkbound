@@ -510,20 +510,24 @@ internal class RoomSwitch : BossPacket {
 }
 
 /// <summary>
-/// (0.3.21) A toll machine's payment sound (<see cref="TollFollow"/>): the payer's scene and the state of its machine's
+/// (0.3.21) A toll machine's payment sound (<see cref="TollFollow"/>): the payer's scene, its machine (0.3.49: a room
+/// can have a station's, a tube's and a bench's) and the state of its machine's
 /// payment sub-FSM that played it, from the payer's game to the server and on to every other connected player.
 /// </summary>
 internal class TollCoins : BossPacket {
     public string Scene = "";
+    public string Machine = "";
     public string State = "";
 
     public override void WriteData(IPacket packet) {
         packet.Write(Scene);
+        packet.Write(Machine);
         packet.Write(State);
     }
 
     public override void ReadData(IPacket packet) {
         Scene = packet.ReadString();
+        Machine = packet.ReadString();
         State = packet.ReadString();
     }
 }

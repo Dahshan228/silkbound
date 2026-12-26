@@ -60,4 +60,12 @@ public class GrabHandoverTests {
     [InlineData(5f, true, false)] // held: never mid-grab
     public void Hands_back_after_two_seconds_unless_held(float notPickedFor, bool held, bool back) =>
         Assert.Equal(back, GrabHandover.HandsBack(notPickedFor, held));
+
+    // (0.3.49) a Gloomfly struggled out of: marked dead by its script with 50 health left, still there in the host's game
+    [Fact]
+    public void One_its_script_ended_is_told_and_one_hit_dead_is_not() {
+        Assert.True(GrabHandover.DiedByScript(true, 50));
+        Assert.False(GrabHandover.DiedByScript(true, 0));   // its Die sent the death
+        Assert.False(GrabHandover.DiedByScript(false, 50));
+    }
 }

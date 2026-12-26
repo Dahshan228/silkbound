@@ -3,6 +3,26 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.49
+
+- **You see every attack of a boss your friend's game runs.** An attack's animation was sent only once: with that bit of data
+  lost on the way, the boss kept its last pose and hit you out of nowhere (first Lace, seen by the host). That goes for
+  every enemy.
+- **No more hits from attacks that are over.** Lost data that came again late could switch an attack back on half a second
+  after it had ended, or leave an enemy unseen or not to be hit until it next changed.
+- **Lost data is made good almost at once, and in order.** What gets lost on a bad connection now comes with the very next
+  bit of data instead of up to half a second later: effects, saves and arenas no longer lag behind or happen the wrong way
+  round.
+- **An arena that waits for a friend can't be walked through.** Its gates ahead of you are shut while it waits; the way you
+  came in stays open.
+- **A Bell Beast station or a tube one of you pays for opens for both,** with its bells, floor and map. It stayed shut for
+  the other until they came back into the room.
+- **A Gloomfly you struggle out of is dead for everyone.** It stayed behind in the other player's game, and could come back
+  as a fly that hung still.
+- The log now says how good the connection is (ping and lost data), so a report of a fight gone wrong shows it.
+
+Everyone needs the same version to play together.
+
 ## 0.3.48
 
 - **A friend far away no longer times out.** With a ping over about 200 ms the host kept sending everything again, more each

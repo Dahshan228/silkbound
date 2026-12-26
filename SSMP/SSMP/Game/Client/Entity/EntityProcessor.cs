@@ -51,6 +51,12 @@ internal class EntityProcessor {
     public bool IsSceneHostDetermined { get; init; }
 
     /// <summary>
+    /// (0.3.49) The room's scene host epoch: an enemy spawned mid-fight sends its clips under it. Under 0, a player who
+    /// came in later (following from the room's epoch) dropped them all as an older run's.
+    /// </summary>
+    public uint SceneHostEpoch { get; init; }
+
+    /// <summary>
     /// Whether the processing of this entity should happen under the assumption that was a late load of the
     /// game object.
     /// </summary>
@@ -233,7 +239,7 @@ internal class EntityProcessor {
         if (LateLoad && IsSceneHostDetermined) {
             if (IsSceneHost) {
                 // Since this is a late load it needs to be initialized as host if we are the scene host
-                entity.InitializeHost();
+                entity.InitializeHost(SceneHostEpoch);
             } else {
                 // Since this is a late load we need to update the 'active' state of the entity
                 entity.UpdateIsActive(true);

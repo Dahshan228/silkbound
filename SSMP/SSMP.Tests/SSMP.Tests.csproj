@@ -142,6 +142,7 @@
         <Compile Include="..\SSMP\Game\Client\Entity\Component\ByName.cs" Link="Linked\ByName.cs"/>
         <Compile Include="..\SSMP\Game\Client\HeroSteps.cs" Link="Linked\HeroSteps.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Action\PlainSpawns.cs" Link="Linked\PlainSpawns.cs"/>
+        <Compile Include="..\SSMP\Game\Client\Entity\Component\EntityComponentType.cs" Link="Linked\EntityComponentType.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\HitKind.cs" Link="Linked\HitKind.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\BlockedHits.cs" Link="Linked\BlockedHits.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\WorldDamage.cs" Link="Linked\WorldDamage.cs"/>

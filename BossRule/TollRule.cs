@@ -1,5 +1,9 @@
 using System.Runtime.CompilerServices;
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 namespace BossRule;
 
 /// <summary>
@@ -17,8 +21,21 @@ internal static class TollRule {
     /// <summary>The toll machine's FSM (its Prompt's RunFSM runs the payment: the yes/no box, then the coins).</summary>
     public const string MachineFsm = "Unlock Behaviour";
 
-    public static bool IsMachine(string fsmName, string objectName) =>
-        fsmName == MachineFsm && objectName.StartsWith("bell_toll_machine");
+    /// <summary>
+    /// The machines followed: a bell bench's, and (0.3.49) a Bell Beast station's and a city tube's. Paid in one game, the
+    /// station's floor stayed shut in the other, its map down and the beast not to be called, until the room loaded again.
+    /// </summary>
+    public static bool IsMachine(string fsmName, string objectName) => fsmName == MachineFsm &&
+        new[] { "bell_toll_machine", "Bellway Toll Machine", "tube_toll_machine" }.Any(name => objectName.StartsWith(name, StringComparison.Ordinal));
+
+    /// <summary>The variable that names the PlayerData bool a station's or a tube's machine is paid by.</summary>
+    public static readonly string[] PaidBools = ["Pickup PlayerData Bool", "Unlocked PD Bool"];
+
+    /// <summary>
+    /// (0.3.49) Of the machines one payment is for, by their states: whether one here is to play it. The city's station has
+    /// two, and the one that plays tells the other: not while one is at it, as in the payer's own game.
+    /// </summary>
+    public static bool NoneAtIt(IEnumerable<string> states) => states.All(state => state == "Inert");
 
     /// <summary>
     /// Whether this game's machine plays the coins another game's player put in: still waiting in Inert, its payment

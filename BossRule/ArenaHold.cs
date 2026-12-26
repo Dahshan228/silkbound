@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using HutongGames.PlayMaker;
 using SSMP.Api.Client;
 using UnityEngine;
@@ -46,6 +47,13 @@ internal static class ArenaHold {
     private static string _message = "";
     private static bool _letGo;
 
+    /// <summary>(0.3.49) Where this hero has been in the room, and the held arenas whose gates ahead of it are shut.</summary>
+    private static readonly List<(float X, float Y)> Path = [];
+    private static readonly HashSet<BattleScene> ShutAhead = [];
+
+    private static readonly AccessTools.FieldRef<BattleScene, List<PlayMakerFSM>> GateFsms =
+        AccessTools.FieldRefAccess<BattleScene, List<PlayMakerFSM>>("gateFsms");
+
     /// <summary>Whether a start waits in this game: the hero leaves only by the way it came (StartGate's exits).</summary>
     public static bool Holding => Battles.Count + Events.Count > 0;
 
@@ -57,6 +65,8 @@ internal static class ArenaHold {
         _rows = room == null ? [] : Scripted.Where(r => r.Scene == room).ToArray();
         Battles.Clear();
         Events.Clear();
+        Path.Clear();
+        ShutAhead.Clear();
     }
 
     /// <summary>Whether an ordinary arena may start now; one that may not is kept and starts once everyone is in.</summary>
@@ -94,7 +104,13 @@ internal static class ArenaHold {
     /// <summary>Once per frame: a held start goes once everyone is in, and who is missing is told when that changes.</summary>
     public static void Tick() {
         if (GameManager.SilentInstance?.sceneName is { } room && room != _room) ResetVisit(room);
+        if (Client != null) Follow();
         if (!Holding || Client == null) return;
+        // won in another game while it waited here: no end runs in this one to open what the wait shut
+        foreach (var won in Battles.Where(b => b != null && StartGate.BattleCompleted(b) && ShutAhead.Contains(b) && b.openGatesOnEnd)) {
+            won.SendEventToChildren("BG OPEN");
+        }
+
         Battles.RemoveWhere(b => b == null || StartGate.BattleStarted(b) || StartGate.BattleCompleted(b));
         foreach (var gone in Events.Keys.Where(f => f == null).ToArray()) Events.Remove(gone);
 
@@ -126,10 +142,39 @@ internal static class ArenaHold {
             }
         }
 
+        if (waits != null && WaitRuleOn) {
+            foreach (var battle in Battles) ShutsAhead(battle);
+            if (Events.Count > 0 && Arena() is { } scripted) ShutsAhead(scripted);
+        }
+
         var message = waits == null ? "" : WaitRule.Message(waits);
         if (message == _message) return;
         _message = message;
         SendStatus?.Invoke(_room!, message);
+    }
+
+    /// <summary>Keeps this hero's path through the room (Onward.Ahead reads its way in from it).</summary>
+    private static void Follow() {
+        if (HeroController.SilentInstance is not { isHeroInPosition: true } hero) return;
+        var at = hero.transform.position;
+        if (Path.Count > 0 && Math.Abs(Path[^1].X - at.x) < 1f && Math.Abs(Path[^1].Y - at.y) < 1f) return;
+        if (Path.Count >= 4000) Path.RemoveRange(0, 2000);
+        Path.Add((at.x, at.y));
+    }
+
+    /// <summary>
+    /// (0.3.49) A held arena shuts its gates ahead of this hero, as a held boss does (StartGate.ShutsOnward): they shut
+    /// only with the start, so whoever waited in Room_Forge could walk on through without the fight. The way in stays
+    /// open, and the start shuts it as usual. Only once this hero is in: a friend's copy sets some starts off too.
+    /// </summary>
+    private static void ShutsAhead(BattleScene battle) {
+        if (ShutAhead.Contains(battle) || !HeroIn(battle, null)) return;
+        ShutAhead.Add(battle);
+        var gates = GateFsms(battle).Where(g => g != null && g.gameObject.activeInHierarchy).ToList();
+        var ahead = Onward.Ahead(gates.Select(g => (g.transform.position.x, g.transform.position.y)).ToList(), Path);
+        foreach (var i in ahead) gates[i].SendEvent("BG CLOSE");
+        Debug.Log($"[BossRule] The arena {battle.name} waits with its gates ahead shut: " +
+                  $"{(ahead.Count == 0 ? "none" : string.Join(", ", ahead.Select(i => gates[i].name)))} of {gates.Count}");
     }
 
     private static BattleScene? Arena() =>

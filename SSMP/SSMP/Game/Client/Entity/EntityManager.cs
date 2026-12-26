@@ -68,6 +68,7 @@ internal class EntityManager {
 
     // Both flags are set together in InitializeSceneHost / InitializeSceneClient.
     public bool IsSceneHost { get; private set; }
+    private uint _sceneHostEpoch;
 
     /// <summary>
     /// Raised with the new value each time the scene role is set, after the entities follow it.
@@ -166,7 +167,10 @@ internal class EntityManager {
     // (Silkbound) whether the hero of the game that runs each grab enemy is held, as that game last said (a takeover
     // after it left held starts the enemy over: GrabHandover.StartsOver), and what this game last said of its own
     private readonly Dictionary<ushort, bool> _runnerHeld = new();
-    private readonly Dictionary<ushort, bool> _sentHeld = new();
+    private readonly Dictionary<ushort, (bool Held, bool Dead)> _sentHeld = new();
+
+    // (0.3.49) the grab enemies that died by their own script in the game that runs them (GrabHandover.DiedByScript)
+    private readonly HashSet<ushort> _diedByScript = [];
 
     /// <summary>(Silkbound) Whether a takeover of the entity starts it over (<see cref="GrabHandover.StartsOver"/>).</summary>
     private bool StartsOver(Entity entity) =>
@@ -196,16 +200,18 @@ internal class EntityManager {
 
             // a dead one stays where it died: handed on, its corpse showed as a live copy in the other game (grab Kill);
             // its word still goes out first, or a spent one's last "held" stood and a takeover revived it
+            var hasHealth = entity.Object.Host.TryGetComponent<HealthManager>(out var health);
             var gone = !entity.Object.Host.activeInHierarchy ||
-                       entity.Object.Host.TryGetComponent<HealthManager>(out var health) &&
-                       GrabHandover.Done(health.GetIsDead(), health.hp);
+                       hasHealth && GrabHandover.Done(health.GetIsDead(), health.hp);
+            var died = hasHealth && GrabHandover.DiedByScript(health.GetIsDead(), health.hp);
             var heldWord = GrabHandover.HeldWord(held, leaving, controller.cState.dead, gone);
-            if (heldWord is { } saying && (!_sentHeld.TryGetValue(entity.Id, out var said) || said != saying)) {
-                _sentHeld[entity.Id] = saying;
+            if (heldWord is { } saying && (!_sentHeld.TryGetValue(entity.Id, out var said) || said != (saying, died))) {
+                _sentHeld[entity.Id] = (saying, died);
                 var word = new EntityNetworkData { Type = EntityComponentType.RunnerHeld };
                 word.Packet.Write(saying);
+                word.Packet.Write(died);
                 _netClient.UpdateManager.AddEntityData(entity.Id, word);
-                Logger.Info($"(coop) held: {entity.Id} {entity.Type} says {saying}");
+                Logger.Info($"(coop) held: {entity.Id} {entity.Type} says {saying}{(died ? ", died" : "")}");
             }
 
             if (gone) {
@@ -355,6 +361,7 @@ internal class EntityManager {
     public void InitializeSceneHost(uint sceneHostEpoch = 0) {
         Logger.Info($"We are scene host, releasing control of all registered entities (epoch {sceneHostEpoch})");
         IsSceneHost = true;
+        _sceneHostEpoch = sceneHostEpoch;
         foreach (var entity in _entities.Values) entity.InitializeHost(sceneHostEpoch);
         _sceneRoleDetermined = true;
         ResolveStartupSpawns();
@@ -368,6 +375,7 @@ internal class EntityManager {
     public void InitializeSceneClient(uint sceneHostEpoch = 0) {
         Logger.Info($"We are scene client, taking control of all registered entities (epoch {sceneHostEpoch})");
         IsSceneHost = false;
+        _sceneHostEpoch = sceneHostEpoch;
         foreach (var entity in _entities.Values) {
             // A delegated runner stays in charge of its own enemy.
             if (!Runs(entity)) entity.InitializeClient(sceneHostEpoch);
@@ -384,6 +392,7 @@ internal class EntityManager {
     public void BecomeSceneHost(uint sceneHostEpoch = 0) {
         Logger.Info($"Becoming scene host (epoch {sceneHostEpoch})");
         IsSceneHost = true;
+        _sceneHostEpoch = sceneHostEpoch;
         foreach (var (id, entity) in _entities) {
             // (Silkbound) one this game already runs, or another player's game runs, stays as it is
             if (_runners.TryGetValue(id, out var runner) && runner.Kind != EntityRunners.HostRuns) continue;
@@ -440,7 +449,7 @@ internal class EntityManager {
         var processor = new EntityProcessor {
             GameObject = spawnedObject,
             IsSceneHost = IsSceneHost,
-            IsSceneHostDetermined = _sceneRoleDetermined,
+            IsSceneHostDetermined = _sceneRoleDetermined, SceneHostEpoch = _sceneHostEpoch,
             LateLoad = true,
             SpawnedId = id
         }.Process();
@@ -541,8 +550,11 @@ internal class EntityManager {
             // (Silkbound) who runs it, and whether that game's hero is held, are the entity manager's; the answers are
             // applied after the data that came with them
             foreach (var word in update.GenericData.Where(data => data.Type == EntityComponentType.RunnerHeld)) {
-                _runnerHeld[entity.Id] = new Packet(word.Packet.ToArray()).ReadBool();
-                Logger.Info($"(coop) held: {entity.Id} {entity.Type} runner says {_runnerHeld[entity.Id]}");
+                var said = new Packet(word.Packet.ToArray());
+                _runnerHeld[entity.Id] = said.ReadBool();
+                var died = said.ReadBool();
+                Logger.Info($"(coop) held: {entity.Id} {entity.Type} runner says {_runnerHeld[entity.Id]}{(died ? ", died" : "")}");
+                if (!runs && (died ? _diedByScript.Add(entity.Id) : _diedByScript.Remove(entity.Id))) entity.DiesByScript(died);
             }
 
             var answers = update.GenericData.FindAll(data => data.Type == EntityComponentType.Runner);
@@ -639,7 +651,7 @@ internal class EntityManager {
             new EntityProcessor {
                 GameObject = obj,
                 IsSceneHost = IsSceneHost,
-                IsSceneHostDetermined = _sceneRoleDetermined,
+                IsSceneHostDetermined = _sceneRoleDetermined, SceneHostEpoch = _sceneHostEpoch,
                 LateLoad = lateLoad,
                 UseStableSceneId = true
             }.Process();
@@ -778,7 +790,7 @@ internal class EntityManager {
         var processor = new EntityProcessor {
             GameObject = details.GameObject,
             IsSceneHost = IsSceneHost,
-            IsSceneHostDetermined = _sceneRoleDetermined,
+            IsSceneHostDetermined = _sceneRoleDetermined, SceneHostEpoch = _sceneHostEpoch,
             LateLoad = true
         }.Process();
 
@@ -856,6 +868,7 @@ internal class EntityManager {
         _pickedMe.Clear();
         _handedBack.Clear();
         _runnerHeld.Clear();
+        _diedByScript.Clear();
         _sentHeld.Clear();
         foreach (var entity in _entities.Values) entity.Destroy();
         _entities.Clear();

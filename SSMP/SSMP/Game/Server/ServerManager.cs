@@ -1199,8 +1199,11 @@ internal abstract class ServerManager : IServerManager {
                         if (EntityParenting.IsOldChildAnimation(incoming.ReadUInt(), incoming.ReadUShort(),
                                 previous.ReadUInt(), previous.ReadUShort())) return;
                     }
+                    if (UpdateOrder.KeepsLatest(updateData.Type) && updateData.SenderId == existingData.SenderId &&
+                        UpdateOrder.IsStale(updateData.Order, existingData.Order)) return;
                     existingData.Packet = new Packet(updateData.Packet.ToArray());
                     existingData.SenderId = updateData.SenderId;
+                    existingData.Order = updateData.Order;
                 }
             }
 

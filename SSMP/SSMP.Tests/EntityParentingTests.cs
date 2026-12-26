@@ -4,12 +4,6 @@ using Xunit;
 
 public class EntityParentingTests {
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public void Only_registered_children_send_reliable_clips(bool hasParent, bool reliable) =>
-        Assert.Equal(reliable, EntityParenting.SendsChildAnimationReliably(hasParent));
-
-    [Theory]
     [InlineData(4u, 6, 4u, 5, false)]
     [InlineData(4u, 5, 4u, 5, true)]
     [InlineData(4u, 4, 4u, 5, true)]

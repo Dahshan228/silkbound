@@ -31,6 +31,22 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     private const int PacketMtu = 1200;
 
     /// <summary>
+    /// (0.3.49) How many packets each one's reliable data is carried along by after its own (UpdatePacket.Carry): that many
+    /// lost in a row (50 ms) are made good in order by the next that arrives. Not that of a packet longer than a quarter
+    /// of the MTU: all of them together stay in one piece, and a room's whole state is not sent four times.
+    /// </summary>
+    private const int CarriedPackets = 3;
+    private const int MaxCarriedLength = PacketMtu / 4;
+    private readonly Queue<TOutgoing> _justSent = new();
+
+    /// <summary>
+    /// (0.3.49) What the connection's log line counts since the last one (<see cref="LogConnection"/>).
+    /// </summary>
+    private const int LogSeconds = 30;
+    private readonly Stopwatch _sinceLog = Stopwatch.StartNew();
+    private int _arrived, _missing, _mostInARow;
+
+    /// <summary>
     /// Threshold for sequence number wrap-around detection.
     /// </summary>
     private const ushort SequenceWrapThreshold = 32768;
@@ -291,6 +307,12 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
 
         _congestionManager?.OnReceivePacket();
         var sequence = packet.Sequence;
+        CountArrival(sequence);
+
+        // (0.3.49) one that comes late, after the next brought its data
+        lock (Lock) {
+            if (_receivedSequences!.Contains(sequence)) packet.DropOwnData();
+        }
 
         // Add sequence to received set and manage window size
         AddReceivedSequence(sequence);
@@ -301,6 +323,36 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         if (IsSequenceGreaterThan(sequence, _remoteSequence)) {
             _remoteSequence = sequence;
         }
+
+        // (0.3.49) what it brought of lost packets counts as received: not taken again, and not sent again
+        foreach (var recovered in packet.Recovered) AddReceivedSequence(recovered);
+    }
+
+    /// <summary>(0.3.49) Counts the packets that never came by the gaps in their numbers.</summary>
+    private void CountArrival(ushort sequence) {
+        _arrived++;
+        if (IsSequenceGreaterThan(sequence, _remoteSequence)) {
+            var gap = (ushort) (sequence - _remoteSequence - 1);
+            _missing += gap;
+            _mostInARow = System.Math.Max(_mostInARow, gap);
+        } else if (_missing > 0) {
+            _missing--; // late, not lost
+        }
+
+        if (_sinceLog.ElapsedMilliseconds < LogSeconds * 1000) return;
+        LogConnection();
+        _sinceLog.Restart();
+        _arrived = _missing = _mostInARow = 0;
+    }
+
+    /// <summary>
+    /// (0.3.49) A line in the log on how good the connection is, so a player's report of a fight gone wrong shows it. Not
+    /// for the host's own game, which plays over the same computer.
+    /// </summary>
+    private void LogConnection() {
+        if (AverageRtt < 5 && _missing == 0) return;
+        Logger.Info($"Connection: ping {AverageRtt} ms, {100.0 * _missing / (_arrived + _missing):0.0}% of the packets to here lost " +
+                    $"({_missing} of {_arrived + _missing}, at most {_mostInARow} in a row)");
     }
 
     /// <summary>
@@ -334,6 +386,14 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
             // but keep the original instance for reliability data re-sending
             packetToSend = CurrentUpdatePacket;
             CurrentUpdatePacket = new TOutgoing();
+
+            if (_requiresSequencing && RequiresReliability) {
+                _justSent.Enqueue(packetToSend);
+                if (_justSent.Count > CarriedPackets) _justSent.Dequeue();
+                foreach (var sent in _justSent) {
+                    if (sent.ContainsOwnReliableData && sent.OwnLength <= MaxCarriedLength) CurrentUpdatePacket.Carry(sent);
+                }
+            }
 
             // Pulse to wake up any threads waiting to set new slice data
             Monitor.PulseAll(Lock);
@@ -430,6 +490,7 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
 
         lock (Lock) {
             _receivedSequences?.Clear();
+            _justSent.Clear();
             _localSequence = 0;
             _remoteSequence = ushort.MaxValue;
             CurrentUpdatePacket = new TOutgoing();
@@ -543,7 +604,7 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     /// <see cref="Lock"/>.
     /// </summary>
     protected void RefreshActive(TOutgoing lostPacket) {
-        foreach (var data in lostPacket.GetPacketData().Values) {
+        foreach (var data in lostPacket.SentData()) {
             if (data is not PacketDataCollection<ReliableEntityUpdate> updates) continue;
             foreach (var instance in updates.DataInstances) {
                 var update = (ReliableEntityUpdate) instance;

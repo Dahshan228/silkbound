@@ -43,4 +43,18 @@ public class TollRuleTests {
     [Fact]
     public void A_machine_this_player_is_paying_at_plays_its_own() =>
         Assert.False(TollRule.PlaysCoinsHere("Prompt", false));
+
+    // (0.3.49) a Bell Beast station (Bellway_02) and a city tube paid for: nothing played in the friend's game
+    [Theory]
+    [InlineData("Bellway Toll Machine")]
+    [InlineData("Bellway Toll Machine (1)")]
+    [InlineData("tube_toll_machine")]
+    public void A_stations_and_a_tubes_machine_are_followed(string name) => Assert.True(TollRule.IsMachine("Unlock Behaviour", name));
+
+    [Fact]
+    public void A_payment_plays_at_one_of_the_citys_two_machines_and_not_while_one_is_at_it() {
+        Assert.True(TollRule.NoneAtIt(new[] { "Inert", "Inert" }));
+        Assert.False(TollRule.NoneAtIt(new[] { "Inert", "Return Control" }));   // the payer's own game
+        Assert.False(TollRule.NoneAtIt(new[] { "Allow Bellbeast Call", "Inert" }));
+    }
 }

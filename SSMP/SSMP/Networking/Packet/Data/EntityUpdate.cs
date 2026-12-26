@@ -686,6 +686,11 @@ internal class EntityNetworkData : IPoolable {
     public ushort SenderId { get; set; } = UnknownSenderId;
 
     /// <summary>
+    /// (0.3.49) The sending component's number for this data, counting up (UpdateOrder.Overtaken).
+    /// </summary>
+    public ushort Order { get; set; }
+
+    /// <summary>
     /// Private writable packet instance that is reused to prevent GC allocations.
     /// </summary>
     private readonly Packet _writablePacket = new();
@@ -709,6 +714,7 @@ internal class EntityNetworkData : IPoolable {
         var clone = ObjectPool<EntityNetworkData>.Get();
         clone.Type = Type;
         clone.SenderId = SenderId;
+        clone.Order = Order;
         clone.Packet.Clear();
         clone.Packet.Write(Packet.ToArray());
         return clone;
@@ -718,6 +724,7 @@ internal class EntityNetworkData : IPoolable {
     public void Reset() {
         Type = default;
         SenderId = UnknownSenderId;
+        Order = 0;
         _writablePacket.Clear();
         Packet = _writablePacket;
     }
@@ -726,6 +733,7 @@ internal class EntityNetworkData : IPoolable {
     public void WriteData(IPacket packet) {
         packet.Write((ushort) Type);
         packet.Write(SenderId);
+        packet.Write(Order);
 
         var data = Packet.ToArray();
 
@@ -745,6 +753,7 @@ internal class EntityNetworkData : IPoolable {
     public void ReadData(IPacket packet) {
         Type = (EntityComponentType) packet.ReadUShort();
         SenderId = packet.ReadUShort();
+        Order = packet.ReadUShort();
 
         var length = packet.ReadUShort();
         Packet = (Packet) packet.ReadPacketView(length);

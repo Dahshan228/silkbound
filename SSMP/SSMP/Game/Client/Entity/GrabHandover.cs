@@ -42,6 +42,12 @@ internal static class GrabHandover {
     public static bool Done(bool dead, int hp) => dead || hp <= 0;
 
     /// <summary>
+    /// (0.3.49) Whether its own script ended it, its health not spent: a Gloomfly its captive struggles out of. No Die ran,
+    /// so no death went out, and it stayed in the other game, to be handed on from there as a fly that hangs still.
+    /// </summary>
+    public static bool DiedByScript(bool dead, int hp) => dead && hp > 0;
+
+    /// <summary>
     /// What a runner says of its hero for <see cref="StartsOver"/>: held when its control is taken. Leaving (a door or
     /// warp also takes control, and is no grab) or dying says nothing new (null), so the word before stands: one who
     /// leaves or dies held is still held. A spent or hidden enemy (<paramref name="enemyGone"/>) holds no one.
