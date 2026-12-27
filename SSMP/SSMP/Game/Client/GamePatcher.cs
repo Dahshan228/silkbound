@@ -758,7 +758,7 @@ internal partial class GamePatcher {
     /// <returns>True when the source is local or unknown; otherwise false.</returns>
     /// <summary>(coop) Whether a hit source is another player's: under a tracked player that is not this game's hero.</summary>
     private static bool IsRemotePlayerSource(GameObject? source) {
-        if (source == null) return false;
+        if (source == null || IsUnderHero(source)) return false;
         var root = source.GetHitSourceRoot();
         var hero = HeroController.instance != null ? HeroController.instance.gameObject : null;
         foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
@@ -770,6 +770,7 @@ internal partial class GamePatcher {
     }
 
     private static bool IsLocalHitSource(GameObject? source) {
+        if (source != null && IsUnderHero(source)) return true;
         var root = source.GetHitSourceRoot();
         if (root == null) {
             return true;
@@ -777,6 +778,16 @@ internal partial class GamePatcher {
 
         var rootObject = root.gameObject;
         return rootObject.CompareTag("Player") || rootObject.name == "Knight";
+    }
+
+    /// <summary>
+    /// (Silkbound 0.3.50) Whether an object hangs under this game's hero, whatever carries the hero: the game puts the
+    /// hero under the platform, lift or ship it stands on (HeroPlatformStick), and with only the topmost object looked at,
+    /// its own hits there counted as another's (a heavy hit gave no silk).
+    /// </summary>
+    private static bool IsUnderHero(GameObject source) {
+        var hero = HeroController.SilentInstance;
+        return hero && source.transform.IsChildOf(hero.transform);
     }
 
     /// <summary>
