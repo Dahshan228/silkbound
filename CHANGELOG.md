@@ -3,7 +3,7 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
-## Unreleased
+## 0.3.50
 
 - **Your own save is safe when you join a friend from inside it.** Accepting a Steam invite while playing a save of your own,
   then quitting, wrote the host's world over that save. Now it keeps your own game, saved right before you join; if the game
@@ -15,6 +15,8 @@ What changed in each Silkbound release, newest first. Silkbound continues
 - **Charged hits give silk on moving platforms and lifts too.**
 - **A money pot smashed by a rock or an enemy pays once.** Each game dropped rosaries of its own, and the shared wallet got
   both.
+- **The climb out of the rising lava is won once.** With the friend first at the top, the other game started and ended the
+  shared climb over and over until its own lava stopped.
 
 Everyone needs the same version to play together.
 

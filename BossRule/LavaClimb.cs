@@ -92,7 +92,9 @@ internal static class LavaClimb {
 
         var here = _client.Players.Where(p => p.IsInLocalScene && p.PlayerObject != null).ToList();
         if (_climb == null) {
-            if (here.Count > 0 && Rising.Contains(_lava!.ActiveStateName)) Begin(here.Select(p => p.Id));
+            // (0.3.50) not once it is won: the win comes from the friend's game while this lava still rises, and the climb
+            // was begun and ended again every frame until it stopped
+            if (here.Count > 0 && !PlayerData.instance.completedLavaChallenge && Rising.Contains(_lava!.ActiveStateName)) Begin(here.Select(p => p.Id));
             if (_climb == null) return;
         }
 
