@@ -356,9 +356,14 @@ internal sealed class MultiplayerMenu {
     }
 
     private void CopyCode() {
-        // the real code, shown or not (an IP host's port, a Steam host's line as before)
+        // the real code, shown or not (an IP host's port); a Steam host's row invites
         var code = MenuChoices.WaitingRoomCode(_connect.InviteCode, _connect.HostedVia, _connect.HostedPort, shown: true);
         if (code == null) return;
+        if (_connect.HostedVia == HostVia.Steam) {
+            _room.SetMessage(Game.SteamManager.InviteFriends());
+            return;
+        }
+
         GUIUtility.systemCopyBuffer = code.Value.Value;
         _room.SetMessage("Copied");
     }

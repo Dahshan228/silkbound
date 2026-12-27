@@ -306,11 +306,15 @@ internal class ClientManager : IClientManager {
         _uiManager.RequestClientConnectEvent +=
             (address, port, username, transportType, autoConnect, fallbackAddress) => {
                 void Join() {
+                    // (Silkbound 0.3.50) a host who joins another host (a Steam invite) hosts no more, as at a quit to
+                    // the menu: still a host, its game took the other world's changes into its own save
+                    if (!autoConnect && _saveManager.IsHostingServer) _uiManager.StopHosting();
                     _autoConnect = autoConnect;
                     Connect(address, port, username, transportType, fallbackAddress);
                 }
 
-                if (autoConnect || !OwnSave.InOwnGame(_netClient.IsConnected)) {
+                // a host is connected to its own server, in its own save
+                if (autoConnect || !OwnSave.InOwnGame(_netClient.IsConnected && !_saveManager.IsHostingServer)) {
                     _joinAfterSave = null;
                     Join();
                     return;

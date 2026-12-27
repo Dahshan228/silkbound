@@ -449,7 +449,10 @@ internal class UiManager : IUiManager {
     /// <summary>
     /// Handles return to main menu by disconnecting from server.
     /// </summary>
-    private void OnReturnToMainMenu() {
+    private void OnReturnToMainMenu() => StopHosting();
+
+    /// <summary>(Silkbound 0.3.50) Leaves the session this game is in, and ends the one it hosts.</summary>
+    public void StopHosting() {
         RequestClientDisconnectEvent?.Invoke();
         RequestServerStopHostEvent?.Invoke();
     }
@@ -471,7 +474,12 @@ internal class UiManager : IUiManager {
         RegisterInterfaceCallbacks();
         PauseInviteCode.Label = () =>
             MenuChoices.PauseCode(_connectInterface.HostedVia, _connectInterface.InviteCode, _modSettings.ShowInviteCode);
-        PauseInviteCode.Code = () => _connectInterface.InviteCode;
+        PauseInviteCode.Press = () => {
+            if (_connectInterface.HostedVia == HostVia.Steam) return Game.SteamManager.InviteFriends();
+            if (_connectInterface.InviteCode is not { } code) return null;
+            GUIUtility.systemCopyBuffer = code;
+            return "Invite code: Copied";
+        };
 
         TryAddMultiplayerScreen();
     }

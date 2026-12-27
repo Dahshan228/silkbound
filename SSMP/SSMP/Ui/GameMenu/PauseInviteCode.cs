@@ -16,7 +16,7 @@ namespace SSMP.Ui.GameMenu;
 /// <summary>
 /// (Silkbound) The invite code on the game's pause menu, for a host by invite code: a copy of the pause menu's Options
 /// button between Options and Quit to Menu, reading "Invite code: Hidden" (or the code once shown); pressing it copies
-/// the code. It is an entry of the pause menu's own MenuButtonList with a condition, so the game shows, hides and
+/// the code. For a Steam host it reads "Invite friends" and opens Steam's invite list. It is an entry of the pause menu's own MenuButtonList with a condition, so the game shows, hides and
 /// links it with the other buttons. Made again when the game's pause menu was made again (back at the title).
 /// </summary>
 internal static class PauseInviteCode {
@@ -29,14 +29,14 @@ internal static class PauseInviteCode {
     private static float _controlsHeight;
     private static bool _taller;
     private static Func<string?> _label = () => null;
-    private static Func<string?> _code = () => null;
+    private static Func<string?> _press = () => null;
     private static Hook? _submitHook;
 
-    /// <summary>The row's text now, or null when it is not shown (not hosting by invite code).</summary>
+    /// <summary>The row's text now, or null when it is not shown (not hosting by invite code or Steam).</summary>
     public static Func<string?> Label { set => _label = value; }
 
-    /// <summary>The code a press copies.</summary>
-    public static Func<string?> Code { set => _code = value; }
+    /// <summary>What a press does; the text the row shows for a moment then, or null when it did nothing.</summary>
+    public static Func<string?> Press { set => _press = value; }
 
     /// <summary>Makes the row on the game's pause menu if it isn't there (the menu was made again).</summary>
     public static void Ensure() {
@@ -114,19 +114,18 @@ internal static class PauseInviteCode {
             return;
         }
 
-        if (!self.interactable || _code() is not { } code) return;
-        GUIUtility.systemCopyBuffer = code;
+        if (!self.interactable || _press() is not { } done) return;
         if (self.flashEffect) {
             self.flashEffect.ResetTrigger("Flash");
             self.flashEffect.SetTrigger("Flash");
         }
 
         self.PlaySubmitSound();
-        MonoBehaviourUtil.Instance.StartCoroutine(ShowCopied());
+        MonoBehaviourUtil.Instance.StartCoroutine(ShowDone(done));
     }
 
-    private static IEnumerator ShowCopied() {
-        SetText("Invite code: Copied");
+    private static IEnumerator ShowDone(string text) {
+        SetText(text);
         yield return new WaitForSecondsRealtime(1.5f);
         Refresh(_taller);
     }
@@ -138,7 +137,7 @@ internal static class PauseInviteCode {
         if (_align) _align!.AlignAuto();
     }
 
-    /// <summary>The game's condition for the row: hosting by invite code.</summary>
+    /// <summary>The game's condition for the row: hosting by invite code or Steam.</summary>
     private class HostCodeCondition : MenuButtonListCondition {
         public override bool IsFulfilled() => _label() != null;
 

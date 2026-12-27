@@ -214,6 +214,11 @@ public static class SteamManager {
     public static void JoinLobby(CSteamID lobbyId) {
         if (!IsInitialized) return;
 
+        if (IsHostingLobby && lobbyId == CurrentLobbyId) {
+            Logger.Info("The lobby to join is the one hosted here, staying in it");
+            return;
+        }
+
         Logger.Info($"Joining Steam lobby: {lobbyId}");
         
         var apiCall = SteamMatchmaking.JoinLobby(lobbyId);
@@ -240,6 +245,17 @@ public static class SteamManager {
 
         Logger.Info($"Leaving Steam lobby: {lobbyToLeave}");
         SteamMatchmaking.LeaveLobby(lobbyToLeave);
+    }
+
+    /// <summary>
+    /// (Silkbound 0.3.50) Opens Steam's invite list for the lobby hosted here; what the player is told. With the overlay
+    /// off Steam ignores the call, and an invite seemed to do nothing.
+    /// </summary>
+    public static string InviteFriends() {
+        if (!IsInitialized || !IsHostingLobby) return "You must be hosting a Steam lobby to invite friends";
+        if (!SteamUtils.IsOverlayEnabled()) return "Turn on the Steam overlay to invite friends";
+        OpenInviteDialog();
+        return "Opening Steam's invite list";
     }
 
     /// <summary>
@@ -443,6 +459,9 @@ public static class SteamManager {
         }
 
         var lobbyId = new CSteamID(callback.m_ulSteamIDLobby);
+        // (Silkbound 0.3.50) out of the lobby it was in: only the new one was known from here on, and the old one stayed
+        // open for friends to join with nobody hosting
+        if (CurrentLobbyId != lobbyId) LeaveLobby();
         CurrentLobbyId = lobbyId;
         // We are a client
         IsHostingLobby = false;

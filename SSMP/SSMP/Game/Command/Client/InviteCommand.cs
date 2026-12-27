@@ -25,12 +25,6 @@ internal class InviteCommand : IClientCommand, ICommandWithDescription {
             return;
         }
 
-        if (!SteamManager.IsHostingLobby) {
-            UiManager.InternalChatBox.AddMessage("You must be hosting a Steam lobby to invite players.");
-            return;
-        }
-
-        SteamManager.OpenInviteDialog();
-        UiManager.InternalChatBox.AddMessage("Opening Steam invite dialog...");
+        UiManager.InternalChatBox.AddMessage(SteamManager.InviteFriends());
     }
 }

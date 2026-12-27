@@ -50,24 +50,29 @@ internal static class MenuChoices {
         $"{lobby.Name} · {(lobby.LobbyType == PublicLobbyType.Steam ? "Steam" : "Invite code")}";
 
     /// <summary>
-    /// The waiting room's code row: the invite code for whoever has it (the host, or a friend who joined with it), how
-    /// a Steam host's friends get in, an IP host's port; none for a friend who joined by IP or through Steam. (Silkbound)
+    /// The waiting room's code row: the invite code for whoever has it (the host, or a friend who joined with it), a Steam
+    /// host's button to invite friends, an IP host's port; none for a friend who joined by IP or through Steam. (Silkbound)
     /// The invite code reads "Hidden" until shown (a stream should not show it).
     /// </summary>
     public static (string Label, string Value)? WaitingRoomCode(string? inviteCode, HostVia? hostedVia, int hostedPort, bool shown) {
         if (!string.IsNullOrEmpty(inviteCode)) return ("Invite code", shown ? inviteCode! : HiddenCode);
         return hostedVia switch {
-            HostVia.Steam => ("Steam", "Friends join through Steam"),
+            HostVia.Steam => ("Steam", InviteFriends),
             HostVia.Ip => ("Port", hostedPort.ToString()),
             _ => null
         };
     }
 
-    /// <summary>(Silkbound) The pause menu's code row for a host by invite code ("Hidden" until shown), else none.</summary>
+    /// <summary>
+    /// (Silkbound) The pause menu's row for a host: the invite code ("Hidden" until shown), or a Steam host's button to
+    /// invite friends (typing /invite in the chat was the only way), else none.
+    /// </summary>
     public static string? PauseCode(HostVia? hostedVia, string? inviteCode, bool shown) =>
         hostedVia == HostVia.InviteCode && !string.IsNullOrEmpty(inviteCode)
             ? $"Invite code: {(shown ? inviteCode : HiddenCode)}"
-            : null;
+            : hostedVia == HostVia.Steam ? InviteFriends : null;
+
+    private const string InviteFriends = "Invite friends";
 
     private const string HiddenCode = "Hidden";
 
