@@ -1589,6 +1589,11 @@ internal class SaveManager {
             return;
         }
 
+        // (coop) A join from the menu is on slot 0. One taken while playing (a Steam invite) kept the slot of the save
+        // played before it: the quit from the pause menu saves once SSMP has disconnected, and wrote the host's world
+        // over that save. Loading a slot sets it again.
+        global::GameManager.instance.profileID = 0;
+
         Logger.Info("Received current save, updating...");
 
         // The per-frame check that drops them is off while not connected, so objects of the room left on the way to

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Diagnostics;
@@ -136,6 +137,10 @@ internal class ClientManager : IClientManager {
 
     /// <summary>(coop) A waiting joiner's save from the server, applied as it enters (as a join applies it today).</summary>
     private CurrentSave? _waitingSave;
+
+    /// <summary>(coop) The join that waits for the player's own game to be saved (<see cref="SaveThenJoin"/>), or null.
+    /// </summary>
+    private Action? _joinAfterSave;
 
     /// <summary>
     /// Stores the fallback address (IP:Port) of the last connection attempt for automatic retries.
@@ -300,8 +305,21 @@ internal class ClientManager : IClientManager {
         // Register handlers for events from UI
         _uiManager.RequestClientConnectEvent +=
             (address, port, username, transportType, autoConnect, fallbackAddress) => {
-                _autoConnect = autoConnect;
-                Connect(address, port, username, transportType, fallbackAddress);
+                void Join() {
+                    _autoConnect = autoConnect;
+                    Connect(address, port, username, transportType, fallbackAddress);
+                }
+
+                if (autoConnect || !OwnSave.InOwnGame(_netClient.IsConnected)) {
+                    _joinAfterSave = null;
+                    Join();
+                    return;
+                }
+
+                // (coop) an invite accepted while playing a save of one's own
+                var waits = _joinAfterSave != null;
+                _joinAfterSave = Join; // of two invites the later one
+                if (!waits) MonoBehaviourUtil.Instance.StartCoroutine(SaveThenJoin());
             };
         _uiManager.RequestClientDisconnectEvent += Disconnect;
         // (coop) registered once, not per connection: a GameStart that came as the connection finished was dropped
@@ -311,6 +329,12 @@ internal class ClientManager : IClientManager {
         _uiManager.RequestServerStopHostEvent += () => { _saveManager.IsHostingServer = false; };
 
         UiManager.ChatInputEvent += OnChatInput;
+
+        try {
+            OwnSave.Register();
+        } catch (Exception e) {
+            Logger.Error($"Could not hook the game's saves, a join doesn't see one still being written:\n{e}");
+        }
 
         _netClient.ConnectEvent += _ => _uiManager.OnSuccessfulConnect();
         _netClient.ConnectFailedEvent += OnConnectFailed;
@@ -489,6 +513,41 @@ internal class ClientManager : IClientManager {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SceneHostTransfer);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SaveUpdate);
         }
+    }
+
+    /// <summary>(coop) A join taken while playing a save of one's own: that save first, then the connect.</summary>
+    private IEnumerator SaveThenJoin() {
+        var save = new OwnSave(Time.realtimeSinceStartupAsDouble);
+        try {
+            while (_joinAfterSave is { } join) {
+                switch (save.Next()) {
+                    case OwnSave.Step.Save:
+                        save.Begin();
+                        break;
+                    case OwnSave.Step.Join:
+                        _joinAfterSave = null;
+                        join();
+                        yield break;
+                    case OwnSave.Step.Refuse:
+                        RefuseJoin();
+                        yield break;
+                }
+
+                yield return null;
+            }
+        } finally {
+            _joinAfterSave = null;
+        }
+    }
+
+    /// <summary>(coop) Tells a player whose own game could not be saved that they did not join.</summary>
+    private void RefuseJoin() {
+        Logger.Warn("(coop) No join: the player's own game could not be saved first");
+        if (SteamManager.IsInLobby) SteamManager.LeaveLobby(); // an invite has entered the host's lobby already
+        _uiManager.OnFailedConnect(new ConnectionFailedMessageResult {
+            Reason = ConnectionFailedReason.Other, Message = OwnSave.Refusal
+        });
+        UiManager.InternalChatBox.AddMessage(OwnSave.Refusal);
     }
 
     /// <summary>
@@ -697,6 +756,14 @@ internal class ClientManager : IClientManager {
         // Register hooks and packet handlers before we load into the game
         RegisterHooks();
         RegisterPacketHandlers();
+
+        // (coop) a save the game began since, at a bench: the host's values would go into the player's own slot
+        if (!_autoConnect && OwnSave.Writing && OwnSave.InOwnGame(false)) {
+            _netClient.UpdateManager.SetPlayerDisconnect();
+            InternalDisconnect();
+            RefuseJoin();
+            return;
+        }
 
         // Relay the addon order from the server info to the addon manager
         _addonManager.UpdateNetworkedAddonOrder(serverInfo.AddonOrder);

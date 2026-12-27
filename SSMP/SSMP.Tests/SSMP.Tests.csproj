@@ -11,6 +11,7 @@
     <ItemGroup>
         <Compile Include="..\SSMP\Game\Server\Save\FirstJoinSave.cs" Link="Linked\FirstJoinSave.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\SaveKind.cs" Link="Linked\SaveKind.cs"/>
+        <Compile Include="..\SSMP\Game\Client\Save\OwnSave.cs" Link="Linked\OwnSave.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\SaveSyncRules.cs" Link="Linked\SaveSyncRules.cs"/>
         <Compile Include="..\SSMP\Game\Server\Save\ModSaveLifecycle.cs" Link="Linked\ModSaveLifecycle.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\SemiPersistence.cs" Link="Linked\SemiPersistence.cs"/>

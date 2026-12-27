@@ -750,7 +750,8 @@ internal class ConnectInterface {
     /// </summary>
     private void SubscribeToSteamEvents() {
         SteamManager.LobbyListReceivedEvent += OnLobbyListReceived;
-        SteamManager.LobbyJoinedEvent += OnLobbyJoined;
+        // (coop) Steam's answers come on a timer's thread, and a join taken while playing saves the game first
+        SteamManager.LobbyJoinedEvent += lobbyId => ThreadUtil.RunActionOnMainThread(() => OnLobbyJoined(lobbyId));
     }
 
     /// <summary>
