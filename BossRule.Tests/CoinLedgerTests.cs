@@ -118,6 +118,22 @@ public class CoinLedgerTests {
         Assert.Equal(CoinRule.Fling.Own, CoinRule.Of(kill: "", foreignHit: false, localHit: true));
     }
 
+    // (0.3.50) a rock through a pot breaks it in every game: the same coins in all, each paid once
+    [Fact]
+    public void What_the_world_breaks_has_the_same_coins_in_every_game() {
+        Assert.Equal(CoinRule.Fling.Shared, CoinRule.Of(kill: null, foreignHit: false, worldBreak: true));
+        Assert.Equal(CoinRule.Fling.Mirrored, CoinRule.Of(kill: null, foreignHit: false, localHit: true, worldBreak: true));
+        Assert.Equal(CoinRule.Fling.None, CoinRule.Of(kill: null, foreignHit: true, worldBreak: true));
+        Assert.Equal(CoinRule.Fling.Own, CoinRule.Of(kill: "", foreignHit: false, worldBreak: true));
+        Assert.Equal("break:Pot (1)@12.5,-3.0", CoinRule.BreakSource("Pot (1)", 12.52f, -3f));
+
+        var here = new CoinLedger<object>();
+        var coin = new object();
+        Assert.True(here.Spawned("Bone_04", "break:Pot@1.0,2.0/0", 0, coin));
+        Assert.Same(coin, here.TakeRemote("Bone_04", "Bone_04", "break:Pot@1.0,2.0/0", 0));
+        Assert.False(here.TakeLocal("Bone_04", "break:Pot@1.0,2.0/0", 0));  // paid in the other game
+    }
+
     [Fact]
     public void The_server_gives_a_coin_to_the_first_take() {
         var claims = new CoinClaims();

@@ -36,6 +36,9 @@ internal static class SharedCoins {
     // (flung here and sent: Mirrored): CoinRule
     private static int _foreign, _local;
 
+    // (0.3.50) during the world's hit on a thing that breaks once: its source (CoinRule.BreakSource)
+    private static string? _struck;
+
     /// <summary>(0.3.27) Sends a room object's fling to the other games; null while not connected.</summary>
     public static Action<CoinFling>? SendFling;
 
@@ -84,18 +87,25 @@ internal static class SharedCoins {
         }
     }
 
-    // __state: 1 another player's hit, 2 this game's player's, 0 neither (a hazard, an enemy: as before, this game's own)
+    // __state: 1 another player's hit, 2 this game's player's, 3 the world's (a hazard, an enemy) on a thing that breaks
+    // once, 0 the world's on one struck several times (counted per visit those drifted: this game's own, as before)
     public static void HitPrefix(MonoBehaviour __instance, HitInstance damageInstance, out byte __state) {
         __state = !Shares() ? (byte) 0
             : SSMP.Util.RemoteAttackComponent.IsRemoteAttack(damageInstance.Source) || damageInstance.Source == __instance.gameObject ? (byte) 1
-            : damageInstance.IsHeroDamage ? (byte) 2 : (byte) 0;
+            : damageInstance.IsHeroDamage ? (byte) 2
+            : __instance is Breakable && _struck == null ? (byte) 3 : (byte) 0;
         if (__state == 1) _foreign++;
         if (__state == 2) _local++;
+        if (__state == 3) {
+            var at = __instance.transform.position;
+            _struck = CoinRule.BreakSource(__instance.name, at.x, at.y);
+        }
     }
 
     public static Exception? HitFinalizer(byte __state, Exception? __exception) {
         if (__state == 1) _foreign--;
         if (__state == 2) _local--;
+        if (__state == 3) _struck = null;
         return __exception;
     }
 
@@ -145,7 +155,7 @@ internal static class SharedCoins {
         var room = Room();
         var source = _mirror;
         if (source == null) {
-            var fling = CoinRule.Of(_kill, _foreign > 0, _local > 0);
+            var fling = CoinRule.Of(_kill, _foreign > 0, _local > 0, _struck != null);
             if (fling == CoinRule.Fling.None) return false;
             if (fling == CoinRule.Fling.Own) return true;
             if (fling == CoinRule.Fling.Mirrored) {
@@ -162,7 +172,8 @@ internal static class SharedCoins {
                     AmountMin = config.AmountMin, AmountMax = config.AmountMax
                 });
             } else {
-                source = _kill + "/" + Next(_kill!);
+                var shared = string.IsNullOrEmpty(_kill) ? _struck! : _kill!;
+                source = shared + "/" + Next(shared);
             }
         }
         try {

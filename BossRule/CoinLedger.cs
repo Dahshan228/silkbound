@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace BossRule;
@@ -104,9 +105,16 @@ internal static class CoinRule {
     /// <param name="kill">The kill's source during HealthManager.SpawnCurrency, "" for an unsynced enemy, null otherwise.</param>
     /// <param name="foreignHit">Whether another player's hit is running here (their game flings these coins).</param>
     /// <param name="localHit">Whether this game's own player's hit is running here.</param>
-    public static Fling Of(string? kill, bool foreignHit, bool localHit = false) =>
+    /// <param name="worldBreak">(0.3.50) Whether the world (a falling rock, an enemy) strikes a thing that breaks once: every
+    /// game breaks it by itself, so its coins are the same ones in all. Each game's were its own, and paid once in each.</param>
+    public static Fling Of(string? kill, bool foreignHit, bool localHit = false, bool worldBreak = false) =>
         !string.IsNullOrEmpty(kill) ? Fling.Shared
         : kill != null ? Fling.Own
         : foreignHit ? Fling.None
-        : localHit ? Fling.Mirrored : Fling.Own;
+        : localHit ? Fling.Mirrored
+        : worldBreak ? Fling.Shared : Fling.Own;
+
+    /// <summary>The source of a thing the world breaks: its name and place, the same in every game of the room.</summary>
+    public static string BreakSource(string name, float x, float y) =>
+        FormattableString.Invariant($"break:{name}@{x:0.0},{y:0.0}");
 }
