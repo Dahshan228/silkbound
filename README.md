@@ -149,6 +149,9 @@ Join Windows players with the invite code, as everyone does. Clearing the Launch
 choose Host and pick a save slot (use an empty slot for a new co-op save). In the Waiting Room, press the Invite code
 row to copy the code and send it to your friends. Press Start when everyone is listed.
 
+To use Steam invites instead (0.3.50 and later), set Connection to Steam and press Invite friends in the Waiting Room or on the pause menu
+(this needs the Steam overlay). Your friend's game must already be running with Silkbound when they accept.
+
 **Join:** Start Multiplayer, type your name, then Join a Game. Enter the host's invite code and choose Join. You play
 in the host's world; your own saves don't change. If the game says your versions differ, install the host's version.
 

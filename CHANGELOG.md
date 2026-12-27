@@ -3,6 +3,21 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## Unreleased
+
+- **Your own save is safe when you join a friend from inside it.** Accepting a Steam invite while playing a save of your own,
+  then quitting, wrote the host's world over that save. Now it keeps your own game, saved right before you join; if the game
+  can't save at that moment you don't join, and it says why. Thanks to Ceplargo (PRs #19 and #20).
+- **Joining a friend while you host works.** Your game went on as a host: you stayed in your own world, connected to theirs,
+  with your server still running. Now your game is saved, your server closes, and you are in the friend's world.
+- **Steam hosts get an Invite friends button,** in the waiting room and on the pause menu. Typing /invite in the chat was the
+  only way. With the Steam overlay off, it says so.
+- **Charged hits give silk on moving platforms and lifts too.**
+- **A money pot smashed by a rock or an enemy pays once.** Each game dropped rosaries of its own, and the shared wallet got
+  both.
+
+Everyone needs the same version to play together.
+
 ## 0.3.49
 
 - **You see every attack of a boss your friend's game runs.** An attack's animation was sent only once: with that bit of data
