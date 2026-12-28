@@ -195,6 +195,6 @@ internal abstract class DamageAnimationEffect : AnimationEffect {
             return;
         }
 
-        healthManager.hp = hpBeforeHit;
+        healthManager.hp = MissedHits.HealthAfter(hpBeforeHit, healthManager.hp);
     }
 }

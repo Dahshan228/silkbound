@@ -82,4 +82,12 @@ internal sealed class MissedHits {
         waiting.RemoveAt(i);
         return true;
     }
+
+    /// <summary>
+    /// (0.3.51) The health after a hit that is only shown here (its damage comes with the other game's change): what it was
+    /// before, unless the enemy's own script raised it at the hit. A boss with a health for each phase gets the next one so
+    /// (Grand Mother Silk's AddHP at TOOK DAMAGE): put back, she went into her third phase at -24 instead of 340, and
+    /// each phase after it could be over at once. (A hit at no health leaves 1 in the game: no raise.)
+    /// </summary>
+    internal static int HealthAfter(int before, int after) => after > System.Math.Max(before, 1) ? after : before;
 }

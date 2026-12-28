@@ -314,6 +314,15 @@ internal class BlackThreadAttackComponent : EntityComponent {
     }
 
     /// <summary>
+    /// (0.3.51) Before the game's <c>PreSpawnBlackThreadEffects</c>, which fits the void's particles to the enemy's
+    /// collider, once: that of an enemy still switched off measures nothing, so the effect got no size and no particles for
+    /// good (the Roachkeeper Chef in the scene host's game; the copy, made later, had them). The game asks again as the
+    /// enemy starts and as it turns.
+    /// </summary>
+    public static bool HasSize(BlackThreadState state) => state.GetComponent<Collider2D>() is not { enabled: true } collider ||
+        collider.bounds.size is { x: > 0f, y: > 0f };
+
+    /// <summary>
     /// The part of the skipped set-up every enemy needs, threaded or not: in the void-touched world the game's Start
     /// switches each enemy's shader to its black look, and the set-up then puts that at none. Skipped, every ordinary
     /// enemy was black on a friend's screen. One about to turn as it comes on (<see cref="TurnAtOnce"/>) stays.

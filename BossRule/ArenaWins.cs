@@ -103,7 +103,7 @@ internal static class ArenaWins {
         if (room == "Bay_Armada") ReplayRoute(room);
         if (room == null || Time.unscaledTime < _nextLook || NotSceneHost?.Invoke() != true) return;
         _nextLook = Time.unscaledTime + 0.5f;
-        foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+        foreach (var battle in ArenaWaves.Battles(room)) {
             if (!battle.isActiveAndEnabled || IsBossArena(room, battle)) continue;
             var won = Won.Contains(PathOf(battle.transform)) ||
                       battle.setPDBoolOnEnd is { Length: > 0 } flag && PlayerData.instance.GetBool(flag);

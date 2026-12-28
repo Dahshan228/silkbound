@@ -253,6 +253,7 @@ internal class Entity {
             DestroyManagedChildren(Object.Client);
             DropPreMade(Object.Client);
             DropUnownedTagTakers(Object.Client);
+            FreeFromParentLimits(Object.Client);
             Originals.Add(Object.Client, hostObject);
             Copies.AddOrUpdate(hostObject, Object.Client);
 
@@ -688,6 +689,12 @@ internal class Entity {
             //addedComponentsString += " Collider";
         }
 
+        // (0.3.51) every enemy's gravity, for whoever runs it next: no registry entry asked for it, so a taken-over one had
+        // what its room gave it, not what its script had
+        if (Object.Host.GetComponent<Rigidbody2D>() is { } hostBody && hostBody != null) {
+            _components[EntityComponentType.GravityScale] = new GravityScaleComponent(_netClient, Id, Object, hostBody);
+        }
+
         var hostDamageHeroes = Object.Host.GetComponentsInChildren<DamageHero>(true);
         var clientDamageHeroes = Object.Client.GetComponentsInChildren<DamageHero>(true);
         if (hostDamageHeroes.Length > 0 && clientDamageHeroes.Length > 0) {
@@ -1044,6 +1051,7 @@ internal class Entity {
             entityComponent.OnUpdate();
         }
 
+        GoOnAfterTakeover();
         var transform = Object.Host.transform;
 
         var refreshScale = ScaleRefresh.Due(Time.unscaledTime, _lastScaleRefresh);
@@ -1455,6 +1463,18 @@ internal class Entity {
         }
     }
 
+    /// <summary>
+    /// (0.3.51) An enemy its game keeps between places measured from its parent (ConstrainPosition in local space): the
+    /// copy has no parent, so the same numbers are other places of the room, and it was held there. Skarrsinger Karmelita
+    /// stood 76 units off, out of sight, all fight in every game but the scene host's. The places sent are inside the limits
+    /// already.
+    /// </summary>
+    private static void FreeFromParentLimits(GameObject copy) {
+        foreach (var limit in copy.GetComponents<ConstrainPosition>()) {
+            if (limit.localSpace) limit.enabled = false;
+        }
+    }
+
     private static readonly FieldInfo PreMadePrefab =
         typeof(PreInstantiateGameObject).GetField("prefab", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
@@ -1677,6 +1697,11 @@ internal class Entity {
 
         CopyPartsActive(Object.Client.transform, Object.Host.transform);
 
+        // (0.3.51) and its body as it was in the last runner's game: worked out from its collider, the Coral King's, which only
+        // his intro makes dynamic, stayed kinematic: his next jump took him out of the room, never to land
+        RigidbodyType2D? ranType = null;
+        if (_components.TryGetValue(EntityComponentType.GravityScale, out var gravity)) ranType = ((GravityScaleComponent) gravity).TakeOver(fresh);
+
         // We need to set the isKinematic property of rigid bodies to ensure physics work again after enabling
         // the host object. In Hornet 1 this is necessary because another state sets this property normally in the
         // fight. See the "Wake" or "Refight Ready" state of the "Control" FSM on Hornet 1.
@@ -1689,12 +1714,16 @@ internal class Entity {
             var rigidBody = Object.Host.GetComponent<Rigidbody2D>();
             if (rigidBody != null) {
                 //Logger.Debug("  Resetting isKinematic of Rigidbody to ensure physics work for host object");
-                rigidBody.isKinematic = !TakeoverBodies.MakesDynamic(
+                if (ranType is { } type) rigidBody.bodyType = type;
+                else rigidBody.isKinematic = !TakeoverBodies.MakesDynamic(
                     Object.Host.GetComponents<Collider2D>().Any(collider => collider.enabled && !collider.isTrigger),
                     rigidBody.gravityScale != 0f
                 );
             }
         }
+
+
+        if (_animator.Host != null) _animator.Host.Stop();   // playing after the states are entered: they started it
 
         var bodyFirst = TakeoverStates.SetsBodyFirst();
         if (bodyFirst) SetBody();
@@ -1788,7 +1817,18 @@ internal class Entity {
 
                 //Logger.Debug($"  Animator and current clip present, updating animation: {clientAnimation}, {wrapMode}");
 
-                LateUpdateAnimation(_animator.Host, clientAnimation, wrapMode);
+                switch (TakeoverStates.ClipFrom(_animator.Host.Playing, wrapMode == tk2dSpriteAnimationClip.WrapMode.Loop,
+                            _animator.Client.Playing)) {
+                    case TakeoverClip.Entered: break;
+                    case TakeoverClip.CopysFrame:
+                        _animator.Host.PlayFromFrame(clientAnimation, _animator.Client.CurrentFrame);
+                        break;
+                    default:
+                        LateUpdateAnimation(_animator.Host, clientAnimation, wrapMode);
+                        break;
+                }
+
+                (_takeoverClip, _takeoverAt, _clipOverAt) = (_animator.Host.CurrentClip, Time.time, null);
             }
         }
 
@@ -1828,6 +1868,44 @@ internal class Entity {
 
         foreach (var component in _components.Values) {
             component.InitializeHost(sceneHostEpoch);
+        }
+    }
+
+    /// <summary>(0.3.51) The clip a taken-over original went on with, since when, and since when it is over.</summary>
+    private tk2dSpriteAnimationClip? _takeoverClip;
+    private float _takeoverAt;
+    private float? _clipOverAt;
+
+    /// <summary>
+    /// (0.3.51) A taken-over enemy whose state waits for a frame's event of the clip it was taken over in, when that clip is
+    /// over: the frame went by in the other game, a moment before the state the last word named. It gets the event now, or
+    /// it stands there for good (Lace, 1 handover in 30: ComboSlash 3, five steps on one clip). Only until its script starts
+    /// a clip of its own.
+    /// </summary>
+    private void GoOnAfterTakeover() {
+        if (_takeoverClip == null) return;
+        var animator = _animator.Host;
+        if (animator == null || animator.CurrentClip != _takeoverClip || Time.time - _takeoverAt > TakeoverStates.ClipWatchS) {
+            _takeoverClip = null;
+            return;
+        }
+
+        if (animator.Playing) {
+            _clipOverAt = null;
+            return;
+        }
+
+        _clipOverAt ??= Time.time;
+        if (Time.time - _clipOverAt < TakeoverStates.ClipOverS) return;
+        _clipOverAt = Time.time;
+        foreach (var fsm in _fsms.Host) {
+            if (fsm == null || !fsm.isActiveAndEnabled || fsm.Fsm.ActiveState is not { } state) continue;
+            var waits = state.Actions?.Where(action => action is { Enabled: true })
+                .Select(action => action.GetType().GetField("animationTriggerEvent")?.GetValue(action) as FsmEvent)
+                .FirstOrDefault(e => e != null && !string.IsNullOrEmpty(e.Name));
+            if (waits == null) continue;
+            Logger.Info($"(coop) {Object.Host.name} goes on after the takeover: {waits.Name} in {state.Name}, its clip {_takeoverClip.name} over");
+            fsm.Fsm.Event(waits);
         }
     }
 

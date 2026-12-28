@@ -10,11 +10,16 @@ namespace SSMP.Game.Client.Entity;
 /// turned their own pile off for a copy whose FSMs never run, and no other player could sniff there (probe_untested,
 /// probe_dung: every Marrow room's pile out in the scene host's game only). Each game keeps its own pile instead; the
 /// wish they belong to is in the shared save.
+/// (0.3.51) And the Second Sentinel out of a fight: broken in the Cogwork Core's glass (Song Knight Sleeping), and at rest
+/// in the Citadel (Song Knight Resting NPC). Taken for the boss their names hold, the broken one was switched off as his
+/// room loaded, just as the broken glass told him so (TUBE BROKEN, once): nobody could give him his heart unless the glass
+/// had been broken in that same visit (Nexus, 2026-12-28). All rooms scanned for a listed name with no health and a talk:
+/// besides these, only fighters (Garmond, Shakra) and two droppers of an enemy's item, which are shared as they are.
 /// </summary>
 internal static class ScentPiles {
-    private static readonly string[] Names = ["Rock Roller Dung", "Rock Roller RockDebris"];
+    private static readonly string[] Names = ["Rock Roller Dung", "Rock Roller RockDebris", "Song Knight Sleeping", "Song Knight Resting NPC"];
 
-    /// <summary>Whether an object of this name is a scent pile (a numbered copy in the room too).</summary>
+    /// <summary>Whether an object of this name is a scent pile or a peaceful Sentinel (a numbered copy in the room too).</summary>
     public static bool IsPile(string name) {
         foreach (var pile in Names) if (name.StartsWith(pile, StringComparison.Ordinal)) return true;
         return false;

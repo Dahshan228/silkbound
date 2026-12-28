@@ -93,4 +93,14 @@ public class MissedHitsTests {
         MissedHits.Clear();
         Assert.Empty(MissedHits.For(7).Due(13.0));
     }
+
+    [Theory]
+    [InlineData(100, 99, 100)]   // the shown hit's own damage is not taken
+    [InlineData(-3, 357, 357)]   // its script gave it the next phase's health at the hit
+    [InlineData(18, 377, 377)]
+    [InlineData(-3, 1, -3)]      // a hit that may not kill leaves 1: no raise
+    [InlineData(0, 1, 0)]
+    [InlineData(1, 1, 1)]
+    public void A_shown_hit_takes_nothing_and_keeps_what_the_script_added(int before, int after, int expected) =>
+        Assert.Equal(expected, MissedHits.HealthAfter(before, after));
 }

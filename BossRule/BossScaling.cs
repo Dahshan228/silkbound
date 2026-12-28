@@ -14,9 +14,16 @@ internal static class BossScaling {
     public static float Multiplier(int playersAtStart, int perPlayerPercent, int fixedPercent) {
         var multiplier = fixedPercent > 0
             ? fixedPercent / 100f
-            : 1f + perPlayerPercent / 100f * (playersAtStart - 1);
+            : 1f + perPlayerPercent / 100f * Math.Max(playersAtStart - 1, 0);   // (nobody counted in: no less than alone)
         return Math.Max(multiplier, 0.1f);
     }
+
+    /// <summary>
+    /// A void enemy's: the same share for each extra player, up to twice as much as their needles are upgraded (none 1x,
+    /// all four 2x: at the default 50% a fully upgraded pair needs as many hits each as one of them alone).
+    /// </summary>
+    public static float VoidMultiplier(int players, int perPlayerPercent, float averageUpgrades) =>
+        1f + perPlayerPercent / 100f * Math.Max(players - 1, 0) * (1f + Math.Min(Math.Max(averageUpgrades, 0f), 4f) / 4f);
 
     /// <summary>
     /// The base health times the multiplier, to the nearest whole number, at least 1.

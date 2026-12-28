@@ -17,6 +17,12 @@ internal static class InStateStops {
     public static bool Stops(object emitter, string entered, IEnumerable<(string State, object? Emitter)> registered) =>
         !KeepsShared() || !registered.Any(r => r.State == entered && Equals(r.Emitter, emitter));
 
+    /// <summary>
+    /// (0.3.51) Whether a state's effect ends with its enemy (EntityFsmActions.EndGone): the enemy is destroyed, or off after
+    /// it was on (one told a moment before its enemy comes on is kept for it).
+    /// </summary>
+    public static bool EndsWithEnemy(bool destroyed, bool on, bool seenOn) => destroyed || !on && seenOn;
+
     /// <summary>The switch the twin skips (a skipped bool method returns false): every left state's emitter stops.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static bool KeepsShared() => true;

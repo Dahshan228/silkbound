@@ -323,6 +323,7 @@ internal class BossRuleClientAddon : ClientAddon {
             _wantArm = true;
             SharedSea.Connect(now => sender.SendSingleData(BossPacketId.SessionSeed, new SessionSeed { Asked = now }));   // the session's number too
             ArenaHold.Client = clientApi.ClientManager;
+            VoidHealth.Client = clientApi.ClientManager;
             Spectate.Leaving = false;
             DialogueChat.Reset();
             TeammateIndicators.Connect(clientApi.ClientManager, () => clientApi.UiManager.ChatBox.IsOpen);
@@ -480,6 +481,7 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) TeammateIndicators.Tick();
         if (_connected) TeammateMapIcons.Tick();
         if (_connected) PlayerList.Tick();
+        if (_connected) VoidHealth.Tick(_bosses);
         if (_connected) SharedSea.Tick();
         if (_connected) SharedShips.Tick();
         if (_connected) LavaClimb.Tick();

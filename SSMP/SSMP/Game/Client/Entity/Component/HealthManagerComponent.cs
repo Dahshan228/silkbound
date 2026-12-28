@@ -36,6 +36,11 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     private static readonly Dictionary<int, HealthManagerComponent> ByManager = new();
 
+    /// <summary>(Silkbound) Every enemy of the room: its original, its copy, and whether this game runs it.</summary>
+    internal static IEnumerable<(HealthManager? Original, HealthManager? Copy, bool RunsHere)> Enemies =>
+        ByManager.Where(e => e.Key == e.Value._hostId)
+            .Select(e => (e.Value._healthManager.Host, e.Value._healthManager.Client, !e.Value.IsControlled))!;
+
     private readonly int _hostId, _clientId;
 
     /// <summary>
@@ -810,6 +815,7 @@ internal class HealthManagerComponent : EntityComponent {
             if (change < 0 && currentHp + change <= 0 && PlaysKillHits()) {
                 var shown = isControlled ? _healthManager.Client : _healthManager.Host;
                 if (shown != null) PlayMissedHits(shown);
+                if (!isControlled) currentHp = GetCurrentHp(); // (0.3.51) with what its script added at that hit
             }
 
             var before = GetCurrentHp();
@@ -889,7 +895,7 @@ internal class HealthManagerComponent : EntityComponent {
                 Logger.Error($"Could not play another player's hit on {healthManager.name}:\n{e}");
             }
 
-            healthManager.hp = hp;
+            healthManager.hp = MissedHits.HealthAfter(hp, healthManager.hp);
         }
     }
 

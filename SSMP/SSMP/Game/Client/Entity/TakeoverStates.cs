@@ -2,6 +2,9 @@ using System.Runtime.CompilerServices;
 
 namespace SSMP.Game.Client.Entity;
 
+/// <summary>The clip a takeover goes on with (<see cref="TakeoverStates.ClipFrom"/>).</summary>
+internal enum TakeoverClip { Entered, CopysFrame, CopysEnd }
+
 /// <summary>
 /// (coop, 0.3.23) A takeover (Entity.MakeHost) enters each FSM's state from the scene host's game while the original is
 /// still hidden (inactive), then switches it on. Two things went wrong in Coral_02 when the host left (takeover_coral):
@@ -20,6 +23,17 @@ namespace SSMP.Game.Client.Entity;
 /// fails on a BellThrower standing still).
 /// </summary>
 internal static class TakeoverStates {
+    /// <summary>(0.3.51) How long after a takeover its clip is watched, and how long that is over before the enemy goes on.</summary>
+    public const float ClipWatchS = 15f, ClipOverS = 0.2f;
+
+    /// <summary>
+    /// (0.3.51) What the taken-over original's animator goes on with. Always the copy's clip at its last frame, a state that
+    /// waits for an event of an earlier frame waited for good. Now the clip its state started as it was entered; else
+    /// the copy's, from the frame it is at while that still plays.
+    /// </summary>
+    public static TakeoverClip ClipFrom(bool stateStartedOne, bool loops, bool copyPlays) =>
+        stateStartedOne ? TakeoverClip.Entered : !loops && copyPlays ? TakeoverClip.CopysFrame : TakeoverClip.CopysEnd;
+
     /// <summary>Whether a log line is Unity refusing a coroutine on an inactive object.</summary>
     public static bool RefusedCoroutine(string message) =>
         message.StartsWith("Coroutine '") && message.Contains("' couldn't be started because ");

@@ -14,4 +14,12 @@ public class ScentPilesTests {
     [InlineData("Rock Roller (2)")]
     [InlineData("Rock Roller Scene")]
     public void The_rock_roller_itself_stays_one(string name) => Assert.False(ScentPiles.IsPile(name));
+
+    // (0.3.51) the broken Sentinel took no heart: he was taken for the boss
+    [Theory]
+    [InlineData("Song Knight Sleeping", true)]
+    [InlineData("Song Knight Resting NPC", true)]
+    [InlineData("Song Knight", false)]
+    [InlineData("Song Knight(Clone)", false)]
+    public void A_peaceful_Sentinel_is_no_boss(string name, bool peaceful) => Assert.Equal(peaceful, ScentPiles.IsPile(name));
 }

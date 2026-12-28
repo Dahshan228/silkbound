@@ -87,6 +87,7 @@ internal static class PlayerList {
     private static CanvasGroup? _group;
     private static readonly List<Row> Rows = new();
     private static readonly Dictionary<ushort, (ushort Milliseconds, float At)> Pings = new();
+    private static readonly Dictionary<ushort, byte> Needles = new();   // each player's needle upgrades (VoidHealth)
     private static readonly HashSet<ushort> Hosts = new();   // players whose fresh ping said Host
     private static readonly HashSet<ushort> Roster = new();  // the other players' ids as last rebuilt
     private static readonly HashSet<ushort> Seen = new();    // the players' ids this frame (reused)
@@ -128,6 +129,7 @@ internal static class PlayerList {
         _send = null;
         _open = false;
         Pings.Clear();
+        Needles.Clear();
         Hosts.Clear();
         TearDown();
     }
@@ -135,14 +137,19 @@ internal static class PlayerList {
     /// <summary>A player left the session: their ping and host id go at once (their row goes on the next rebuild).</summary>
     public static void Forget(ushort id) {
         Pings.Remove(id);
+        Needles.Remove(id);
         Hosts.Remove(id);
     }
 
     /// <summary>Another player's ping, from the server: kept with the time it came and whether they host, for the list's rows.</summary>
     public static void Received(PlayerPing packet) {
         Pings[packet.Player] = (packet.Ping, Time.unscaledTime);
+        Needles[packet.Player] = packet.Needle;
         PlayerListLayout.NoteHost(Hosts, packet.Player, packet.Host);
     }
+
+    /// <summary>How often a player's needle was upgraded (0 to 4); null until their first ping.</summary>
+    public static int? NeedleOf(ushort id) => Needles.TryGetValue(id, out var needle) ? needle : null;
 
     /// <summary>Once per frame while connected, from the plugin: the F4 toggle, the ping send and the list's rows and fade.</summary>
     public static void Tick() {
@@ -174,7 +181,8 @@ internal static class PlayerList {
         var hosting = IsHosting?.Invoke() ?? false;
         // a host sends even with a rounded 0: its Host flag is what the others' rows show (Host with "-")
         if (rtt > 0 || hosting) {
-            _send(new PlayerPing { Ping = (ushort) Math.Min(Math.Max(rtt, 0), ushort.MaxValue), Host = hosting });
+            _send(new PlayerPing { Ping = (ushort) Math.Min(Math.Max(rtt, 0), ushort.MaxValue), Host = hosting,
+                Needle = (byte) Math.Min(Math.Max(PlayerData.instance?.nailUpgrades ?? 0, 0), 4) });
         }
     }
 

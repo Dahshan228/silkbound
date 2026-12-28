@@ -669,6 +669,31 @@ internal static partial class EntityFsmActions {
     }
 
     /// <summary>
+    /// (0.3.51) Each frame: what a state started ends when its enemy is gone here (killed, switched off, its room left), as
+    /// the game's own actions end with their object. The state itself is never left then, so no change came: a Bone Goomba
+    /// Large killed in its charge shook the other players' screens on for a minute (RepeatedShakesCap), and a loop sound or
+    /// a rumble had no end at all.
+    /// </summary>
+    public static void EndGone() {
+        for (var i = ActionsInState.Count - 1; i >= 0 && i < ActionsInState.Count; i--) {
+            var effect = ActionsInState[i];
+            var enemy = effect.Fsm.GameObject;
+            var on = enemy != null && enemy.activeInHierarchy;
+            if (!InStateStops.EndsWithEnemy(enemy == null, on, effect.SeenOn)) {
+                effect.SeenOn |= on;
+                continue;
+            }
+
+            ActionsInState.RemoveAt(i);
+            try {
+                effect.ExitState();
+            } catch (Exception e) {
+                Logger.Debug($"(coop) an effect of {effect.StateName} ended after its enemy: {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>
     /// Register a state change for the given FSM. Will propagate this change to all actions that are running in
     /// that state.
     /// </summary>
@@ -725,9 +750,9 @@ internal static partial class EntityFsmActions {
         /// Register this action by adding it to the list.
         /// </summary>
         public void Register() {
-            // (coop) an entry whose FSM's object is gone (its room unloaded in the state) never sees a state change: drop
-            // it, or every late copy's in-state effect (LateEffects) stays behind (static_growth: 10 to 20 over 10 hops)
-            ActionsInState.RemoveAll(a => a.Fsm.GameObject == null);
+            // (coop) an entry whose FSM's object is gone (its room unloaded in the state) never sees a state change: ended
+            // first, or every late copy's in-state effect (LateEffects) stays behind (static_growth: 10 to 20 over 10 hops)
+            EndGone();
             // (coop, 0.3.27) the same action applied again: the scene host left its state and came back between two of its
             // state updates (Tormented Trobbio's Tornado -> Tornado Turn -> Tornado in one frame at a wall), so this copy
             // never saw the state change, and the earlier effect ran on beside the new one (two tornado pop trails: the
@@ -745,6 +770,9 @@ internal static partial class EntityFsmActions {
 
             ActionsInState.Add(this);
         }
+
+        /// <summary>(0.3.51) Whether its enemy was on since (<see cref="EndGone"/>).</summary>
+        public bool SeenOn { get; set; }
 
         /// <summary>(coop) The action and apply that registered this, if a scene host's apply did.</summary>
         private (FsmStateAction Action, int Apply)? _owner;

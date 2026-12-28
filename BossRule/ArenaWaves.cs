@@ -146,6 +146,28 @@ internal static class ArenaWaves {
     private static string? _room;
     private static float _nextSend, _nextLook;
 
+    private static BattleScene[] _battles = [];
+    private static string? _battlesRoom;
+    private static float _nextBattles;
+
+    /// <summary>
+    /// (0.3.51) The room's arenas for the looks that come several times a second: searched for once a second and as the room
+    /// changes, since each search goes through the whole room (3 ms: a stutter 7 times a second in a following game).
+    /// </summary>
+    internal static BattleScene[] Battles(string room) {
+        if (room != _battlesRoom || Time.unscaledTime >= _nextBattles || _battles.Any(b => b == null)) {
+            _battlesRoom = room;
+            _nextBattles = Time.unscaledTime + 1f;
+            _battles = Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None);
+        }
+
+        return _battles;
+    }
+
+    // an arena may wait for its taken-over wave (Progress.NeedsReconcile): the room is searched for it only then. Searched
+    // every frame, it took two thirds of a hosting game's frame (issue #21)
+    private static bool _reconcileDue;
+
     /// <summary>Record the guest's start during the intro. Only announce a host start once the game accepts it.</summary>
     public static bool StartBattlePrefix(BattleScene __instance) {
         if (Open.Contains(__instance)) return false; // it runs already: Tick locks this hero in
@@ -404,7 +426,7 @@ internal static class ArenaWaves {
             live,
             battle.enemiesToNext);
         if (action == TakeoverWaveAction.WaitStartDelay) {
-            progress.NeedsReconcile = true;
+            progress.NeedsReconcile = _reconcileDue = true;
             return;
         }
 
@@ -445,11 +467,12 @@ internal static class ArenaWaves {
     public static void Tick() {
         var room = GameManager.SilentInstance?.sceneName;
         NewRoom(room);
-        if (room != null && ArenaWins.SceneHost?.Invoke() == true) {
+        if (_reconcileDue && room != null && ArenaWins.SceneHost?.Invoke() == true) {
+            _reconcileDue = false;
             foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
-                if (Local.TryGetValue(battle, out var progress) && progress.NeedsReconcile && progress.Pending == null) {
-                    ReconcileBattle(battle);
-                }
+                if (!Local.TryGetValue(battle, out var progress) || !progress.NeedsReconcile) continue;
+                if (progress.Pending == null) ReconcileBattle(battle); // due again if it still waits
+                else _reconcileDue = true;
             }
         }
 
@@ -474,7 +497,7 @@ internal static class ArenaWaves {
 
         if (ArenaWins.NotSceneHost?.Invoke() != true || Time.unscaledTime < _nextLook || !Follows()) return;
         _nextLook = Time.unscaledTime + 0.2f;
-        foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+        foreach (var battle in Battles(room)) {
             var path = PathOf(battle.transform);
             if (!battle.isActiveAndEnabled || !HostWave.TryGetValue(path, out var hostWave)) continue;
             // A stale out-of-range maximum would mask every subsequent valid announcement.

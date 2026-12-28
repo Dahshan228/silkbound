@@ -38,6 +38,15 @@ public class InStateStopsTests {
         Assert.Contains(dust, copy.Playing);
     }
 
+    // (0.3.51) killed in its charge, a Bone Goomba Large shook the friend's screen on for a minute
+    [Theory]
+    [InlineData(false, true, true, false)]
+    [InlineData(false, false, true, true)]
+    [InlineData(true, false, false, true)]
+    [InlineData(false, false, false, false)]
+    public void An_effect_ends_with_its_enemy(bool destroyed, bool on, bool seenOn, bool ends) =>
+        Assert.Equal(ends, InStateStops.EndsWithEnemy(destroyed, on, seenOn));
+
     // a state that does not play it stops it, as before (the Goomba turning from Walking to Idle)
     [Fact]
     public void A_state_without_the_emitter_stops_it() {

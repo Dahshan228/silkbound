@@ -557,7 +557,7 @@ internal sealed class StartGate {
     /// (0.3.46) What the game multiplies a body's health by when the void has it (Act 3; BlackThreadState's setup), else
     /// 1: the catalog's is without, so Act 3's Roachkeeper Chef fell from 1200 to 900 as two players started him.
     /// </summary>
-    private static float VoidHealth(HealthManager body) =>
+    internal static float VoidHealth(HealthManager body) =>
         !body.TryGetComponent<BlackThreadState>(out var state) || !state.IsBlackThreaded ? 1f
         : HasCustomHealth(state) ? CustomHealth(state) : 2f;
 

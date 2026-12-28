@@ -3,6 +3,30 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.51
+
+- **Hosting no longer costs you your frame rate.** Whoever ran a room searched all of it for wave arenas every frame, since
+  0.3.45: hosting alone in the Abyss went from about 135 to 450 frames a second on the PC it was measured on (issue #21).
+- **Bosses keep the health of each new phase.** When your friend's hit brought on the next phase, the health it adds was
+  lost, so Grand Mother Silk could be over in seconds. This goes for every enemy whose own script heals it at a hit.
+- **Skarrsinger Karmelita is seen by everyone.** Every player but one had her 76 units away, out of sight, all fight. The same
+  held other enemies in the wrong place, the Coral Tower's brawlers among them.
+- **A boss fights on when the player whose game ran it leaves or dies.** The Coral King jumped off the screen and never came
+  down, unbeatable: what holds an enemy to the ground did not go along to the next player's game. Now every enemy's does.
+  One taken over in the middle of a move goes on with it, where it could stand still for good (Lace, in her combo).
+- **The broken Second Sentinel can be repaired.** Once you had left the room after breaking its glass, nobody could give it
+  its heart any more. Saves stuck there work again. The Sentinel resting in the Citadel can be talked to by everyone.
+- **Either player can challenge Karmelita.** A challenge by the one who joined did nothing.
+- **Act 3's void enemies grow with your group.** With friends in the room they get more health, and more the further your
+  needles are upgraded: twice as much for two players with fully upgraded needles. Alone, nothing changes. `/set bosshp`
+  sets it along with the bosses'.
+- **The screen stops shaking when the enemy dies.** One killed in the middle of a move, as the big skull crabs of the first
+  areas in their charge, shook the other players' screens on for up to a minute. Its sounds and effects end with it too.
+- **Void enemies have their black particles in every game.** Those that wait switched off, as the Roachkeeper Chef does, had
+  none for the player who ran the room.
+
+Everyone needs the same version to play together.
+
 ## 0.3.50
 
 - **Your own save is safe when you join a friend from inside it.** Accepting a Steam invite while playing a save of your own,

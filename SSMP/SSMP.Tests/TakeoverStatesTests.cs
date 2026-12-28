@@ -48,4 +48,14 @@ public class TakeoverStatesTests {
     [InlineData("GetOwner")]
     [InlineData("SetGravity2dScale")]
     public void A_takeover_still_replays_the_set_up(string action) => Assert.True(TakeoverStates.ReplaysActionAtTakeover(action));
+
+    // (0.3.51) Lace stood still in ComboSlash 3: her combo's clip was put at its end, past the frame that state waits for
+    [Theory]
+    [InlineData(true, false, true, "Entered")]
+    [InlineData(true, true, false, "Entered")]
+    [InlineData(false, false, true, "CopysFrame")]
+    [InlineData(false, false, false, "CopysEnd")]
+    [InlineData(false, true, true, "CopysEnd")]
+    public void A_takeover_goes_on_in_the_clip_where_it_was(bool entered, bool loops, bool plays, string expected) =>
+        Assert.Equal(expected, TakeoverStates.ClipFrom(entered, loops, plays).ToString());
 }

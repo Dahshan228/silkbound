@@ -853,6 +853,7 @@ internal class PlayerPing : BossPacket {
     public ushort Player;
     public ushort Ping;
     public bool Host;
+    public byte Needle;   // how often the sender's needle was upgraded (VoidHealth)
 
     public override bool IsReliable => false;
 
@@ -860,12 +861,14 @@ internal class PlayerPing : BossPacket {
         packet.Write(Player);
         packet.Write(Ping);
         packet.Write(Host);
+        packet.Write(Needle);
     }
 
     public override void ReadData(IPacket packet) {
         Player = packet.ReadUShort();
         Ping = packet.ReadUShort();
         Host = packet.ReadBool();
+        Needle = packet.ReadByte();
     }
 }
 

@@ -318,6 +318,7 @@ internal class EntityManager {
     /// </summary>
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += CheckGrabRunners;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += EntityFsmActions.EndGone;
         FsmActionHooks.RegisterHooks();
         MusicComponent.RegisterHooks();
         // (coop, 0.3.23) a room's random child pick leaves out SSMP's copies (Crawl_03's Crypt Worms)
@@ -341,6 +342,7 @@ internal class EntityManager {
     /// </summary>
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= CheckGrabRunners;
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= EntityFsmActions.EndGone;
         FsmActionHooks.DeregisterHooks();
         MusicComponent.DeregisterHooks();
         RandomChildPicks.Deregister();
