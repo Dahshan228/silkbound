@@ -61,5 +61,7 @@ internal enum EntityComponentType : ushort {
     WhalePose,
     CrewCombat,
     /// <summary>(Silkbound) The colour an enemy's sprite has settled on (<see cref="TintComponent"/>).</summary>
-    Tint
+    Tint,
+    /// <summary>(0.3.52) Which of an enemy's looping particle effects are on (<see cref="LoopingEffectsComponent"/>).</summary>
+    LoopingEffects
 }

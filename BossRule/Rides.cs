@@ -86,7 +86,7 @@ internal static class Rides {
     }
 
     private static IEnumerable<(PlayMakerFSM, Vehicle)> InRoom(string scene) =>
-        UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+        RoomObjects.AllFsms()
             .Select(f => (f, Vehicles.FirstOrDefault(v => (v.Scene == null || v.Scene == scene) && v.Fsm == f.FsmName &&
                                                           v.Objects.Contains(f.gameObject.name))))
             .Where(p => p.Item2 != null)!;

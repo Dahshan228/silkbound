@@ -3,6 +3,47 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.52
+
+- **No more stutter once a second.** In every room, for everyone connected and a little even alone, the game hung for a
+  moment about every second while the frame rate looked fine: a dozen of the mod's features searched the whole room on a
+  timer. They no longer do (issue #21, thank you Nyquel).
+- **Fewer pauses in a long fight.** The mod filled the game's memory so fast that the game stopped for a moment to clean it
+  up about every 80 seconds in one room. It fills it half as fast for the host and a third as fast for a friend now, and
+  the cleaning is done early, while you sit on a bench, pause or watch a cutscene.
+- **The Putrified Ducts' map can be reached again.** The barnacle over the shaft below it is the way up, and it caught
+  nobody. While a room loaded in co-op, every barnacle measured its tendril wrong and caught along the first 9 units only;
+  this one's hangs down 24. All of them catch along their whole length again.
+- **A barnacle catches whoever touches its tendril.** It went by who stood nearest to its body, so once one player was up at
+  the map, the other could jump into the tendril and nothing happened.
+- **The High Halls' great arena can be won together.** The Song Handmaiden of its fourth wave was not there for the player who
+  had joined, so the arena could wait for her death for good. Everyone sees and hits her now.
+- **The pirate captain can be beaten by either player.** He refuses his first death, and after that only the hosting player's
+  hits could end him: at the Town Assault a friend's went on for nothing. The same goes for every enemy that does so.
+- **The Watcher at the Edge is no longer hidden by sand.** For the player who had joined he fought behind the dust he sleeps
+  in, blowing over him all fight: he had shaken it off before that player was in the room. Which of an enemy's lasting
+  dust, mist and sparks are on is now shared for every enemy, also with someone who comes in later.
+- **The Moorwing's charge raises dust in both games.** The player who had joined never saw it. Dust, feathers and trails an
+  enemy leaves as it moves go by its speed for everyone now, and not by its jumps from place to place.
+- **Nothing important is lost for good on a bad connection.** When a packet that sent lost data again was lost as well, that
+  data was taken for received and never came: a player could stand in a boss's arena without the boss, and an enemy's death
+  or a change to the save could be missed the same way. Big packets also get through a bad line sooner.
+- **Act 3 enemies that a fight wakes turn to void for everyone.** Those lying dead in the void until their arena started
+  rose in their ordinary looks for the player who had joined, with no void around them and no warning before its attack.
+- **Enemies keep moving when the player whose game ran the room leaves.** Everything that walks or crawls by itself stood still
+  for good in the game that went on with it: crawlers, spiders, goombas, crabs, pilgrims, dock workers. They go on now.
+  Flyers patrol between the same points as before; theirs had moved along with them, into the ceiling.
+- **Enemies of a sleeping arena still come after a takeover.** Those in a group that was not awake yet were switched off one
+  by one when the room changed hands, and enemies that had come later could not be woken by their room.
+- **Enemies taken over still know their home, their nest and who they are after.** Hundreds of these links were lost
+  when a room changed hands. A cocoon that hatched afterwards let nothing out.
+- **Enemies start the way they do when you play alone.** As a room loaded in co-op each enemy started twice, and
+  the second time it no longer found parts of itself: thieves, circlers, thumpers and administrators among them.
+- **Grand Mother Silk's hands are where they belong.** In co-op they took their places from the wrong spot, both to her
+  right, 11 units off.
+
+Everyone needs the same version to play together.
+
 ## 0.3.51
 
 - **Hosting no longer costs you your frame rate.** Whoever ran a room searched all of it for wave arenas every frame, since

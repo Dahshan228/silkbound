@@ -14,8 +14,7 @@ namespace BossRule;
 /// here while it is open for another player and this game's own hero is outside it (<see cref="HiddenArea.HidesCover"/>).
 /// </summary>
 internal static class HiddenAreas {
-    // a room's masks come up with it and its additive scenes: looked for again every LookEvery
-    private const float LookEvery = 1.0f;
+    private const float LookEvery = 0.25f;
 
     /// <summary>The bodies of the other players in this room; set by the client add-on.</summary>
     public static Func<IEnumerable<GameObject>>? Friends;
@@ -42,8 +41,9 @@ internal static class HiddenAreas {
 
     private static string? _scene;
     private static float _nextLook;
-    private static Remasker[] _masks = [];
-    private static Unmasker[] _unmaskers = [];
+    private static (Remasker Mask, Collider2D[] Areas)[] _masks = [];
+    private static (Unmasker Mask, Collider2D[] Areas)[] _unmaskers = [];
+    private static readonly List<BoxCollider2D> Bodies = [];
 
     /// <summary>Every frame: each mask uncovered for whoever else is inside it; none while not connected.</summary>
     public static void Tick(bool connected) {
@@ -53,23 +53,28 @@ internal static class HiddenAreas {
             if (scene != _scene) Hidden.RemoveWhere(sprite => !sprite);
             _scene = scene;
             _nextLook = Time.unscaledTime + LookEvery;
-            _masks = UnityEngine.Object.FindObjectsByType<Remasker>(FindObjectsSortMode.None);
-            _unmaskers = UnityEngine.Object.FindObjectsByType<Unmasker>(FindObjectsSortMode.None);
+            _masks = RoomObjects.Of<Remasker>().Select(m => (m, m.GetComponents<Collider2D>())).ToArray();
+            _unmaskers = RoomObjects.Of<Unmasker>().Select(m => (m, m.GetComponents<Collider2D>())).ToArray();
         }
 
-        var bodies = connected && Friends != null
-            ? Friends().Select(go => go ? go.GetComponent<BoxCollider2D>() : null).Where(c => c && c!.enabled).ToList()
-            : [];
-        foreach (var unmasker in _unmaskers) {
-            if (unmasker && unmasker.isActiveAndEnabled && HiddenArea.OpenFor(false, Inside(unmasker, bodies))) {
+        if (_masks.Length + _unmaskers.Length == 0) return;
+        Bodies.Clear();
+        if (connected && Friends != null) {
+            foreach (var friend in Friends()) {
+                if (friend && friend.GetComponent<BoxCollider2D>() is { enabled: true } body) Bodies.Add(body);
+            }
+        }
+
+        foreach (var (unmasker, areas) in _unmaskers) {
+            if (unmasker && unmasker.isActiveAndEnabled && HiddenArea.OpenFor(false, Inside(areas))) {
                 unmasker.Uncover();  // once: it does nothing when already uncovered
             }
         }
 
-        foreach (var mask in _masks) {
+        foreach (var (mask, areas) in _masks) {
             if (!mask) continue;
             var blackout = BlackoutRef(mask);
-            var open = HiddenArea.OpenFor(blackout, Inside(mask, bodies), InverseRef(mask));
+            var open = HiddenArea.OpenFor(blackout, Inside(areas), InverseRef(mask));
             if (mask.ForceUncovered != open) {
                 Debug.Log($"[BossRule] Hidden area {(open ? "opened" : "left")} for another player: {mask.name} ({scene})");
                 mask.ForceUncovered = open;
@@ -104,6 +109,13 @@ internal static class HiddenAreas {
         if (changed) Debug.Log($"[BossRule] Blackout cover {(shown ? "shown" : "hidden")} for another player: {mask.name} ({scene})");
     }
 
-    private static bool Inside(Component mask, List<BoxCollider2D?> bodies) => bodies.Count > 0 && mask
-        .GetComponents<Collider2D>().Any(area => area.enabled && bodies.Any(body => Physics2D.Distance(area, body!).isOverlapped));
+    private static bool Inside(Collider2D[] areas) {
+        foreach (var body in Bodies) {
+            foreach (var area in areas) {
+                if (area && area.enabled && Physics2D.Distance(area, body).isOverlapped) return true;
+            }
+        }
+
+        return false;
+    }
 }

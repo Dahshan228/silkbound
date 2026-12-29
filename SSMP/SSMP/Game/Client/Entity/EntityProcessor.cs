@@ -241,6 +241,10 @@ internal class EntityProcessor {
                 // Since this is a late load it needs to be initialized as host if we are the scene host
                 entity.InitializeHost(SceneHostEpoch);
             } else {
+                // (0.3.52) told that it follows, as the room's first ones are: until then it holds back whatever switches its
+                // original on (OnDoActivateGameObject), also once this game had taken it over
+                entity.InitializeClient(SceneHostEpoch);
+
                 // Since this is a late load we need to update the 'active' state of the entity
                 entity.UpdateIsActive(true);
             }

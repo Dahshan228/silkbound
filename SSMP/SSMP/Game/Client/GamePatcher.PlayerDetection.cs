@@ -1,3 +1,4 @@
+using HarmonyLib;
 using System;
 using System.Linq;
 using System.Reflection;
@@ -30,14 +31,14 @@ internal partial class GamePatcher {
     /// <summary>
     /// Reflected private field storing the AlertRange line-of-sight mode.
     /// </summary>
-    private static readonly FieldInfo? AlertRangeLineOfSightField =
-        typeof(AlertRange).GetField("lineOfSight", InstanceNonPublicFlags);
+    private static readonly AccessTools.FieldRef<AlertRange, int> AlertRangeLineOfSight =
+        AccessTools.FieldRefAccess<AlertRange, int>("lineOfSight");
 
     /// <summary>
     /// Reflected private field storing the original parent transform used by AlertRange line-of-sight checks.
     /// </summary>
-    private static readonly FieldInfo? AlertRangeInitialParentField =
-        typeof(AlertRange).GetField("initialParent", InstanceNonPublicFlags);
+    private static readonly AccessTools.FieldRef<AlertRange, Transform?> AlertRangeInitialParent =
+        AccessTools.FieldRefAccess<AlertRange, Transform?>("initialParent");
 
     /// <summary>
     /// Reflected private field storing the alert ranges tracked by a LineOfSightDetector.
@@ -267,12 +268,12 @@ internal partial class GamePatcher {
     /// <param name="alertRange">The alert range to inspect.</param>
     /// <returns>The transform to use for line-of-sight checks, or null if none applies.</returns>
     private static Transform? GetAlertRangeLineOfSightOrigin(AlertRange alertRange) {
-        var lineOfSight = (int?) AlertRangeLineOfSightField?.GetValue(alertRange) ?? 0;
+        var lineOfSight = AlertRangeLineOfSight(alertRange);
         return lineOfSight switch {
             AlertRangeLineOfSightSelf => alertRange.transform,
             AlertRangeLineOfSightParent => alertRange.transform.parent
                 ? alertRange.transform.parent
-                : AlertRangeInitialParentField?.GetValue(alertRange) as Transform,
+                : AlertRangeInitialParent(alertRange),
             _ => null
         };
     }

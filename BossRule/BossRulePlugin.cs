@@ -19,7 +19,7 @@ public class BossRulePlugin : BaseUnityPlugin {
     /// server refuses a friend whose version differs, since synced values travel as positions in a list built into
     /// the mod.
     /// </summary>
-    internal const string Version = "0.3.51";
+    internal const string Version = "0.3.52";
 
     private BossRuleClientAddon? _client;
 
@@ -169,6 +169,19 @@ public class BossRulePlugin : BaseUnityPlugin {
             prefix: new HarmonyMethod(typeof(Marks), nameof(Marks.AppliedPrefix)));
 
         Logger.LogInfo($"BossRule loaded, {bosses.Count} bosses and {cutscenes.Count} cutscenes in the catalogs");
+        // last: patching a method compiles it anew, and a small one it calls goes into it for good if that is not patched
+        // yet. ActivateRandomChildrenTimer.OnEnable had its Routine so: RandomChildren's prefix never ran, and the friend's
+        // timer started over every second, its impacts off again before they shook
+        foreach (var (kind, comesOut) in new[] {
+                     (typeof(BattleScene), "Awake"), (typeof(Remasker), "Awake"), (typeof(Unmasker), "OnEnable"),
+                     (typeof(ActivateRandomChildrenTimer), "OnEnable")
+                 }) {
+            harmony.Patch(AccessTools.Method(kind, comesOut),
+                postfix: new HarmonyMethod(typeof(RoomObjects), nameof(RoomObjects.Came)));
+        }
+
+        harmony.Patch(AccessTools.Method(typeof(PlayMakerFSM), "Awake"),
+            postfix: new HarmonyMethod(typeof(RoomObjects), nameof(RoomObjects.FsmCame)));
     }
 
     private void Update() {

@@ -289,7 +289,7 @@ internal sealed class StartGate {
             // Its arenas end by their own count (a sweep could cut a later wave short), except one whose boss another
             // player's game ran to its death (a grab enemy handed on: the Swamp Shaman): the end its FSM sends went to
             // that game's arena, and this one stayed shut. Nothing of its last wave is awake here then.
-            foreach (var battle in UnityEngine.Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)
+            foreach (var battle in RoomObjects.Of<BattleScene>()
                          .Where(b => InRoom(b, scene) && ArenaWins.IsBossArena(scene, b) && LeftToAnother(b))) {
                 battle.DoEndBattle();
                 Debug.Log($"[BossRule] The fight in {scene} was won in another player's game: {battle.name} ends here");
@@ -298,7 +298,7 @@ internal sealed class StartGate {
             return;
         }
 
-        var battles = UnityEngine.Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)
+        var battles = RoomObjects.Of<BattleScene>()
             .Where(b => b == followed || InRoom(b, scene)).ToList();
         var ended = battles.Where(b => (b == followed || BattleStarted(b)) && !BattleCompleted(b)).ToList();
         foreach (var battle in ended) battle.DoEndBattle();

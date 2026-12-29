@@ -14,6 +14,19 @@ internal static class GrabHandover {
     /// <summary>Seconds after a player handed the enemy back before it may go to them again.</summary>
     public const float PingPongGuard = 1.5f;
 
+    /// <summary>(0.3.52) How near a player is to what catches them (a tendril) as they reach for it.</summary>
+    public const float Reach = 1.5f;
+
+    /// <summary>(0.3.52) Seconds a touch of it in a game that did not run the enemy still counts once it does.</summary>
+    public const float TouchCounts = 0.6f;
+
+    /// <summary>
+    /// (0.3.52) Whether it changes hands at once, without the wait: the other player reaches for what catches them and
+    /// this game's does not. A jump into a tendril that hangs overhead is over sooner than <see cref="HandOverAfter"/>.
+    /// </summary>
+    public static bool AtOnce(float theirDistance, float ownDistance, bool heroHeld) =>
+        !heroHeld && theirDistance <= Reach && ownDistance > Reach;
+
     /// <summary>Seconds between two looks at the grab enemies.</summary>
     public const float CheckEvery = 0.1f;
 

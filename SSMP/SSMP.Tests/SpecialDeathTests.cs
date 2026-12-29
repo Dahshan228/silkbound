@@ -21,4 +21,12 @@ public class SpecialDeathTests {
     public void Only_the_kinds_that_follow_it_take_the_scripted_path(bool markedDead, bool scripted, bool overridden,
         bool regular) =>
         Assert.Equal(regular, SpecialDeath.UsesRegularPath(markedDead, scripted, overridden, false));
+
+    [Theory]
+    [InlineData(-23, -28, 0.1f, true)]   // the Bay Pirate Boss: 5 health back
+    [InlineData(-28, -28, 0.1f, false)]  // a second hit that landed before the death was heard of
+    [InlineData(-28, -28, 1.5f, true)]   // still fighting
+    [InlineData(0, int.MaxValue, float.PositiveInfinity, true)] // never told
+    public void RefusedDeathIsAskedAgain(int hp, int hpAtDeath, float since, bool again) =>
+        Assert.Equal(again, SpecialDeath.Refused(hp, hpAtDeath, since));
 }

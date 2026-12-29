@@ -147,10 +147,13 @@ internal partial class GamePatcher {
 
     /// <summary>
     /// (Silkbound) The player an enemy picks now, for its hand-over to that player's game (EntityManager): its approved
-    /// target, else the nearest player (a barnacle picks no one: its grab waits for whoever comes within reach).
+    /// target, else the nearest player (a barnacle picks no one: its grab waits for whoever comes within reach): nearest to
+    /// the part that catches (<paramref name="catches"/>), or a player above a barnacle kept it from one under its tendril.
     /// </summary>
-    internal static GameObject? PickOf(GameObject enemy) =>
-        GetApprovedEnemyTarget(enemy) ?? PlayerTargetRegistry.GetNearestPlayer(enemy);
+    internal static GameObject? PickOf(GameObject enemy, UnityEngine.Bounds? catches = null) =>
+        GetApprovedEnemyTarget(enemy) ?? (catches is { } area
+            ? PlayerTargetRegistry.GetNearestPlayer(area)
+            : PlayerTargetRegistry.GetNearestPlayer(enemy));
 
     /// <summary>
     /// Stores the approved multiplayer target for an enemy.

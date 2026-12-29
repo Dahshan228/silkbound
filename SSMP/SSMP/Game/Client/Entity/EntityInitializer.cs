@@ -112,6 +112,100 @@ internal static class EntityInitializer {
     }
 
     /// <summary>
+    /// (0.3.52) A takeover enters an enemy's script in the middle, and the objects the states before had found (its own body,
+    /// its home, its nest, who it is after) are not in what the last game sent: 551 were missing in 118 of 373 rooms. The
+    /// steps that only find an object run now, in the order the enemy came to them, where it has none yet; and those that
+    /// take one out of another.
+    /// </summary>
+    public static void FindObjects(PlayMakerFSM fsm, string? current, bool detach) {
+        foreach (var state in StatesBefore(fsm, current)) {
+            foreach (var action in state.Actions) {
+                // what it took out of itself (its home, its nest), or itself out of what it is on, is out in every game
+                if (action is SetParent { Enabled: true, Fsm: not null } part && (part.parent.IsNone || !part.parent.UseVariable || part.parent.Value != null)) {
+                    if (detach) part.OnEnter();
+                    continue;
+                }
+
+                var into = action switch {
+                    FindChild find => find.storeResult,
+                    FindNamedChild find => find.storeResult,
+                    FindGameObject find => find.store,
+                    GetChildNum find => find.store,
+                    GetParent find => find.storeResult,
+                    GetGrandParent find => find.storeResult,
+                    GetGrandparent find => find.storeResult,
+                    GetOwner find => find.storeGameObject,
+                    GetHero find => find.storeResult,
+                    SetGameObject set => set.variable,
+                    SetGameObjectSelf set => set.variable,
+                    CreateEmptyObject make => make.storeObject,
+                    _ => null
+                };
+                if (into == null || into.IsNone || into.Value != null || !action.Enabled || action.Fsm == null) continue;
+                try {
+                    action.OnEnter();
+                } catch (Exception e) {
+                    Logger.Debug($"(coop) takeover: {fsm.name}'s {action.GetType().Name} in {state.Name} threw: {e.Message}");
+                }
+            }
+        }
+    }
+
+    /// <summary>The states an enemy's script went through to its current one, that one left out.</summary>
+    private static List<FsmState> StatesBefore(PlayMakerFSM fsm, string? current) {
+        if (string.IsNullOrEmpty(current)) return [];
+        var states = fsm.FsmStates.GroupBy(state => state.Name).ToDictionary(group => group.Key, group => group.First());
+        if (!states.ContainsKey(fsm.Fsm.StartState)) return [];
+        return TakeoverStates.PathTo(fsm.Fsm.StartState, current!, state => states[state].Transitions
+            .Select(transition => transition.ToState).Where(states.ContainsKey).ToArray()).Select(name => states[name]).ToList();
+    }
+
+    /// <summary>
+    /// (0.3.52) The enemies this one made as it started (a cocoon's Gloomflies, a hive's wasps, a Maestro's Tinies) came to
+    /// this game from the last runner's, and its own were thrown away: a cocoon that hatched after a takeover let nothing
+    /// out. Each gets the nearest of its kind that nobody has yet.
+    /// </summary>
+    public static void FindMade(PlayMakerFSM fsm, List<GameObject> free) {
+        foreach (var action in StatesBefore(fsm, fsm.ActiveStateName).SelectMany(state => state.Actions).Where(action => action.Enabled)) {
+            var (kind, into) = action switch {
+                CreateObject make => (make.gameObject, make.storeObject),
+                CreateObjectV2 make => (make.gameObject, make.storeObject),
+                _ => (null, null)
+            };
+            if (kind?.Value == null || into == null || into.IsNone || into.Value != null) continue;
+            var made = free.Where(one => one != null && one.name.StartsWith(kind.Value.name))
+                .OrderBy(one => (one.transform.position - fsm.transform.position).sqrMagnitude).FirstOrDefault();
+            if (made == null) continue;
+            into.Value = made;
+            free.Remove(made);
+            Logger.Debug($"(coop) takeover: {fsm.name} has its {made.name} again");
+        }
+    }
+
+    /// <summary>
+    /// (0.3.52) An enemy that walks or crawls by a script of its own was set going states ago, which a takeover's entering
+    /// its current state does not do: every crawler, pilgrim and dock worker stood still for good once the player whose
+    /// game ran the room had left. The step that last set it going runs again, a frame after its takeover: a walker told
+    /// to go before its own start forgets it. Nothing if it was stopped since.
+    /// </summary>
+    /// <param name="taken">The state it was taken over in: still in it, it gets that state's speed too.</param>
+    public static void SetGoing(PlayMakerFSM fsm, string? taken) {
+        if (!fsm.isActiveAndEnabled || fsm.Fsm.ActiveState is not { } current) return;
+        if (current.Name == taken) {
+            foreach (var give in current.Actions.Where(action => action is { Enabled: true, Fsm: not null } &&
+                                                                 TakeoverStates.GivesSpeed(action.GetType().Name))) give.OnEnter();
+        }
+
+        var steps = StatesBefore(fsm, current.Name).Append(current).SelectMany(state => state.Actions)
+            .Where(action => action is { Enabled: true, Fsm: not null }).ToList();
+        var last = steps.LastOrDefault(action => TakeoverStates.SetsGoing(action.GetType().Name) != null);
+        if (last == null || TakeoverStates.SetsGoing(last.GetType().Name) != true) return;
+        Logger.Debug($"(coop) takeover: {fsm.name} goes on by {last.GetType().Name} of {last.State.Name}, in {current.Name}");
+        foreach (var set in steps.Where(action => TakeoverStates.SetsHowItGoes(action.GetType().Name))) set.OnEnter();
+        last.OnEnter();
+    }
+
+    /// <summary>
     /// Remove all types that should be removed from a client-side entity object.
     /// </summary>
     /// <param name="gameObject">The game object on which to remove the types.</param>
@@ -162,13 +256,18 @@ internal static class EntityInitializer {
     /// A copy is moved by setting where it is, so its particle systems measure its movement from the transform: from
     /// its body they took a copied velocity the copy no longer had (the host's every-frame slowing down is not copied),
     /// and an emitter per distance moved, Trobbio's glitter, poured out sparkles while he hovered on the friend's screen.
+    /// (0.3.52) Those that went by the enemy's own body are told its speed each frame (Entity.MoveEffects): a jump is no
+    /// flight, and one a script moves along the floor under the enemy goes by the enemy's speed still.
     /// </summary>
     /// <param name="gameObject">The client-side entity object.</param>
     internal static void ConfigureClientParticles(GameObject gameObject) {
+        var own = gameObject.GetComponent<Rigidbody2D>();
         foreach (var particleSystem in gameObject.GetComponentsInChildren<ParticleSystem>(true)) {
             var main = particleSystem.main;
             if (main.emitterVelocityMode == ParticleSystemEmitterVelocityMode.Rigidbody) {
-                main.emitterVelocityMode = ParticleSystemEmitterVelocityMode.Transform;
+                main.emitterVelocityMode = own != null && particleSystem.GetComponentInParent<Rigidbody2D>(true) == own
+                    ? ParticleSystemEmitterVelocityMode.Custom
+                    : ParticleSystemEmitterVelocityMode.Transform;
             }
         }
     }

@@ -318,7 +318,7 @@ internal sealed class CutsceneFollower {
     /// </summary>
     private static PlayMakerFSM? Find(CutsceneEntry entry) {
         var name = entry.Object.Substring(entry.Object.LastIndexOf('/') + 1);
-        return UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+        return RoomObjects.AllFsms()
             .Where(f => f.FsmName == entry.Fsm && f.gameObject.name == name && !InCopy(f.transform) &&
                         CutsceneCatalog.PathMatches(PathOf(f.transform), entry.Object))
             .OrderByDescending(f => PathOf(f.transform) == entry.Object)

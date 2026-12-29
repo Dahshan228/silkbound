@@ -255,12 +255,13 @@ internal class DtlsClient {
     /// Continuously tries to receive data from the DTLS transport until cancellation is requested.
     /// </summary>
     private void DtlsReceiveLoop(CancellationToken cancellationToken) {
+        var buffer = new byte[MaxPacketSize];
         while (!cancellationToken.IsCancellationRequested && DtlsTransport != null) {
-            var buffer = new byte[MaxPacketSize];
-            var length = DtlsTransport.Receive(buffer, 0, buffer.Length, 5);
-            if (length >= 0) {
-                DataReceivedEvent?.Invoke(buffer, length);
-            }
+            // (0.3.52) as the server's: it wakes as data comes, the wait is only for one that does not (200 idle passes a second)
+            var length = DtlsTransport.Receive(buffer, 0, buffer.Length, 100);
+            if (length < 0) continue;
+            DataReceivedEvent?.Invoke(buffer, length);
+            buffer = new byte[MaxPacketSize]; // the last one is the packet's now
         }
     }
 }

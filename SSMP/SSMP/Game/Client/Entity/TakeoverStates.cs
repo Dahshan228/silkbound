@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
 namespace SSMP.Game.Client.Entity;
@@ -63,4 +65,49 @@ internal static class TakeoverStates {
     /// </summary>
     public static bool ReplaysActionAtTakeover(string actionType) => actionType is not
         ("SetMeshRenderer" or "SetSpriteRenderer" or "Tk2dSpriteSetColor" or "Tk2dSpriteTweenColor" or "FadeNestedFadeGroup");
+
+    /// <summary>
+    /// (0.3.52) Whether a step sets an enemy going (true) or stops it (false) by its own movement script, which then moves
+    /// it through any number of states; null for any other step.
+    /// </summary>
+    public static bool? SetsGoing(string actionType) => actionType switch {
+        "StartCrawler" or "StartWalker" or "StartWalkerV2" or "StartClimber" => true,
+        "StopCrawler" or "StopWalker" or "StopWalkerV2" or "StopClimber" => false,
+        _ => null
+    };
+
+    /// <summary>(0.3.52) Whether a step sets the speed or clips such a script goes by (a Blade Spider's own is 0).</summary>
+    public static bool SetsHowItGoes(string actionType) => actionType is "SetCrawlerSpeed" or "SetCrawlerAnim" or "SetWalkerSpeed";
+
+    /// <summary>
+    /// (0.3.52) Whether a step gives an enemy its speed, as a rule once as its state is entered: a takeover enters the state
+    /// while the enemy is off, and a body that is off keeps no speed (a sucking Ductsucker stayed where it was).
+    /// </summary>
+    public static bool GivesSpeed(string actionType) => actionType.StartsWith("SetVelocity") || actionType == "FireAtTarget";
+
+    /// <summary>
+    /// (0.3.52) The states an enemy went through from its start to the one it is taken over in, that one left out, by the
+    /// fewest steps. One only an event from anywhere leads to: those from its start as long as each has one way on.
+    /// </summary>
+    public static List<string> PathTo(string start, string current, Func<string, IReadOnlyList<string>> next) {
+        var from = new Dictionary<string, string?> { [start] = null };
+        var open = new Queue<string>(from.Keys);
+        while (open.Count > 0 && !from.ContainsKey(current)) {
+            var state = open.Dequeue();
+            foreach (var to in next(state)) if (from.TryAdd(to, state)) open.Enqueue(to);
+        }
+
+        var path = new List<string>();
+        if (from.ContainsKey(current)) {
+            for (var state = from[current]; state != null; state = from[state]) path.Insert(0, state);
+        } else {
+            for (var state = start; !path.Contains(state);) {
+                path.Add(state);
+                if (next(state) is not [var only]) break;
+                state = only;
+            }
+        }
+
+        return path;
+    }
 }

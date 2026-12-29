@@ -34,7 +34,7 @@ internal static class UpdateOrder {
         EntityComponentType.GravityScale or EntityComponentType.ZPosition or EntityComponentType.ChildrenActivation or
         EntityComponentType.SpriteRenderer or EntityComponentType.Layer or EntityComponentType.ChildPlaces or
         EntityComponentType.BodyBox or EntityComponentType.Interactables or EntityComponentType.Flock or
-        EntityComponentType.WhalePose or EntityComponentType.Tint;
+        EntityComponentType.WhalePose or EntityComponentType.Tint or EntityComponentType.LoopingEffects;
 
     /// <summary>
     /// (0.3.49) Whether newer data of this type from the same player was already applied; if not, this is now the newest.

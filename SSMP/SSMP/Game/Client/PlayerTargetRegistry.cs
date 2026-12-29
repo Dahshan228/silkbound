@@ -133,6 +133,24 @@ internal static class PlayerTargetRegistry {
         return GetNearestPlayer(requesterPosition);
     }
 
+    /// <summary>(Silkbound) The nearest tracked player to an area (what an enemy catches with), depth aside.</summary>
+    internal static GameObject? GetNearestPlayer(Bounds area) {
+        GameObject? nearest = null;
+        var least = float.MaxValue;
+        foreach (var player in GetTrackedPlayers()) {
+            if (DistanceTo(area, player) is var distance && distance < least) (nearest, least) = (player, distance);
+        }
+
+        return nearest;
+    }
+
+    /// <summary>(Silkbound) How far a player is from an area, depth aside.</summary>
+    internal static float DistanceTo(Bounds area, GameObject player) {
+        var at = player.transform.position;
+        at.z = area.center.z;
+        return Mathf.Sqrt(area.SqrDistance(at));
+    }
+
     /// <summary>
     /// Gets the nearest tracked player to the given world position.
     /// </summary>

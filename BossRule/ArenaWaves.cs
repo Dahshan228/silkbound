@@ -146,24 +146,6 @@ internal static class ArenaWaves {
     private static string? _room;
     private static float _nextSend, _nextLook;
 
-    private static BattleScene[] _battles = [];
-    private static string? _battlesRoom;
-    private static float _nextBattles;
-
-    /// <summary>
-    /// (0.3.51) The room's arenas for the looks that come several times a second: searched for once a second and as the room
-    /// changes, since each search goes through the whole room (3 ms: a stutter 7 times a second in a following game).
-    /// </summary>
-    internal static BattleScene[] Battles(string room) {
-        if (room != _battlesRoom || Time.unscaledTime >= _nextBattles || _battles.Any(b => b == null)) {
-            _battlesRoom = room;
-            _nextBattles = Time.unscaledTime + 1f;
-            _battles = Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None);
-        }
-
-        return _battles;
-    }
-
     // an arena may wait for its taken-over wave (Progress.NeedsReconcile): the room is searched for it only then. Searched
     // every frame, it took two thirds of a hosting game's frame (issue #21)
     private static bool _reconcileDue;
@@ -209,7 +191,7 @@ internal static class ArenaWaves {
     /// <summary>A friend's hero started the arena at path: the scene host's game starts its own.</summary>
     public static void StartedByFriend(string room, string path) {
         if (GameManager.SilentInstance?.sceneName != room || ArenaWins.SceneHost?.Invoke() != true) return;
-        foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+        foreach (var battle in RoomObjects.Of<BattleScene>()) {
             if (!battle.isActiveAndEnabled || PathOf(battle.transform) != path || Open.Contains(battle) ||
                 StartGate.BattleStarted(battle) || StartGate.BattleCompleted(battle) || ArenaWins.IsBossArena(room, battle)) continue;
             _byFriend = true;
@@ -408,7 +390,7 @@ internal static class ArenaWaves {
     /// </summary>
     public static void OnSceneHostChanged(bool sceneHost) {
         if (!sceneHost) return;
-        foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+        foreach (var battle in RoomObjects.Of<BattleScene>()) {
             ReconcileBattle(battle);
         }
     }
@@ -469,7 +451,7 @@ internal static class ArenaWaves {
         NewRoom(room);
         if (_reconcileDue && room != null && ArenaWins.SceneHost?.Invoke() == true) {
             _reconcileDue = false;
-            foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+            foreach (var battle in RoomObjects.Of<BattleScene>()) {
                 if (!Local.TryGetValue(battle, out var progress) || !progress.NeedsReconcile) continue;
                 if (progress.Pending == null) ReconcileBattle(battle); // due again if it still waits
                 else _reconcileDue = true;
@@ -480,7 +462,7 @@ internal static class ArenaWaves {
         LockLateHeroes();
         if (ArenaWins.SceneHost?.Invoke() == true && Time.unscaledTime >= _nextSend) {
             _nextSend = Time.unscaledTime + 1f;
-            foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+            foreach (var battle in RoomObjects.Of<BattleScene>()) {
                 if (battle.isActiveAndEnabled && StartGate.BattleStarted(battle) && !StartGate.BattleCompleted(battle)) {
                     if (room == ArenaWave.CrewRoom) {
                         if (ResumeCrew(battle)) continue;
@@ -497,7 +479,7 @@ internal static class ArenaWaves {
 
         if (ArenaWins.NotSceneHost?.Invoke() != true || Time.unscaledTime < _nextLook || !Follows()) return;
         _nextLook = Time.unscaledTime + 0.2f;
-        foreach (var battle in Battles(room)) {
+        foreach (var battle in RoomObjects.Of<BattleScene>()) {
             var path = PathOf(battle.transform);
             if (!battle.isActiveAndEnabled || !HostWave.TryGetValue(path, out var hostWave)) continue;
             // A stale out-of-range maximum would mask every subsequent valid announcement.
@@ -593,7 +575,7 @@ internal static class ArenaWaves {
         HostWave.Clear();
         Open.RemoveWhere(b => b == null);
         // Time spent following another game is not evidence of a local stall.
-        foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+        foreach (var battle in RoomObjects.Of<BattleScene>()) {
             if (!Spawns.TryGetValue(battle, out var spawns)) continue;
             foreach (var spawn in spawns.Values) {
                 spawn.Entry = null;

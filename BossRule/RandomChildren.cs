@@ -49,7 +49,7 @@ internal static class RandomChildren {
         if (scene == null || Follows?.Invoke() is not { } follows) return;
         if (Time.unscaledTime >= _nextFind) {
             _nextFind = Time.unscaledTime + 1f;
-            _timers = Object.FindObjectsByType<ActivateRandomChildrenTimer>(FindObjectsSortMode.None);
+            _timers = RoomObjects.Of<ActivateRandomChildrenTimer>();
             // a timer that started before this game knew its part in the room (a joiner's own roll at the room's load), or
             // held while it followed (the scene host left): started again (its children off, as its start does), its roll
             // now this game's part's (RoutinePrefix)
@@ -76,7 +76,7 @@ internal static class RandomChildren {
     /// <summary>The scene host's timer turned these children on: this game's turns on the same (again, if still on).</summary>
     public static void Received(string scene, string path, string told) {
         if (Follows?.Invoke() != true || scene != GameManager.SilentInstance?.sceneName) return;
-        var timer = Object.FindObjectsByType<ActivateRandomChildrenTimer>(FindObjectsSortMode.None)
+        var timer = RoomObjects.Of<ActivateRandomChildrenTimer>()
             .FirstOrDefault(x => PathOf(x.transform) == path);
         if (timer == null || !timer.isActiveAndEnabled) return;
         foreach (var i in RandomPicks.Indices(told, timer.transform.childCount)) {

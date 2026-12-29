@@ -230,6 +230,9 @@ internal class BlackThreadAttackComponent : EntityComponent {
     private static readonly AccessTools.FieldRef<BlackThreadState, Coroutine?> WaitRangeOf =
         AccessTools.FieldRefAccess<BlackThreadState, Coroutine?>("waitRangeRoutine");
 
+    private static readonly AccessTools.FieldRef<BlackThreadState, Coroutine?> BecomingOf =
+        AccessTools.FieldRefAccess<BlackThreadState, Coroutine?>("becomeThreadedRoutine");
+
     private static readonly Action<BlackThreadState, bool> SetupThreaded =
         AccessTools.MethodDelegate<Action<BlackThreadState, bool>>(AccessTools.Method(typeof(BlackThreadState), "SetupThreaded"));
 
@@ -397,6 +400,10 @@ internal class BlackThreadAttackComponent : EntityComponent {
         Choose(copy, seen.Chosen);
         if (seen.Visible && !copy.IsVisiblyThreaded) {
             IsThreadedOf(copy) = true;
+            // (0.3.52) an enemy whose own script turns it (Cog_10_Destroyed's first wave) told its copy so too: that turn
+            // waits for a sing the copy never enters, and the game starts no second one while it does
+            if (BecomingOf(copy) is { } waiting) copy.StopCoroutine(waiting);
+            BecomingOf(copy) = null;
             if (live && !seen.Instant && copy.isActiveAndEnabled) copy.BecomeThreadedNoSing();
             else TurnAtOnce(copy);
             Logger.Info($"(coop) {copy.name}: black-threaded as in the scene host's game");

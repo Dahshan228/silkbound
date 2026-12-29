@@ -135,6 +135,5 @@ internal static class FreeStarts {
     }
 
     private static PlayMakerFSM? Find(string name, string fsm) =>
-        Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
-            .FirstOrDefault(f => f.gameObject.name == name && f.FsmName == fsm);
+        RoomObjects.FsmsOn(fsm).FirstOrDefault(f => f.name == name);
 }

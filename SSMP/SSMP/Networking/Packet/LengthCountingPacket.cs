@@ -66,7 +66,7 @@ public sealed class LengthCountingPacket : IPacket {
 
     /// <inheritdoc />
     public void WriteBitFlag<TEnum>(ISet<TEnum> set) where TEnum : Enum {
-        var enumLength = Enum.GetValues(typeof(TEnum)).Length;
+        var enumLength = SSMP.Util.EnumCache<TEnum>.Count;
         switch (enumLength) {
             case <= 8:
                 Length += 1;

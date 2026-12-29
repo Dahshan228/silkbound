@@ -82,6 +82,31 @@ public class PiecesTests {
     }
 
     [Fact]
+    public void Two_packets_whose_pieces_overtake_each_other_both_come_whole() {
+        var first = Pieces.Split(Packet(5000, 1), 65535, Mtu);
+        var second = Pieces.Split(Packet(4000, 2), 0, Mtu);
+        var mixed = first.Take(3).Concat(second.Take(1)).Concat(first.Skip(3)).Concat(second.Skip(1));
+        Assert.Equal([Packet(5000, 1), Packet(4000, 2)], Whole(new PieceAssembler(), mixed));
+    }
+
+    [Fact]
+    public void A_packet_far_behind_the_newest_is_ignored() {
+        var assembler = new PieceAssembler();
+        Assert.Empty(Whole(assembler, Pieces.Split(Packet(5000, 1), 20, Mtu).Take(1)));
+        Assert.Empty(Whole(assembler, Pieces.Split(Packet(5000, 2), 12, Mtu)));
+        Assert.Single(Whole(assembler, Pieces.Split(Packet(5000, 3), 13, Mtu)));
+    }
+
+    [Fact]
+    public void A_room_sent_again_with_its_pieces_twice_comes_through_a_bad_line() {
+        var random = new Random(1);
+        int Came(int times) => Enumerable.Range(0, 1000).Count(n => Whole(new PieceAssembler(), Enumerable.Repeat(
+            Pieces.Split(Packet(11000, 1), (ushort) n, Mtu), times).SelectMany(p => p).Where(_ => random.NextDouble() >= 0.15)).Count > 0);
+        Assert.InRange(Came(1), 100, 300);
+        Assert.InRange(Came(2), 700, 900);
+    }
+
+    [Fact]
     public void A_piece_with_a_broken_header_is_dropped() {
         var pieces = Pieces.Split(Packet(5000, 8), 3, Mtu);
         var assembler = new PieceAssembler();

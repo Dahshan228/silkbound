@@ -52,14 +52,22 @@ internal static class Pieces {
 }
 
 /// <summary>
-/// (coop) One sender's pieces back into whole packets, one packet at a time: a piece of a newer packet drops an
-/// unfinished one (its reliable data is sent again), and a late piece of an older one is ignored.
+/// (coop) One sender's pieces back into whole packets. (0.3.52) The last few packets at a time: on a line whose datagrams
+/// overtake each other, a newer big packet's first piece threw away one that was nearly whole.
 /// </summary>
 internal sealed class PieceAssembler {
-    private int _number = -1;
-    private byte[]?[] _pieces = [];
-    private int _missing;
-    private bool _whole;
+    /// <summary>How many of the newest packets are put together at a time; an older one's pieces are ignored.</summary>
+    private const int Open = 8;
+
+    private readonly Slot?[] _slots = new Slot?[Open];
+    private int _newest = -1;
+
+    /// <summary>A packet's pieces so far: none are kept once it came whole, and it is delivered once.</summary>
+    private sealed class Slot(int number, int count) {
+        public readonly int Number = number;
+        public byte[]?[]? Pieces = new byte[]?[count];
+        public int Missing = count;
+    }
 
     /// <summary>
     /// A piece in; the packet's bytes (its length first) once it is the last one missing, else null (a packet not yet
@@ -76,49 +84,40 @@ internal sealed class PieceAssembler {
             return null;
         }
 
-        if (number == _number && _whole) {
-            return null; // a piece again after its packet came whole (a resend, a doubled datagram): delivered once
+        var ahead = (short) (number - _newest);
+        if (_newest < 0 || ahead > 0) _newest = number;
+        else if (ahead <= -Open) return null;
+
+        var slot = _slots[number % Open];
+        if (slot?.Number != number || slot.Pieces is { } begun && begun.Length != count) {
+            _slots[number % Open] = slot = new Slot(number, count);
         }
 
-        if (number != _number) {
-            if (_number >= 0 && (short) (number - _number) < 0) {
-                return null;
-            }
-
-            Start(number, count);
-        } else if (count != _pieces.Length) {
-            Start(number, count);
+        if (slot.Pieces is not { } pieces) {
+            return null; // a piece again after its packet came whole (a resend, a doubled datagram)
         }
 
-        if (_pieces[index] == null) {
+        if (pieces[index] == null) {
             var piece = new byte[length - Pieces.HeaderSize];
             Array.Copy(data, Pieces.HeaderSize, piece, 0, piece.Length);
-            _pieces[index] = piece;
-            _missing--;
+            pieces[index] = piece;
+            slot.Missing--;
         }
 
-        if (_missing > 0) {
+        if (slot.Missing > 0) {
             return null;
         }
 
         var size = 0;
-        foreach (var piece in _pieces) size += piece!.Length;
+        foreach (var piece in pieces) size += piece!.Length;
         var whole = new byte[size];
         var at = 0;
-        foreach (var piece in _pieces) {
+        foreach (var piece in pieces) {
             Array.Copy(piece!, 0, whole, at, piece!.Length);
             at += piece.Length;
         }
 
-        Start(number, 0);
-        _whole = true;
+        slot.Pieces = null;
         return whole;
-    }
-
-    private void Start(int number, int count) {
-        _number = number;
-        _pieces = new byte[]?[count];
-        _missing = count;
-        _whole = false;
     }
 }

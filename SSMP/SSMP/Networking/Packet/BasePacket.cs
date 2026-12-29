@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using SSMP.Logging;
+using SSMP.Util;
 
 namespace SSMP.Networking.Packet;
 
@@ -87,7 +88,7 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
         Packet packet,
         Dictionary<TPacketId, IPacketData> packetData
     ) {
-        var enumValues = (TPacketId[]) Enum.GetValues(typeof(TPacketId));
+        var enumValues = EnumCache<TPacketId>.Values;
         var packetIdSize = (byte) enumValues.Length;
 
         return WritePacketData(
@@ -192,6 +193,11 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
         Packet packet,
         Dictionary<byte, AddonPacketData> addonDataDict
     ) {
+        if (addonDataDict.Count == 0) {
+            packet.Write((byte) 0);
+            return false;
+        }
+
         // Normally, we put the length of the addon packet data as a byte in the packet.
         // There should only be a maximum of 255 addons, so the length should fit in a byte.
         // But we don't know which addon data is going to get written correctly and which throws
@@ -260,7 +266,7 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
         Dictionary<TPacketId, IPacketData> packetData
     ) {
         // Figure out the size of the packet ID enum
-        var enumValues = (TPacketId[]) Enum.GetValues(typeof(TPacketId));
+        var enumValues = EnumCache<TPacketId>.Values;
         var packetIdSize = (byte) enumValues.Length;
 
         // Read the byte flag representing which packets are included in this update
@@ -279,8 +285,7 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
         // Keep track of value of current bit
         ulong currentTypeValue = 1;
 
-        var packetIdValues = Enum.GetValues(typeof(TPacketId));
-        foreach (TPacketId packetId in packetIdValues) {
+        foreach (var packetId in enumValues) {
             // If this bit was set in our flag, we add the type to the list
             if ((dataPacketIdFlag & currentTypeValue) != 0) {
                 var iPacketData = InstantiatePacketDataFromId(packetId);

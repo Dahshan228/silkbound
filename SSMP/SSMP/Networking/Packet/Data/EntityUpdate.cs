@@ -52,7 +52,7 @@ internal class EntityUpdate : BaseEntityUpdate, IPoolable {
     /// <summary>
     /// A set containing the types of updates contained in this packet.
     /// </summary>
-    public HashSet<EntityUpdateType> UpdateTypes { get; }
+    public EntityUpdateTypes UpdateTypes { get; }
 
     /// <summary>
     /// The position of the entity.
@@ -62,7 +62,13 @@ internal class EntityUpdate : BaseEntityUpdate, IPoolable {
     /// <summary>
     /// The scale data of the entity.
     /// </summary>
-    public ScaleData Scale { get; set; }
+    public ScaleData Scale {
+        get => _scale ??= new ScaleData();
+        set => _scale = value;
+    }
+
+    /// <summary>(0.3.52) Made once it is asked for: most updates are of a place only.</summary>
+    private ScaleData? _scale;
 
     /// <summary>
     /// The ID of the animation of the entity.
@@ -85,8 +91,7 @@ internal class EntityUpdate : BaseEntityUpdate, IPoolable {
     /// Construct the entity update data.
     /// </summary>
     public EntityUpdate() {
-        UpdateTypes = new HashSet<EntityUpdateType>();
-        Scale = new ScaleData();
+        UpdateTypes = new EntityUpdateTypes();
     }
 
     /// <inheritdoc />
@@ -94,7 +99,7 @@ internal class EntityUpdate : BaseEntityUpdate, IPoolable {
         Id = 0;
         UpdateTypes.Clear();
         Position = null!;
-        Scale.Reset();
+        _scale?.Reset();
         AnimationId = 0;
         AnimationWrapMode = 0;
         Depth = 0;
@@ -468,7 +473,7 @@ internal class ReliableEntityUpdate : BaseEntityUpdate, IPoolable {
     /// <summary>
     /// A set containing the types of updates contained in this packet.
     /// </summary>
-    public HashSet<EntityUpdateType> UpdateTypes { get; }
+    public EntityUpdateTypes UpdateTypes { get; }
 
     /// <summary>
     /// Whether the entity is active or not.
@@ -489,7 +494,7 @@ internal class ReliableEntityUpdate : BaseEntityUpdate, IPoolable {
     /// Construct the reliable entity update data.
     /// </summary>
     public ReliableEntityUpdate() {
-        UpdateTypes = new HashSet<EntityUpdateType>();
+        UpdateTypes = new EntityUpdateTypes();
         GenericData = new List<EntityNetworkData>();
         HostFsmData = new Dictionary<byte, EntityHostFsmData>();
     }

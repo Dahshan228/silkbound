@@ -149,7 +149,10 @@ internal class EntityManager {
         _sentHeld.Remove(entity.Id);
         Logger.Info($"(coop) runner: {entity.Id} {entity.Type} -> " +
                     $"{(kind == EntityRunners.YouRun ? "you" : runner == EntityRunners.SceneHost ? "host" : "player " + runner)} (epoch {epoch})");
-        if (runs && !ran) entity.MakeHost(epoch, fresh);
+        if (runs && !ran) {
+            entity.MakeHost(epoch, fresh);
+            if (_touched.TryGetValue(entity.Id, out var at) && Time.unscaledTime - at <= GrabHandover.TouchCounts) entity.CatchTouched();
+        }
         else if (!runs && ran) entity.MakeFollower(epoch);
         else if (!runs && (!had || epoch != was.Epoch)) entity.InitializeClient(epoch);
     }
@@ -172,6 +175,21 @@ internal class EntityManager {
     // (0.3.49) the grab enemies that died by their own script in the game that runs them (GrabHandover.DiedByScript)
     private readonly HashSet<ushort> _diedByScript = [];
 
+    // (0.3.52) when the local hero last touched the catching part of each grab enemy another game runs
+    private readonly Dictionary<ushort, float> _touched = new();
+
+    private void NoteTouches() {
+        if (HeroController.instance == null || !HeroController.instance.TryGetComponent<Collider2D>(out var body)) return;
+        var hero = body.bounds;
+        foreach (var entity in _entities.Values) {
+            if (!entity.IsGrabCapable || Runs(entity) || entity.CatchArea is not { } area) continue;
+            if (entity.Object.Client == null || !entity.Object.Client.activeInHierarchy) continue;
+            if (hero.min.x <= area.max.x && hero.max.x >= area.min.x && hero.min.y <= area.max.y && hero.max.y >= area.min.y) {
+                _touched[entity.Id] = Time.unscaledTime;
+            }
+        }
+    }
+
     /// <summary>(Silkbound) Whether a takeover of the entity starts it over (<see cref="GrabHandover.StartsOver"/>).</summary>
     private bool StartsOver(Entity entity) =>
         GrabHandover.StartsOver(entity.IsGrabCapable, _runnerHeld.TryGetValue(entity.Id, out var held) && held);
@@ -183,6 +201,7 @@ internal class EntityManager {
     /// </summary>
     private void CheckGrabRunners() {
         var now = Time.unscaledTime;
+        NoteTouches();
         if (now < _nextGrabCheck || !_sceneRoleDetermined || HeroController.instance == null) return;
         _nextGrabCheck = now + GrabHandover.CheckEvery;
         var hero = HeroController.instance.gameObject;
@@ -220,7 +239,9 @@ internal class EntityManager {
                 continue;
             }
 
-            var target = PlayerTargetRegistry.GetTrackedPlayerRoot(GamePatcher.PickOf(entity.Object.Host));
+            var target = PlayerTargetRegistry.GetTrackedPlayerRoot(GamePatcher.PickOf(entity.Object.Host, entity.CatchArea));
+            var atOnce = target != null && target != hero && entity.CatchArea is { } area && GrabHandover.AtOnce(
+                PlayerTargetRegistry.DistanceTo(area, target), PlayerTargetRegistry.DistanceTo(area, hero), held);
             if (IsSceneHost) {
                 if ((target != null && target != hero ? PlayerIdOf?.Invoke(target) : null) is not { } id) {
                     _picked.Remove(entity.Id);
@@ -234,12 +255,12 @@ internal class EntityManager {
                 var sinceHandedBack = _handedBack.TryGetValue(entity.Id, out var back) && back.Player == id
                     ? now - back.At
                     : float.MaxValue;
-                if (!GrabHandover.HandsOver(now - picked.Since, sinceHandedBack, held)) continue;
+                if (!atOnce && !GrabHandover.HandsOver(now - picked.Since, sinceHandedBack, held)) continue;
                 _picked.Remove(entity.Id);
                 HandWithFamily(entity, id);
             } else {
                 if (target == hero || !_pickedMe.ContainsKey(entity.Id)) _pickedMe[entity.Id] = now;
-                if (!GrabHandover.HandsBack(now - _pickedMe[entity.Id], held)) {
+                if (!atOnce && !GrabHandover.HandsBack(now - _pickedMe[entity.Id], held)) {
                     continue;
                 }
 
@@ -365,6 +386,7 @@ internal class EntityManager {
         IsSceneHost = true;
         _sceneHostEpoch = sceneHostEpoch;
         foreach (var entity in _entities.Values) entity.InitializeHost(sceneHostEpoch);
+        DeferredParentResets.StartInLoadOrder();
         _sceneRoleDetermined = true;
         ResolveStartupSpawns();
         DrainPendingUpdates();
@@ -393,6 +415,7 @@ internal class EntityManager {
     /// </summary>
     public void BecomeSceneHost(uint sceneHostEpoch = 0) {
         Logger.Info($"Becoming scene host (epoch {sceneHostEpoch})");
+        foreach (var entity in _entities.Values) if (!Runs(entity)) Try(entity, entity.FindObjects);
         IsSceneHost = true;
         _sceneHostEpoch = sceneHostEpoch;
         foreach (var (id, entity) in _entities) {
@@ -410,9 +433,21 @@ internal class EntityManager {
             }
         }
 
+        var free = _entities.Values.Select(entity => entity.Object.Host).Where(host => host != null && host.name.EndsWith("(Clone)")).ToList();
+        foreach (var entity in _entities.Values) Try(entity, () => entity.FindMade(free));
+
         // Immediately refresh targeting fields for all active enemies
         GamePatcher.ForceImmediateRetarget();
         RaiseSceneHostChanged();
+    }
+
+    /// <summary>One entity's throw must not stop the takeover of the rest.</summary>
+    private static void Try(Entity entity, System.Action step) {
+        try {
+            step();
+        } catch (Exception e) {
+            Logger.Warn($"(coop) takeover of {entity.Id} ({entity.Type}): {e}");
+        }
     }
 
     private void RaiseSceneHostChanged() {
@@ -863,12 +898,14 @@ internal class EntityManager {
     /// Clears all the registered entities, and resets static components.
     /// </summary>
     private void ClearEntities() {
+        DeferredParentResets.Clear();
         _assignment.Reset();
         _startupSpawns.Clear();
         _runners.Clear();
         _picked.Clear();
         _pickedMe.Clear();
         _handedBack.Clear();
+        _touched.Clear();
         _runnerHeld.Clear();
         _diedByScript.Clear();
         _sentHeld.Clear();

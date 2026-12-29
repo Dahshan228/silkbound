@@ -178,7 +178,7 @@ internal static class ArenaHold {
     }
 
     private static BattleScene? Arena() =>
-        Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None).FirstOrDefault(b => b.isActiveAndEnabled);
+        RoomObjects.Of<BattleScene>().FirstOrDefault(b => b.isActiveAndEnabled);
 
     /// <summary>Whether this hero stands in the room's arena.</summary>
     public static bool HeroInArena() => Arena() is { } battle && HeroController.SilentInstance is { } hero &&

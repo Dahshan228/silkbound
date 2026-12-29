@@ -57,7 +57,7 @@ internal static class GroundBells {
         // the room's objects load a moment after its name changes
         if (scene == Scene && _holders.Count == 0 && Time.unscaledTime >= _nextLook) {
             _nextLook = Time.unscaledTime + 0.5f;
-            _holders = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            _holders = RoomObjects.AllFsms()
                 .Where(f => f.FsmName == "FSM" && f.transform.parent is { name: "Ground Bells" })
                 .Select(f => (f, PathOf(f.transform))).ToList();
         }

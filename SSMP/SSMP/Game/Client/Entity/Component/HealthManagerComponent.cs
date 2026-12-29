@@ -368,6 +368,7 @@ internal class HealthManagerComponent : EntityComponent {
             SendHealth(self);
         }
 
+        (_hpAtDeath, _diedAt) = (self.hp, Time.time);
         _hostCorpse = null;
         // (Silkbound 0.3.24) the kill's drops: an id every game seeds the death and its coins from, with the killer's
         // money perks (another player's when their received hit killed it here)
@@ -1130,13 +1131,18 @@ internal class HealthManagerComponent : EntityComponent {
         return healthManager != null ? healthManager.hp : _lastHp;
     }
 
+    /// <summary>(0.3.52) The scene host's enemy's health as it was last told to die, and when (<see cref="SpecialDeath.Refused"/>).</summary>
+    private int _hpAtDeath = int.MaxValue;
+    private float _diedAt = float.NegativeInfinity;
+
     /// <summary>
     /// Applies HP to both entity copies and optionally runs host death when a remote hit was lethal.
     /// </summary>
     /// <param name="newHp">The HP value to apply.</param>
     /// <param name="triggerHostDeath">Whether the scene host should run death when HP crosses zero.</param>
     private void ApplyHp(int newHp, bool triggerHostDeath) {
-        var wasAlive = GetCurrentHp() > 0;
+        var before = GetCurrentHp();
+        var wasAlive = before > 0;
 
         _lastHp = newHp;
 
@@ -1162,8 +1168,10 @@ internal class HealthManagerComponent : EntityComponent {
             }
         }
 
-        if (triggerHostDeath && !IsControlled && wasAlive && newHp <= 0 && _healthManager.Host != null) {
-            _healthManager.Host.Die(null, AttackTypes.Generic, true);
+        if (triggerHostDeath && !IsControlled && newHp <= 0 && _healthManager.Host is { } dying && dying != null &&
+            (wasAlive || newHp < before && !dying.isDead && !dying.IsInvincible &&
+                SpecialDeath.Refused(before, _hpAtDeath, Time.time - _diedAt))) {
+            dying.Die(null, AttackTypes.Generic, true);
         }
     }
 

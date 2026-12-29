@@ -51,6 +51,7 @@ internal static class MultiHits {
     private static readonly LateCatches<(PlayMakerFSM Fsm, string State)> Late = new();
     private static readonly List<PlayMakerFSM> Boxes = [];
     private static string? _boxesScene;
+    private static (int Handle, int Loaded) _boxesAt;
     private static GameObject? _standIn;
     private static GameObject? _player;
 
@@ -156,9 +157,11 @@ internal static class MultiHits {
             if (UnityEngine.SceneManagement.SceneManager.GetSceneAt(i).isLoaded) loaded++;
         }
 
-        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name + "|" + loaded;
+        var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
         // a box destroyed since: the room was left and entered again with the same count (the review, 2026-11-05)
-        if (scene != _boxesScene || Boxes.Any(b => b == null)) {
+        if ((active.handle, loaded) != _boxesAt || Boxes.Exists(b => b == null)) {
+            _boxesAt = (active.handle, loaded);
+            var scene = active.name + "|" + loaded;
             if (_boxesScene?.Split('|')[0] != scene.Split('|')[0]) Late.Clear(); // a new room, not its boss's scene
             _boxesScene = scene;
             Boxes.Clear();

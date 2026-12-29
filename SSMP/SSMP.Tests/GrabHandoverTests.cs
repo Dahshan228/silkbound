@@ -23,6 +23,15 @@ public class GrabHandoverTests {
     public void Hands_over_after_half_a_second_unless_held(float pickedFor, float sinceBack, bool held, bool over) =>
         Assert.Equal(over, GrabHandover.HandsOver(pickedFor, sinceBack, held));
 
+    // (0.3.52) a jump into a tendril overhead is over before the half second is: at once, if only they reach for it
+    [Theory]
+    [InlineData(1.5f, 2f, false, true)]
+    [InlineData(1.6f, 9f, false, false)]
+    [InlineData(0f, 1f, false, false)] // both reach for it: the usual wait, or it went back and forth
+    [InlineData(0f, 9f, true, false)] // never mid-grab
+    public void Changes_hands_at_once_for_the_one_who_reaches(float theirs, float own, bool held, bool atOnce) =>
+        Assert.Equal(atOnce, GrabHandover.AtOnce(theirs, own, held));
+
     // a runner that left while its hero was held (died, quit): the game taking it over starts it afresh, as entering
     // its grab state ran that grab on the taker's own hero (the barnacle's Kill Hornet killed the host)
     [Theory]

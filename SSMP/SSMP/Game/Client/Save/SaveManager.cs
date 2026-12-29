@@ -150,7 +150,13 @@ internal class SaveManager {
     private Hook? _resetSemiHook;
 
     /// <summary>The hooks on a saved object's start (<see cref="LookAfterBool"/>, <see cref="LookAfterInt"/>).</summary>
-    private Hook? _boolStartHook, _intStartHook;
+    private Hook? _boolStartHook, _intStartHook, _rockStartHook;
+
+    /// <summary>
+    /// (0.3.52) The saved objects that started since the last look, looked at then without a search of the room: that search,
+    /// twice a second, took 7 to 10 ms each time (issue #21).
+    /// </summary>
+    private readonly HashSet<UnityEngine.Component> _startedPersistents = [];
 
     private delegate bool OrigTryGetBool(PersistentBoolItem self, ref PersistentItemData<bool> data);
 
@@ -299,8 +305,9 @@ internal class SaveManager {
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
             _boolStartHook ??= new Hook(typeof(PersistentBoolItem).GetMethod("TryGetValue", flags)!, LookAfterBool);
             _intStartHook ??= new Hook(typeof(PersistentIntItem).GetMethod("TryGetValue", flags)!, LookAfterInt);
+            _rockStartHook ??= new Hook(typeof(GeoRock).GetMethod("Start", flags)!, LookAfterRock);
         } catch (Exception e) {
-            Logger.Error($"Could not hook saved objects' start, one switched on is looked for within 0.5 s:\n{e}");
+            Logger.Error($"Could not hook saved objects' start, one switched on later is not shared:\n{e}");
         }
         MonoBehaviourUtil.Instance.OnUpdateEvent += ClaimHooks.OnUpdate;
         MonoBehaviourUtil.Instance.OnUpdateEvent += ApplyArrived;
@@ -331,6 +338,8 @@ internal class SaveManager {
         _boolStartHook = null;
         _intStartHook?.Dispose();
         _intStartHook = null;
+        _rockStartHook?.Dispose();
+        _rockStartHook = null;
         if (_roomSaves != null) _roomSaves.SavePersistentObjects -= OnRoomSaved;
         _roomSaves = null;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= ApplyArrived;
@@ -375,7 +384,7 @@ internal class SaveManager {
             field.SetValue(_lastPlayerData, GetCompoundCopy(value));
         }
 
-        _lastComplex = _complexSyncFields.ToDictionary(name => name, ComplexFieldReader.Read);
+        _lastComplex = _complexSyncFields.ToDictionary(name => name, name => ComplexFieldReader.Read(name));
     }
 
     /// <summary>
@@ -446,7 +455,8 @@ internal class SaveManager {
         }
 
         var spec = ComplexFieldSpecs.All[name];
-        var current = ComplexFieldReader.Read(name);
+        var current = ComplexFieldReader.Read(name, last);
+        if (ReferenceEquals(current, last)) return;
         _lastComplex[name] = current;
 
         var changes = ProjectionOps.Diff(last, current, spec);
@@ -555,7 +565,9 @@ internal class SaveManager {
         _seenPersistents.Clear();
         _roomShared.Clear();
         _persistentScene = newScene;
-        WatchPersistents(newScene);
+        WatchPersistents(newScene, Object.FindObjectsByType<GeoRock>(FindObjectsSortMode.None),
+            Object.FindObjectsByType<PersistentBoolItem>(FindObjectsSortMode.None),
+            Object.FindObjectsByType<PersistentIntItem>(FindObjectsSortMode.None));
 
         // (coop, 0.3.21) joined again after the room's items (their Awake joined it as the room loaded), so its turn
         // comes after theirs; shortcut: an enemy brought out later saves after it, fine while shared ids are out at load
@@ -565,11 +577,27 @@ internal class SaveManager {
     }
 
     /// <summary>
-    /// Watch the GeoRock, PersistentInt and PersistentBool instances out in the scene that were not looked at yet.
+    /// (0.3.52) The saved objects that started since the last look and are out in the room are watched; one that is off or not
+    /// the room's yet waits for the next look.
+    /// </summary>
+    private void WatchStartedPersistents() {
+        _startedPersistents.RemoveWhere(item => !item || _seenPersistents.Contains(item));
+        var started = _startedPersistents
+            .Where(item => item.gameObject.activeInHierarchy && item.gameObject.scene == _persistentScene).ToArray();
+        if (started.Length == 0) return;
+        WatchPersistents(_persistentScene, started.OfType<GeoRock>(), started.OfType<PersistentBoolItem>(), started.OfType<PersistentIntItem>());
+    }
+
+    /// <summary>
+    /// Watch the given GeoRock, PersistentInt and PersistentBool instances of the scene that were not looked at yet.
     /// </summary>
     /// <param name="newScene">The scene.</param>
-    private void WatchPersistents(Scene newScene) {
-        foreach (var geoRock in Object.FindObjectsByType<GeoRock>(FindObjectsSortMode.None)) {
+    /// <param name="rocks">Its geo rocks.</param>
+    /// <param name="bools">Its saved bools.</param>
+    /// <param name="ints">Its saved ints.</param>
+    private void WatchPersistents(Scene newScene, IEnumerable<GeoRock> rocks, IEnumerable<PersistentBoolItem> bools,
+        IEnumerable<PersistentIntItem> ints) {
+        foreach (var geoRock in rocks) {
             var geoRockObject = geoRock.gameObject;
 
             if (geoRockObject.scene != newScene || !_seenPersistents.Add(geoRock)) {
@@ -611,7 +639,7 @@ internal class SaveManager {
             _persistentFsmData.Add(persistentFsmData);
         }
 
-        foreach (var persistentBoolItem in Object.FindObjectsByType<PersistentBoolItem>(FindObjectsSortMode.None)) {
+        foreach (var persistentBoolItem in bools) {
             var itemObject = persistentBoolItem.gameObject;
 
             if (itemObject.scene != newScene || !_seenPersistents.Add(persistentBoolItem)) {
@@ -835,7 +863,7 @@ internal class SaveManager {
             }
         }
 
-        foreach (var persistentIntItem in Object.FindObjectsByType<PersistentIntItem>(FindObjectsSortMode.None)) {
+        foreach (var persistentIntItem in ints) {
             var itemObject = persistentIntItem.gameObject;
 
             if (itemObject.scene != newScene || !_seenPersistents.Add(persistentIntItem)) {
@@ -1141,7 +1169,7 @@ internal class SaveManager {
     /// and killed at once), its first look found the change already made and took it for its value: never sent.
     /// </summary>
     private bool LookAfterBool(OrigTryGetBool orig, PersistentBoolItem self, ref PersistentItemData<bool> data) {
-        _nextPersistentLook = 0;
+        Started(self);
         // (Silkbound 0.3.46) an enemy's copy lives and dies by the scene host's enemy: a death of its own in this game's
         // save switched it off as it came out, and the scene host's living enemy fought unseen here (the Twin Isles)
         if (self.TryGetComponent<HealthManager>(out _) && Entity.Entity.OriginalOf(self.gameObject) != null) return false;
@@ -1150,8 +1178,19 @@ internal class SaveManager {
 
     /// <inheritdoc cref="LookAfterBool"/>
     private bool LookAfterInt(OrigTryGetInt orig, PersistentIntItem self, ref PersistentItemData<int> data) {
-        _nextPersistentLook = 0;
+        Started(self);
         return orig(self, ref data);
+    }
+
+    /// <inheritdoc cref="LookAfterBool"/>
+    private void LookAfterRock(Action<GeoRock> orig, GeoRock self) {
+        Started(self);
+        orig(self);
+    }
+
+    private void Started(UnityEngine.Component item) {
+        _startedPersistents.Add(item);
+        _nextPersistentLook = 0;
     }
 
     /// <summary>(coop, 0.3.21) Whether an enemy another game killed keeps its arrived death in this game's save. Not
@@ -1373,12 +1412,15 @@ internal class SaveManager {
         // watched from then on, or its changes never reach the other players. It is looked for after the compare above,
         // so its first compare comes a frame later, once its Start has loaded its saved value: switched on in this
         // frame, it still holds its default, which would go out as a change. A saved object's start makes it due at
-        // once (LookAfterBool); the half-second look is left for what has no such start (geo rocks).
+        // once (LookAfterBool); one not out in the room yet is looked at again every half second.
         if (TracksLateItems() && Time.unscaledTime >= _nextPersistentLook) {
             _nextPersistentLook = Time.unscaledTime + 0.5f;
-            WatchPersistents(_persistentScene);
+            WatchStartedPersistents();
         }
     }
+
+    /// <summary>The PlayerData fields <see cref="OnUpdateCompounds"/> compares, by name.</summary>
+    private static readonly Dictionary<string, FieldInfo> CompoundFields = new();
 
     /// <summary>
     /// Called every unity update. Used to check for changes in non-primitive variables in the PlayerData.
@@ -1393,7 +1435,13 @@ internal class SaveManager {
         ) {
             foreach (var varName in variableNames) {
                 // Get current value from player data based on the variable name
-                var currentValue = (TVar) typeof(PlayerData).GetField(varName).GetValue(PlayerData.instance);
+                // (0.3.52) the field kept, and what a change sends in a method of its own: looked up by its name and with a
+                // closure each frame, these were the mod's most garbage (4 to 6 KB a frame; the game stops to collect it)
+                if (!CompoundFields.TryGetValue(varName!, out var field)) {
+                    CompoundFields[varName!] = field = typeof(PlayerData).GetField(varName);
+                }
+
+                var currentValue = (TVar) field.GetValue(PlayerData.instance);
                 // Get the value with which to check whether this current value is new or not
                 // In some cases this is the same value, in others this is a hash of the value
                 var currentCheckValue = newCheckFunc.Invoke(currentValue);
@@ -1410,26 +1458,28 @@ internal class SaveManager {
                     continue;
                 }
 
-                Logger.Debug($"Compound variable ({varName}) changed value");
-
-                // Since the value changed, we update it in the dictionary
                 checkDict[varName] = currentCheckValue;
+                SendCompound(varName, currentValue, deltaEncodeFunc);
+            }
+        }
 
-                if (deltaEncodeFunc == null) {
-                    CheckSendSaveUpdate(varName, () => EncodeSaveDataValue(varName, currentValue));
-                } else {
-                    var lastValue = _lastPlayerData.GetVariable<TVar>(varName);
+        void SendCompound<TVar>(string? varName, TVar currentValue, Func<object, object, byte[]>? deltaEncodeFunc) {
+            Logger.Debug($"Compound variable ({varName}) changed value");
 
-                    CheckSendSaveUpdate(
-                        varName,
-                        () => EncodeSaveDataValue(varName, currentValue),
-                        () => deltaEncodeFunc.Invoke(currentValue, lastValue)
-                    );
+            if (deltaEncodeFunc == null) {
+                CheckSendSaveUpdate(varName, () => EncodeSaveDataValue(varName, currentValue));
+            } else {
+                var lastValue = _lastPlayerData.GetVariable<TVar>(varName);
 
-                    // Also update the current value in the PlayerData instance for last values
-                    // We copy the value, because otherwise it will be updated whenever the list is updated
-                    _lastPlayerData.SetVariable(varName, (TVar) GetCompoundCopy(currentValue));
-                }
+                CheckSendSaveUpdate(
+                    varName,
+                    () => EncodeSaveDataValue(varName, currentValue),
+                    () => deltaEncodeFunc.Invoke(currentValue, lastValue)
+                );
+
+                // Also update the current value in the PlayerData instance for last values
+                // We copy the value, because otherwise it will be updated whenever the list is updated
+                _lastPlayerData.SetVariable(varName, (TVar) GetCompoundCopy(currentValue));
             }
         }
 
@@ -1525,7 +1575,7 @@ internal class SaveManager {
         CheckUpdates<HashSet<string>, int>(
             HashSetVariables,
             _listHashes,
-            hashSet => GetListHashCode(hashSet?.ToList()),
+            GetSetHashCode,
             (hash1, hash2) => hash1 != hash2,
             (currentValue, lastValue) => {
                 var currentSet = currentValue as HashSet<string> ?? [];
@@ -2130,9 +2180,16 @@ internal class SaveManager {
             return 0;
         }
 
-        return list
-               .Select(item => item?.GetHashCode() ?? 0)
-               .Aggregate((total, nextCode) => total ^ nextCode);
+        var hash = 0;
+        foreach (var item in list) hash ^= item?.GetHashCode() ?? 0;
+        return hash;
+    }
+
+    /// <summary>The same as <see cref="GetListHashCode{T}"/> of the set's values, without a list of them each frame.</summary>
+    private static int GetSetHashCode(HashSet<string>? set) {
+        var hash = 0;
+        if (set != null) foreach (var item in set) hash ^= item?.GetHashCode() ?? 0;
+        return hash;
     }
 
     /// <summary>

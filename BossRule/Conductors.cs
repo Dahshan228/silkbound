@@ -81,11 +81,11 @@ internal static class Conductors {
         var shown = Watched.Keys.All(f => f.Owner is { gameObject.activeInHierarchy: true });
         if ((Watched.Count == Wanted.Count && shown) || Time.unscaledTime < _nextFind) return;
         _nextFind = Time.unscaledTime + 0.5f;
-        var fsms = UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        var fsms = RoomObjects.AllFsms().ToArray();
         foreach (var want in Wanted) {
             // the shown one of its name: a part of an enemy is in the scene host's original and in the other games'
             // copy, and the hidden one of the two takes no part (it changes at a takeover)
-            var found = fsms.Where(f => f.gameObject.name == want.Object && f.FsmName == want.Fsm)
+            var found = fsms.Where(f => f.FsmName == want.Fsm && f.gameObject.name == want.Object)
                 .OrderBy(f => f.gameObject.activeInHierarchy ? 0 : 1).FirstOrDefault();
             var was = Watched.FirstOrDefault(w => w.Value == want.Name).Key;
             if (found == null || found.Fsm == was ||

@@ -85,8 +85,7 @@ internal static class LavaClimb {
         if (!_lava) {
             if (Time.unscaledTime < _nextLook) return;
             _nextLook = Time.unscaledTime + 1f;
-            _lava = UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
-                .FirstOrDefault(f => f.FsmName == "Rise Control" && f.gameObject.name == "Rising Lava");
+            _lava = RoomObjects.FsmsOn("Rise Control").FirstOrDefault(f => f.name == "Rising Lava");
             if (!_lava) return;
         }
 

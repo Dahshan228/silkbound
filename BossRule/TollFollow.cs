@@ -118,8 +118,7 @@ internal static class TollFollow {
 
             _scene = scene;
             _nextLook = Time.unscaledTime + LookEvery;
-            _machines = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
-                .Where(f => TollRule.IsMachine(f.FsmName, f.name)).ToArray();
+            _machines = RoomObjects.FsmsOn(TollRule.MachineFsm).Where(f => TollRule.IsMachine(f.FsmName, f.name)).ToArray();
         }
 
         foreach (var fsm in _machines) {

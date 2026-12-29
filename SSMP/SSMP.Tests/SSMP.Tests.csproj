@@ -81,6 +81,7 @@
         <Compile Include="..\SSMP\Networking\Transport\Common\IReliableTransportClient.cs" Link="Linked\IReliableTransportClient.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\Update\UpdatePacket.cs" Link="Linked\UpdatePacket.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\Data\EntityUpdate.cs" Link="Linked\EntityUpdate.cs"/>
+        <Compile Include="..\SSMP\Networking\Packet\Data\EntityUpdateTypes.cs" Link="Linked\EntityUpdateTypes.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\Data\ObjectPool.cs" Link="Linked\ObjectPool.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\Data\PacketDataCollection.cs" Link="Linked\PacketDataCollection.cs"/>
         <Compile Include="..\SSMP\Networking\Packet\Data\RawPacketDataCollection.cs" Link="Linked\RawPacketDataCollection.cs"/>
@@ -113,6 +114,7 @@
         <Compile Include="..\SSMP\Game\Client\SlashRepeatRule.cs" Link="Linked\SlashRepeatRule.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\SceneScan.cs" Link="Linked\SceneScan.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Action\ReplayedVelocity.cs" Link="Linked\ReplayedVelocity.cs"/>
+        <Compile Include="..\SSMP\Game\Client\Entity\CopyEffectSpeed.cs" Link="Linked\CopyEffectSpeed.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Action\RoarLock.cs" Link="Linked\RoarLock.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\RunOn.cs" Link="Linked\RunOn.cs"/>
         <Compile Include="..\SSMP\Game\Client\Entity\Component\StageDamage.cs" Link="Linked\StageDamage.cs"/>

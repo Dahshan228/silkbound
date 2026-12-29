@@ -85,6 +85,7 @@ internal static class TeammateIndicators {
     private static GameObject? _canvasObject;
     private static RectTransform? _canvas;
     private static string? _scene;
+    private static int _sceneHandle;
     private static string? _sentScene;
     private static string? _sentMapScene;
     private static int _sentZone = -1;
@@ -181,8 +182,15 @@ internal static class TeammateIndicators {
         var dt = Time.unscaledDeltaTime;
         foreach (var marker in Markers.Values) marker.Wanted = false;
 
-        var scene = SceneManager.GetActiveScene().name;
-        if (_scene != null && _scene != scene) Clear();
+        // (0.3.52) its name only once the room changed: a new string each frame otherwise
+        var active = SceneManager.GetActiveScene();
+        if (_scene == null || active.handle != _sceneHandle) {
+            _sceneHandle = active.handle;
+            if (_scene != null && _scene != active.name) Clear();
+            _scene = active.name;
+        }
+
+        var scene = _scene;
 
         var gm = GameManager.SilentInstance;
         var camera = GameCameras.SilentInstance != null ? GameCameras.SilentInstance.mainCamera : null;
@@ -666,6 +674,8 @@ internal static class TeammateIndicators {
     private static bool TryLocalMap(HeroController hero, GameMap? gameMap, out Vector2 position) =>
         TryMapPoint(hero.transform.position, gameMap, out position);
 
+    private static (string? Name, int Zone, GameMapScene? Scene, GameObject? Object, Vector2 At, float Until) _mapRoom;
+
     /// <summary>
     /// A world point's place on the game's unified map, in the same map-local space SSMP's icons use as their
     /// localPosition: the shared truth of the off-screen markers and the in-map pins.
@@ -675,12 +685,18 @@ internal static class TeammateIndicators {
         var gm = GameManager.SilentInstance;
         if (gameMap == null || gm == null) return false;
 
-        var mapZone = (GlobalEnums.MapZone) MapZoneOf(gameMap);
-        gameMap.GetSceneInfo(MapSceneName(gm, gameMap), mapZone, out var currentScene, out var currentSceneObj,
-            out var currentScenePos);
-        if (currentSceneObj == null) return false;
-        position = gameMap.GetMapPosition((Vector2) worldPosition, currentScene, currentSceneObj,
-            currentScenePos, gameMap.currentSceneSize);
+        // (0.3.52) the room is looked up once a second and as it changes, not twice a frame: the game goes through the names
+        // of all the zone's rooms, 430 KB of strings a second
+        var zone = MapZoneOf(gameMap);
+        var name = MapSceneName(gm, gameMap);
+        if (_mapRoom.Name != name || _mapRoom.Zone != zone || _mapRoom.Object is not null && !_mapRoom.Object || Time.unscaledTime >= _mapRoom.Until) {
+            gameMap.GetSceneInfo(name, (GlobalEnums.MapZone) zone, out var found, out var foundObject, out var foundAt);
+            _mapRoom = (name, zone, found, foundObject, foundAt, Time.unscaledTime + 1f);
+        }
+
+        if (_mapRoom.Object == null) return false;
+        position = gameMap.GetMapPosition((Vector2) worldPosition, _mapRoom.Scene, _mapRoom.Object,
+            _mapRoom.At, gameMap.currentSceneSize);
         return float.IsFinite(position.x) && float.IsFinite(position.y);
     }
 

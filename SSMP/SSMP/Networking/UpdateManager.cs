@@ -391,7 +391,9 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
                 _justSent.Enqueue(packetToSend);
                 if (_justSent.Count > CarriedPackets) _justSent.Dequeue();
                 foreach (var sent in _justSent) {
-                    if (sent.ContainsOwnReliableData && sent.OwnLength <= MaxCarriedLength) CurrentUpdatePacket.Carry(sent);
+                    // (0.3.52) not one that sends lost data again: with its own data here it counts as come, and what it
+                    // sent again would never be sent once more if it was lost too
+                    if (sent.ContainsOwnReliableData && !sent.Resends && sent.OwnLength <= MaxCarriedLength) CurrentUpdatePacket.Carry(sent);
                 }
             }
 
@@ -414,7 +416,7 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
             _localSequence++;
         }
 
-        SendWithFragmentation(rawPacket, packetToSend.ContainsReliableData);
+        SendWithFragmentation(rawPacket, packetToSend.ContainsReliableData, RequiresReliability && packetToSend.Resends);
     }
 
     /// <summary>
@@ -460,7 +462,9 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     /// </summary>
     /// <param name="packet">The packet to send, which may be sent in pieces if too large.</param>
     /// <param name="isReliable">Whether the packet data needs to be delivered reliably.</param>
-    private void SendWithFragmentation(Packet.Packet packet, bool isReliable) {
+    /// <param name="twice">(0.3.52) Whether each piece goes twice: the packet brings lost data again on a line that loses
+    /// some, and counts only when all its pieces arrive (at 15% lost, ten do one time in five).</param>
+    private void SendWithFragmentation(Packet.Packet packet, bool isReliable, bool twice) {
         if (packet.Length <= PacketMtu) {
             SendPacket(packet, isReliable);
             return;
@@ -468,8 +472,9 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
 
         var number = (ushort) Interlocked.Increment(ref _pieceNumber);
         var reliably = Pieces.SendsReliably(isReliable, RequiresReliability);
-        foreach (var piece in Pieces.Split(packet.ToArray(), number, PacketMtu)) {
-            SendPacket(new Packet.Packet(piece), reliably);
+        var pieces = Pieces.Split(packet.ToArray(), number, PacketMtu);
+        for (var time = twice ? 2 : 1; time > 0; time--) {
+            foreach (var piece in pieces) SendPacket(new Packet.Packet(piece), reliably);
         }
     }
 

@@ -109,6 +109,13 @@ internal class Entity {
     public bool IsGrabCapable { get; }
 
     /// <summary>
+    /// (0.3.52) The part of a grab enemy that catches (a barnacle's tendril, up to 24 units below its body) and the FSM on
+    /// it that asks; null for one that catches otherwise.
+    /// </summary>
+    private readonly BoxCollider2D? _catcher;
+    private readonly PlayMakerFSM? _catcherFsm;
+
+    /// <summary>
     /// Gets the list of PlayMaker FSMs on the host game object.
     /// </summary>
     public List<PlayMakerFSM> HostFsms => _fsms.Host;
@@ -189,6 +196,10 @@ internal class Entity {
 
     /// <summary>(coop) The depth (z) last sent, NaN before any, and when; and the one the runner sent, for a copy.</summary>
     private float _sentDepth = float.NaN;
+    private LoopingEffectsComponent? _loopingEffects;
+    private ParticleSystem[]? _flightEffects;
+    private Vector3 _effectsFrom = new(float.NaN, 0f);
+    private bool _effectsMoving;
     private float _sentDepthAt;
     private float? _depth;
 
@@ -220,8 +231,6 @@ internal class Entity {
     /// </summary>
     private readonly List<FsmSnapshot> _fsmSnapshots;
 
-    /// <summary>The original's FSMs that only started because the constructor switched it off.</summary>
-    private readonly List<PlayMakerFSM> _startedByPause = [];
 
     public Entity(
         NetClient netClient,
@@ -350,6 +359,12 @@ internal class Entity {
         }
 
         IsGrabCapable = HasGrabCheck(Object.Host);
+        if (IsGrabCapable) {
+            _catcherFsm = Object.Host.GetComponentsInChildren<PlayMakerFSM>(true).FirstOrDefault(fsm =>
+                fsm.gameObject != Object.Host && fsm.TryGetComponent<BoxCollider2D>(out _) &&
+                fsm.FsmStates.Any(state => state.Actions.Any(action => action is CanHeroBeGrabbed)));
+            if (_catcherFsm != null) _catcher = _catcherFsm.GetComponent<BoxCollider2D>();
+        }
 
         // Remove all components that (re-)activate FSMs
         foreach (var fsmActivator in Object.Client.GetComponents<FSMActivator>()) {
@@ -399,15 +414,7 @@ internal class Entity {
         }
 
         // Pausing here rerolls flock presence and loses the hive's next-frame startup event.
-        if (!_uninterruptedStartup) {
-            // (Silkbound) PlayMaker starts an FSM that has not started yet as its object is switched off, and it starts
-            // again once this game's part is known. A switch its first states use up (a Pilgrim's Battler, which hides it
-            // for its wave) was spent by then: it walked off unseen, with no body, and its arena could not end
-            _startedByPause = _fsms.Host.Where(fsm => !fsm.Fsm.Started).ToList();
-            DeferredParentResets.SetActive(Object.Host, false);
-            _startedByPause.RemoveAll(fsm => !fsm.Fsm.Started);
-            foreach (var fsm in _startedByPause) RestoreVariables(fsm, _fsmSnapshots[_fsms.Host.IndexOf(fsm)]);
-        }
+        if (!_uninterruptedStartup) DeferredParentResets.SetActive(Object.Host, false);
 
         DeferredParentResets.SetActive(Object.Client, false);
 
@@ -500,10 +507,14 @@ internal class Entity {
 
     /// <summary>
     /// The parent of the given transform; for a client object made at the scene's root, the parent of the scene object
-    /// it stands in for, so its FSM's lookups find what the original's would (a boss's stage, for one).
+    /// it stands in for, so its FSM's lookups find what the original's would (a boss's stage, for one). (0.3.52) The same
+    /// for one that hangs on a part of its own, as a Song Handmaiden's copy does from the start (its set-up runs all of her
+    /// Init, which an arena's leaves before that): told to move from her Rest Pivot to her wave she stayed on it, and went
+    /// off with it, unseen by the friend in Hang_04, whose arena waited for her death for good.
     /// </summary>
     public static Transform? ParentOf(Transform transform) =>
-        transform.parent == null && Originals.TryGetValue(transform.gameObject, out var original) && original != null
+        Originals.TryGetValue(transform.gameObject, out var original) && original != null &&
+        (transform.parent == null || original.transform.Find(transform.parent.name) != null)
             ? original.transform.parent
             : transform.parent;
 
@@ -742,6 +753,18 @@ internal class Entity {
         } else if (hostSources.Length > 0 && hostSources.Length == clientSources.Length) {
             _components[EntityComponentType.AudioLoop] =
                 new AudioLoopComponent(_netClient, Id, Object, hostSources, clientSources);
+        }
+
+        var hostEffects = System.Array.FindAll(Object.Host.GetComponentsInChildren<ParticleSystem>(true), e => e.main.loop);
+        if (hostEffects.Length is > 0 and <= byte.MaxValue) {
+            var clientEffects = Object.Client.GetComponentsInChildren<ParticleSystem>(true);
+            var pairs = DamagePairs.Align(
+                System.Array.ConvertAll(hostEffects, e => PathUnder(Object.Host.transform, e.transform)),
+                System.Array.ConvertAll(clientEffects, e => PathUnder(Object.Client.transform, e.transform)));
+            if (DamagePairs.AnyPaired(pairs)) {
+                _components[EntityComponentType.LoopingEffects] = _loopingEffects = new LoopingEffectsComponent(_netClient, Id,
+                    Object, hostEffects, DamagePairs.Paired(clientEffects, pairs));
+            }
         }
 
         var hostMeshRenderer = Object.Host.GetComponent<MeshRenderer>();
@@ -1026,17 +1049,23 @@ internal class Entity {
                 DeferredParentResets.SetActive(Object.Host, false);
             }
 
+            _loopingEffects?.Hold();
             if (Object.Client != null &&
                 Object.Client.TryGetComponent<PredictiveInterpolation>(out var interpolation)) {
                 interpolation.AdaptToRTT(_netClient.UpdateManager.AverageRtt);
                 interpolation.ManualUpdate(Time.deltaTime);
             }
 
+            MoveEffects();
+
             // The hidden host object stands where its client object is, so the scene's objects that track it (a
             // boss's stage spotlights) see the enemy where the players do
             // The whale's original head must stay attached while its parent dives, including before
             // a runner is assigned. WhalePoseComponent places the parent relative to the copy instead.
-            if (Object.Client != null && !_components.ContainsKey(EntityComponentType.WhalePose)) {
+            // (0.3.52) Not before the runner is known: the copies' start-up steps place them, and where this game runs the
+            // room its originals started from there. Grand Mother Silk stood 11 units from where her hands, moved each
+            // with its own copy, still were, and they measure their places from her: both hung on her right all fight
+            if (_isSceneHostDetermined && Object.Client != null && !_components.ContainsKey(EntityComponentType.WhalePose)) {
                 if (_hasParent) {
                     Object.Host.transform.localPosition = Object.Client.transform.localPosition;
                 } else {
@@ -1326,6 +1355,8 @@ internal class Entity {
 
         // If the host client is determined already we skip (although this hook should have been deregistered
         if (_isSceneHostDetermined) {
+            // (0.3.52) the room puts away an original this game follows: noted for a takeover (OffWithItsGroup)
+            if (_isControlled) _originalIsActive = self.activate.Value;
             orig(self);
             return;
         }
@@ -1360,10 +1391,6 @@ internal class Entity {
         _sentDepth = float.NaN;  // (coop) this game runs it now: its depth goes out at once
         LetGoBones();
         ResetChildAnimation(sceneHostEpoch);
-        // Started again as the game does it, all of them on first: started one by one as each came on, one that puts another
-        // to sleep (the Pilgrim's Attack) told it before it ran
-        foreach (var fsm in _startedByPause.Where(fsm => fsm != null)) fsm.Fsm.Started = false;
-        _startedByPause.Clear();
         if (!_uninterruptedStartup) DeferredParentResets.SetActive(Object.Host, _originalIsActive);
 
         // Also update the last active variable to account for this potential change
@@ -1436,13 +1463,18 @@ internal class Entity {
             return;
         }
         ResetChildAnimation(sceneHostEpoch);
+        // (0.3.52) before this game counts as following: what they switch on or off is only noted (OnDoActivateGameObject)
+        for (var i = 0; i < _fsms.Host.Count; i++) {
+            if (_fsms.Host[i] == null || !DeferredParentResets.IsHeld(_fsms.Host[i])) continue;
+            DeferredParentResets.StartHidden(_fsms.Host[i]);
+            RestoreVariables(_fsms.Host[i], _fsmSnapshots[i]);
+        }
         _isSceneHostDetermined = true;
         if (_uninterruptedStartup) DeferredParentResets.SetActive(Object.Host, false);
 
         // Deregister the hook for updating the active value of the host object
         _activateGameObjectHook?.Dispose();
         _activateGameObjectHook = null;
-        Forget(HeldHosts, Object.Host);
 
         foreach (var component in _components.Values) {
             component.InitializeClient(sceneHostEpoch);
@@ -1569,6 +1601,22 @@ internal class Entity {
     }
 
     /// <summary>
+    /// (0.3.52) Before any of a room's enemies is taken over: each finds its objects while all are where the room put them
+    /// (a finger blade's Grand Mother Silk, before the hand it is on leaves her).
+    /// </summary>
+    public void FindObjects() {
+        if (Object.Host == null) return;
+        for (var i = 0; i < _fsms.Host.Count; i++) {
+            if (_fsms.Host[i] != null) EntityInitializer.FindObjects(_fsms.Host[i], _fsmSnapshots[i].CurrentState, detach: false);
+        }
+    }
+
+    /// <summary>(0.3.52) After a room's enemies are taken over: each finds the ones it made (<see cref="EntityInitializer.FindMade"/>).</summary>
+    public void FindMade(List<GameObject> free) {
+        foreach (var fsm in _fsms.Host.Where(fsm => fsm != null)) EntityInitializer.FindMade(fsm, free);
+    }
+
+    /// <summary>
     /// Makes the entity a host entity if the client user became the scene host.
     /// </summary>
     /// <param name="fresh">
@@ -1688,11 +1736,18 @@ internal class Entity {
             //Logger.Debug($"    Restoring variables for FSM: {fsm.Fsm.Name}");
 
             // Force initialize the host FSM, since it might have been disabled before initializing
+            // (0.3.52) An object its own start had found and taken out of it isn't found again: it keeps it
+            var found = fsm.FsmVariables.GameObjectVariables.Select(variable => variable.Value).ToArray();
             EntityInitializer.InitializeFsm(fsm, takeover: true);
+            for (var i = 0; i < found.Length; i++) {
+                var variable = fsm.FsmVariables.GameObjectVariables[i];
+                if (variable.Value == null && found[i] != null) variable.Value = found[i];
+            }
 
             var snapshot = _fsmSnapshots[fsmIndex];
 
             RestoreVariables(fsm, snapshot);
+            EntityInitializer.FindObjects(fsm, snapshot.CurrentState, detach: true);
         }
 
         CopyPartsActive(Object.Client.transform, Object.Host.transform);
@@ -1748,6 +1803,11 @@ internal class Entity {
                 //.Debug("Not setting FSM state, because current state is empty");
                 continue;
             }
+
+            // (0.3.52) One that is off and at its start has not started in the last runner's game either (a fly in its cocoon,
+            // a later wave's): it starts as it is switched on. Entered while off it stood in its first state for good, and
+            // the fly fell out of the room
+            if (!Object.Client.activeSelf && snapshot.CurrentState == fsm.Fsm.StartState) continue;
 
             var state = fsm.GetStateOrNull(snapshot.CurrentState);
             if (state == null) {
@@ -1837,9 +1897,10 @@ internal class Entity {
         var scenes = TakeoverScenes.TakeOut(Object.Client, Object.Host, _fsms.Client);
         DeferredParentResets.SetActive(Object.Client, false);
         if (Flock is { } flock) flock.ActivateHost(clientActive, flockClip);
-        else DeferredParentResets.SetActive(Object.Host, clientActive);
+        else DeferredParentResets.SetActive(Object.Host, clientActive || OffWithItsGroup());
         TakeoverScenes.PutIn(scenes);
 
+        _setsGoingAfter = Time.frameCount;
         foreach (var fsmIndex in enterAgain ?? []) {
             try {
                 _fsms.Host[fsmIndex].SetStateAsUpdate(_fsmSnapshots[fsmIndex].CurrentState);
@@ -1871,10 +1932,21 @@ internal class Entity {
         }
     }
 
+    /// <summary>
+    /// (0.3.52) A taken-over original that is off only because the group it is in is: it stays on itself. Switched off,
+    /// it never came once its arena or scene woke that group (Lace, in the Deep Docks).
+    /// </summary>
+    private bool OffWithItsGroup() =>
+        _originalIsActive && Object.Host.transform.parent is { } group && !group.gameObject.activeInHierarchy &&
+        !(Object.Host.TryGetComponent<HealthManager>(out var health) && health.isDead);
+
     /// <summary>(0.3.51) The clip a taken-over original went on with, since when, and since when it is over.</summary>
     private tk2dSpriteAnimationClip? _takeoverClip;
     private float _takeoverAt;
     private float? _clipOverAt;
+
+    /// <summary>(0.3.52) The frame of a takeover, until the enemy is set going again after it.</summary>
+    private int? _setsGoingAfter;
 
     /// <summary>
     /// (0.3.51) A taken-over enemy whose state waits for a frame's event of the clip it was taken over in, when that clip is
@@ -1883,6 +1955,13 @@ internal class Entity {
     /// a clip of its own.
     /// </summary>
     private void GoOnAfterTakeover() {
+        if (_setsGoingAfter is { } frame && Time.frameCount > frame) {
+            _setsGoingAfter = null;
+            for (var i = 0; i < _fsms.Host.Count; i++) {
+                if (_fsms.Host[i] != null) EntityInitializer.SetGoing(_fsms.Host[i], _fsmSnapshots[i].CurrentState);
+            }
+        }
+
         if (_takeoverClip == null) return;
         var animator = _animator.Host;
         if (animator == null || animator.CurrentClip != _takeoverClip || Time.time - _takeoverAt > TakeoverStates.ClipWatchS) {
@@ -1933,6 +2012,32 @@ internal class Entity {
         if (battle == null || !RetireDeadBattleWaveOriginal(copyMissing: false)) return;
         Logger.Info($"(coop) {Object.Host.name} died in another player's game: out of {battle.name}'s wave");
         battle.CheckEnemies();
+    }
+
+    /// <summary>
+    /// (0.3.52) Where the enemy's catching part is, whether or not its object is on in this game (a hidden collider has no
+    /// bounds of its own); null without one.
+    /// </summary>
+    internal UnityEngine.Bounds? CatchArea => _catcher == null || !GoesByCatcher() ? null : new UnityEngine.Bounds(
+        (Vector2) _catcher.transform.TransformPoint(_catcher.offset),
+        Vector2.Scale(_catcher.size, _catcher.transform.lossyScale)
+    );
+
+    /// <summary>Whether a grab enemy goes by what it catches with. Not inlined: the tester's twin switches it off.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool GoesByCatcher() => true;
+
+    /// <summary>
+    /// (0.3.52) The local hero touched the catching part while another game ran the enemy, and may be past it by now: this
+    /// game, which runs it from here on, tells its FSM of the touch. The FSM still asks whether the hero can be grabbed.
+    /// </summary>
+    internal void CatchTouched() {
+        if (_catcherFsm == null || !_catcherFsm.isActiveAndEnabled) return;
+        var touch = _catcherFsm.Fsm.ActiveState?.Actions.OfType<Trigger2dEventV2>()
+            .FirstOrDefault(action => action.collideLayer.Value == (int) GlobalEnums.PhysLayers.HERO_BOX);
+        if (touch?.sendEvent == null) return;
+        Logger.Info($"(coop) {Object.Host.name} catches the hero who touched it as it changed hands");
+        _catcherFsm.Fsm.Event(touch.sendEvent);
     }
 
     /// <summary>(Silkbound) Whether an FSM of the object or its parts holds a grab check (GrabHandover).</summary>
@@ -2591,6 +2696,32 @@ internal class Entity {
         }
 
         return -1;
+    }
+
+    /// <summary>
+    /// (0.3.52) Each frame: the copy's effects that go by the enemy's speed are told it (EntityInitializer.ConfigureClientParticles).
+    /// </summary>
+    private void MoveEffects() {
+        if (Object.Client == null) return;
+        _flightEffects ??= Array.FindAll(Object.Client.GetComponentsInChildren<ParticleSystem>(true),
+            e => e.main.emitterVelocityMode == ParticleSystemEmitterVelocityMode.Custom);
+        if (_flightEffects.Length == 0) return;
+        if (!Object.Client.activeInHierarchy) {
+            _effectsFrom.x = float.NaN;
+            return;
+        }
+
+        var place = Object.Client.transform.position;
+        var (x, y) = CopyEffectSpeed.Of(place.x - _effectsFrom.x, place.y - _effectsFrom.y, Time.deltaTime);
+        _effectsFrom = place;
+        var moving = x != 0f || y != 0f;
+        if (!moving && !_effectsMoving) return;
+        _effectsMoving = moving;
+        foreach (var effect in _flightEffects) {
+            if (effect == null) continue;
+            var main = effect.main;
+            main.emitterVelocity = new Vector3(x, y);
+        }
     }
 
     /// <summary>(coop) The frame the scene host's data last turned a hurt box of the copy on, or -1.</summary>

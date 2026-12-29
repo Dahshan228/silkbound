@@ -84,7 +84,7 @@ internal static class SharedReports {
                 hero.cState.recoiling, hero.cState.hazardDeath, transitionState = hero.transitionState.ToString(),
                 x = hero.transform.position.x, y = hero.transform.position.y }),
             ["build"] = BossRulePlugin.Version, ["mark"] = id, ["scene"] = scene, ["sceneHost"] = host,
-            ["arenas"] = JArray.FromObject(UnityEngine.Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)
+            ["arenas"] = JArray.FromObject(RoomObjects.Of<BattleScene>()
                 .Select(b => new { b.name, started = StartGate.BattleStarted(b), completed = StartGate.BattleCompleted(b),
                     b.currentWave, b.currentEnemies, b.enemiesToNext, waveStatus = ArenaWaves.WaveStatus(b),
                     waves = b.waves?.Select(w => w == null ? null : new { w.name, children = w.transform.childCount }) })),

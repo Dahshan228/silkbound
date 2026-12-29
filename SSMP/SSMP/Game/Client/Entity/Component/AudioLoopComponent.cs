@@ -37,6 +37,7 @@ internal class AudioLoopComponent : EntityComponent {
 
     /// <summary>(coop) The clip each host source last played a loop of, as last sent ("" for none).</summary>
     private readonly string[] _lastClips;
+    private readonly AudioClip?[] _lastClipHeld;
     private readonly LoopStarts[] _sourceStarts;
 
     /// <summary>(coop) The starts on the client clone's sources, for when the copy last played each (none for a source
@@ -65,6 +66,7 @@ internal class AudioLoopComponent : EntityComponent {
         _clientSources = clientSources;
         _lastPlaying = hostSources.Select(source => PlaysLoop(source, false)).ToArray();
         _lastClips = hostSources.Select(ClipName).ToArray();
+        _lastClipHeld = hostSources.Select(source => source != null ? source.clip : null).ToArray();
         _sourceStarts = hostSources.Select(LoopStarts.Watch).ToArray();
         _copyStarts = LoopStarts.WatchCopies(clientSources);
         _lastSentStarts = new uint[hostSources.Length];
@@ -96,7 +98,10 @@ internal class AudioLoopComponent : EntityComponent {
         for (var i = 0; i < _hostSources.Length; i++) {
             var playing = PlaysLoop(_hostSources[i], _lastPlaying[i]);
             var starts = _sourceStarts[i].Number;
-            var clip = ClipName(_hostSources[i]);
+            // (0.3.52) its name only once it is another clip: Unity makes a new string each time, 240 KB a second here
+            var held = _hostSources[i] != null ? _hostSources[i].clip : null;
+            var clip = ReferenceEquals(held, _lastClipHeld[i]) ? _lastClips[i] : ClipName(_hostSources[i]);
+            _lastClipHeld[i] = held;
             if (playing != _lastPlaying[i] || (playing && (starts != _lastSentStarts[i] || clip != _lastClips[i]))) {
                 changed = true;
             }

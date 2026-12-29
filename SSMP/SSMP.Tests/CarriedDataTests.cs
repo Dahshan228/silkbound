@@ -126,4 +126,18 @@ public class CarriedDataTests {
         var (sent, came) = Run(i => i % 30 >= 22 ? null : 20);
         Assert.Equal(All(sent), came.Order());
     }
+
+    /// <summary>
+    /// (0.3.52) The packet that sends lost data again is lost too, while the next ones bring its own: it counted as come,
+    /// and what it sent again never came. A friend stood in a boss's arena without the boss.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void What_is_sent_again_and_lost_again_still_comes(int seed) {
+        var random = new Random(seed);
+        var (sent, came) = Run(i => i < 90 && random.NextDouble() < 0.5 ? null : 20);
+        Assert.Equal(All(sent), came.Distinct().Order());
+    }
 }

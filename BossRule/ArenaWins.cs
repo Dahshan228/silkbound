@@ -55,7 +55,7 @@ internal static class ArenaWins {
         if (_replays == 0 || Time.unscaledTime < _nextReplay || SceneHost?.Invoke() != true) return;
         var pass = 4 - _replays--;
         _nextReplay = Time.unscaledTime + 2f;
-        foreach (var battle in Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)) {
+        foreach (var battle in RoomObjects.Of<BattleScene>()) {
             var path = PathOf(battle.transform);
             if (!ArenaEnd.ReplayRoute(room, path, StartGate.BattleCompleted(battle), StartGate.BattleStarted(battle), pass)) continue;
             try {
@@ -103,7 +103,7 @@ internal static class ArenaWins {
         if (room == "Bay_Armada") ReplayRoute(room);
         if (room == null || Time.unscaledTime < _nextLook || NotSceneHost?.Invoke() != true) return;
         _nextLook = Time.unscaledTime + 0.5f;
-        foreach (var battle in ArenaWaves.Battles(room)) {
+        foreach (var battle in RoomObjects.Of<BattleScene>()) {
             if (!battle.isActiveAndEnabled || IsBossArena(room, battle)) continue;
             var won = Won.Contains(PathOf(battle.transform)) ||
                       battle.setPDBoolOnEnd is { Length: > 0 } flag && PlayerData.instance.GetBool(flag);

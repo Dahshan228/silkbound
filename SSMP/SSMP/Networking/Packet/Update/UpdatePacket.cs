@@ -296,6 +296,9 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
     public IEnumerable<IPacketData> SentData() => NormalPacketData.Values.Concat(
         _resendPacketData.Where(resent => !_carried.Contains(resent.Key)).SelectMany(resent => resent.Value.Values));
 
+    /// <summary>(0.3.52) Whether this packet brings again what is known to be lost.</summary>
+    public bool Resends => _resendPacketData.Keys.Concat(_resendAddonPacketData.Keys).Any(sequence => !_carried.Contains(sequence));
+
     /// <summary>(0.3.49) The numbers of the lost packets whose data came with this one.</summary>
     public IEnumerable<ushort> Recovered => _resendPacketData.Keys;
 

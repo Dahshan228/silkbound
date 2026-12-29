@@ -89,7 +89,7 @@ internal static class HeroShows {
         if (HeroController.SilentInstance is { } hero) OwnName(hero, Shows(hero));
         SendOwn();
         var now = Time.unscaledTime;
-        foreach (var id in HiddenHeard.Keys.Concat(HiddenHere.Keys).Distinct().ToList()) {
+        if (HiddenHeard.Count + HiddenHere.Count > 0) foreach (var id in HiddenHeard.Keys.Concat(HiddenHere.Keys).Distinct().ToList()) {
             var hidden = HiddenHeard.TryGetValue(id, out var heard) && now - heard < HeardFor;
             if (!hidden) HiddenHeard.Remove(id);
             if (hidden) Hide(id);

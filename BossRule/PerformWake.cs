@@ -24,8 +24,9 @@ internal static class PerformWake {
 
     /// <summary>Every frame: whether this game's own hero performs where this room's boss hears it.</summary>
     public static void Tick() {
+        if (!HeroPerformanceRegion.IsPerforming) return;
         var scene = GameManager.SilentInstance?.sceneName;
-        if (PerformWakes.In(scene) is not { } wake || !HeroPerformanceRegion.IsPerforming) return;
+        if (PerformWakes.In(scene) is not { } wake) return;
         var boss = Body(wake.Boss);
         if (boss == null) return;
         var range = AlertRange.Find(boss, wake.Range);

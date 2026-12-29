@@ -97,6 +97,7 @@ internal class BossRuleClientAddon : ClientAddon {
         // print only (a gate's friend's ground bell up 0.69 s after the host's): each arena follow message with its
         // time in both games, so a late one, or one a second in the same send replaced (single data), shows
         void SendFollow(string scene, string flag, string state) {
+            if (!_connected) return;   // (0.3.52) played alone, every plant touched threw: nobody to tell
             Debug.Log($"[BossRule] ArenaFollow sent: {state} ({scene})");
             var follow = new ArenaFollow { Scene = scene, Flag = flag, State = state };
             sender.SendCollectionData(BossPacketId.ArenaFollow, follow);
@@ -478,6 +479,7 @@ internal class BossRuleClientAddon : ClientAddon {
         if (_connected) Rides.Tick();
         if (_connected) HeroShows.Tick();
         if (_connected) NameTags.Tick();
+        if (_connected) QuietCollect.Tick();
         if (_connected) TeammateIndicators.Tick();
         if (_connected) TeammateMapIcons.Tick();
         if (_connected) PlayerList.Tick();

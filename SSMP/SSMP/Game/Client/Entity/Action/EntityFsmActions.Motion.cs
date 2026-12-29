@@ -1116,7 +1116,8 @@ internal static partial class EntityFsmActions {
     }
 
     private static void ApplyPosition2dData(EntityNetworkData data, HutongGames.PlayMaker.Fsm fsm,
-        HutongGames.PlayMaker.FsmOwnerDefault targetField, string stateName, bool everyFrame) {
+        HutongGames.PlayMaker.FsmOwnerDefault targetField, HutongGames.PlayMaker.FsmVector2 vector,
+        HutongGames.PlayMaker.FsmFloat x, HutongGames.PlayMaker.FsmFloat y, string stateName, bool everyFrame) {
         var pos = ReadVec2(data);
         var space = (Space) data.Packet.ReadInt();
         var go = TargetOf(fsm, targetField);
@@ -1145,11 +1146,45 @@ internal static partial class EntityFsmActions {
         }
 
         IEnumerator Repeat() {
+            var ray = RepeatedRay(fsm, stateName, vector);
+            var mask = ray == null ? 0 : HutongGames.PlayMaker.ActionHelpers.LayerArrayToLayerMask(ray.layerMask, ray.invertMask.Value);
             while (go != null) {
+                if (ray != null && HitNow(fsm, ray, mask) is { } hit) {
+                    if (x.IsNone) pos.x = hit.x;
+                    if (y.IsNone) pos.y = hit.y;
+                }
+
                 Apply();
                 yield return null;
             }
         }
+    }
+
+    /// <summary>
+    /// (0.3.52) The ray a state casts again and again into the variable a position is set from every frame. A copy's
+    /// script casts none, so it stayed at the first hit: the Vampire Gnat's charge dust, which comes only as it is moved
+    /// along the floor, was never seen in the friend's game.
+    /// </summary>
+    private static RayCast2dV2? RepeatedRay(HutongGames.PlayMaker.Fsm fsm, string stateName,
+        HutongGames.PlayMaker.FsmVector2 vector) {
+        if (vector.IsNone || string.IsNullOrEmpty(vector.Name)) return null;
+        foreach (var action in fsm.GetState(stateName)?.Actions ?? []) {
+            if (action is RayCast2dV2 { Enabled: true } ray && ray.repeatInterval.Value > 0 &&
+                ray.storeHitPoint?.Name == vector.Name) return ray;
+        }
+
+        return null;
+    }
+
+    /// <summary>Where the ray hits from the copy now, cast as the action casts it; null for no hit.</summary>
+    private static Vector2? HitNow(HutongGames.PlayMaker.Fsm fsm, RayCast2dV2 ray, int mask) {
+        var from = fsm.GetOwnerDefaultTarget(ray.fromGameObject);
+        if (from == null || ray.distance.Value == 0f) return null;
+        var direction = ray.direction.Value.normalized;
+        if (ray.space == Space.Self) direction = from.transform.TransformDirection(ray.direction.Value);
+        var hit = Physics2D.Raycast((Vector2) from.transform.position + ray.fromPosition.Value, direction,
+            ray.distance.Value > 0f ? ray.distance.Value : float.PositiveInfinity, mask);
+        return hit.collider == null || ray.ignoreTriggers.Value && hit.collider.isTrigger ? null : hit.point;
     }
 
     /// <summary>Builds network data from the FSM action.</summary>
@@ -1158,7 +1193,7 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetPosition2d action) =>
-        ApplyPosition2dData(data, action.Fsm, action.gameObject, action.State.Name, action.everyFrame);
+        ApplyPosition2dData(data, action.Fsm, action.gameObject, action.vector, action.x, action.y, action.State.Name, action.everyFrame);
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SetPosition2D action) =>
@@ -1166,7 +1201,7 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetPosition2D action) =>
-        ApplyPosition2dData(data, action.Fsm, action.GameObject, action.State.Name, action.EveryFrame);
+        ApplyPosition2dData(data, action.Fsm, action.GameObject, action.Vector, action.X, action.Y, action.State.Name, action.EveryFrame);
 
     #endregion
 

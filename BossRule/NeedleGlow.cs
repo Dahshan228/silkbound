@@ -39,6 +39,7 @@ internal static class NeedleGlow {
 
     /// <summary>Once per frame: each glow put on, kept on (a copy hidden and shown again drops its flashes) or taken off.</summary>
     public static void Tick(Func<ushort, GameObject?>? playerObject, float heardFor) {
+        if (Heard.Count + Glows.Count == 0) return;
         foreach (var id in Heard.Keys.Concat(Glows.Keys).Distinct().ToList()) {
             if (Heard.TryGetValue(id, out var heard) && Time.unscaledTime - heard.At < heardFor &&
                 playerObject?.Invoke(id) is { activeInHierarchy: true } player) Show(id, player, heard.Element);

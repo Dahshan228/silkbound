@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SSMP.Game.Client.Entity;
 using Xunit;
 
@@ -58,4 +59,22 @@ public class TakeoverStatesTests {
     [InlineData(false, true, true, "CopysEnd")]
     public void A_takeover_goes_on_in_the_clip_where_it_was(bool entered, bool loops, bool plays, string expected) =>
         Assert.Equal(expected, TakeoverStates.ClipFrom(entered, loops, plays).ToString());
+
+    [Theory]
+    [InlineData("Walk", "Start,Init")]       // the short way, not through Sleep
+    [InlineData("Start", "")]
+    [InlineData("Stunned", "Start,Init")]    // from anywhere: up to where there is more than one way
+    public void A_takeover_knows_the_states_before(string current, string expected) {
+        var ways = new Dictionary<string, string[]> {
+            ["Start"] = ["Init"], ["Init"] = ["Sleep", "Walk"], ["Sleep"] = ["Walk"], ["Walk"] = ["Walk"], ["Stunned"] = ["Walk"]
+        };
+        var path = string.Join(",", TakeoverStates.PathTo("Start", current, state => ways[state]));
+        Assert.Equal(expected, path);
+    }
+
+    [Theory]
+    [InlineData("StartCrawler", true)]
+    [InlineData("StopWalkerV2", false)]
+    [InlineData("SetCrawlerSpeed", null)]
+    public void A_takeover_knows_what_sets_an_enemy_going(string action, bool? going) => Assert.Equal(going, TakeoverStates.SetsGoing(action));
 }
