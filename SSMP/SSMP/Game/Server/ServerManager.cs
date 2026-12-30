@@ -1201,7 +1201,9 @@ internal abstract class ServerManager : IServerManager {
                     }
                     if (UpdateOrder.KeepsLatest(updateData.Type) && updateData.SenderId == existingData.SenderId &&
                         UpdateOrder.IsStale(updateData.Order, existingData.Order)) return;
-                    existingData.Packet = new Packet(updateData.Packet.ToArray());
+                    existingData.Packet = new Packet(updateData.Type == EntityComponentType.Health
+                        ? EnemyHealth.Keep(existingData.Packet.ToArray(), updateData.Packet.ToArray())
+                        : updateData.Packet.ToArray());
                     existingData.SenderId = updateData.SenderId;
                     existingData.Order = updateData.Order;
                 }

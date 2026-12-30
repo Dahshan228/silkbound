@@ -15,7 +15,7 @@ namespace BossRule;
 /// </summary>
 internal record CutsceneEntry(string Name, IReadOnlyList<string> Scenes, string Object, string Fsm,
     IReadOnlyList<string> Start, bool Follow, string? Release = null, IReadOnlyList<string>? Skip = null,
-    string? Cancel = null, bool KeepsHero = false, IReadOnlyList<string>? LeaveAt = null);
+    string? Cancel = null, bool KeepsHero = false, IReadOnlyList<string>? LeaveAt = null, bool Intro = false);
 
 internal static class CutsceneCatalog {
     public static List<CutsceneEntry> Load(string json) =>
@@ -30,7 +30,8 @@ internal static class CutsceneCatalog {
             e["skip"]?.Select(s => (string) s!).ToList() ?? new List<string>(),
             (string?) e["cancel"],
             (bool?) e["keeps_hero"] ?? false,
-            e["leave_at"]?.Select(s => (string) s!).ToList() ?? new List<string>())).ToList();
+            e["leave_at"]?.Select(s => (string) s!).ToList() ?? new List<string>(),
+            (bool?) e["intro"] ?? false)).ToList();
 
     /// <summary>The entries that play in a room.</summary>
     public static IEnumerable<CutsceneEntry> InRoom(IEnumerable<CutsceneEntry> entries, string scene) =>

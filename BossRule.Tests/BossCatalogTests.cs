@@ -326,4 +326,17 @@ public class BossCatalogTests {
         Assert.Equal(("Boss Scene", "Control", "End"), (end!.Object, end.Fsm, end.State));
         Assert.Equal(["Init"], end.From);
     }
+
+    // (0.3.54) her intro is her start: held later, at her own first step, it had already played to the first one in, and
+    // held the friend who landed after them while she fought (Nexus, 2026-12-30)
+    [Fact]
+    public void Lost_Laces_intro_itself_is_held_the_first_and_the_later_one() {
+        var lace = BossCatalog.Load(File.ReadAllText(Path.Combine("..", "..", "..", "..", "BossRule", "bosses.json"))).Single(b => b.Flag == "silkbound:lostLace");
+        Assert.Equal("Boss Control/Intro Control", lace.Start.Object);
+        Assert.True(lace.Start.StartsOn("Idle", "ENTER"));
+        Assert.True(lace.Start.StartsOn("Encountered", "HORNET ENTERED"));
+        var intro = CutsceneCatalog.Load(File.ReadAllText(Path.Combine("..", "..", "..", "..", "BossRule", "cutscenes.json"))).Single(c => c.Name == "lost_lace_intro");
+        Assert.True(intro.Intro);
+        Assert.Equal(["Scene Setup", "Lace Re-emerge"], intro.Start);
+    }
 }

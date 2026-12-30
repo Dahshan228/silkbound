@@ -28,6 +28,8 @@ internal class BossRuleClientAddon : ClientAddon {
     private float _nextReadyLook;
     private string? _readySent;
     private System.Action<string>? _sendReady;
+    private IClientManager? _clientManager;
+    private System.Action<FightStarted>? _join;
 
     public BossRuleClientAddon(IReadOnlyList<BossEntry> bosses, IReadOnlyList<CutsceneEntry> cutscenes) {
         _bosses = bosses;
@@ -68,7 +70,8 @@ internal class BossRuleClientAddon : ClientAddon {
             _spectate.Forget(player.Id);
         };
         receiver.RegisterPacketHandler<FightStarted>(BossPacketId.FightStarted, packet => {
-            _spectate.OnFightStarted(packet);
+            if (!_spectate.OnFightStarted(packet)) return;
+            _late = packet.Late ? packet : null;
             _gate?.FollowStart(packet.Scene, packet.Flag);
         });
         receiver.RegisterPacketHandler<BossReady>(BossPacketId.BossReady, packet => {
@@ -83,6 +86,12 @@ internal class BossRuleClientAddon : ClientAddon {
         };
         clientApi.ClientManager.PlayerLeaveSceneEvent += player => StartGate.Loaded.Forget(player.Id);
         clientApi.ClientManager.PlayerDisconnectEvent += player => StartGate.Loaded.Forget(player.Id);
+        _clientManager = clientApi.ClientManager;
+        _join = joined => sender.SendSingleData(BossPacketId.FightStarted, joined);
+        CrossSlash.Send = name => {
+            var scene = GameManager.SilentInstance?.sceneName;
+            if (_connected && scene != null) sender.SendCollectionData(BossPacketId.ArenaFollow, new ArenaFollow { Scene = scene, Flag = "", State = CrossSlash.Prefix + name });
+        };
         _sendReady = scene => sender.SendSingleData(BossPacketId.BossReady, new BossReady { Scene = scene });
         receiver.RegisterPacketHandler<Outcome>(BossPacketId.Outcome, packet => {
             _spectate.OnOutcome(packet);
@@ -162,6 +171,12 @@ internal class BossRuleClientAddon : ClientAddon {
             // another player's hero was caught by a boss's multi-hitter there: the scene host's game sends its connect
             if (packet.State.StartsWith(MultiHits.Prefix)) {
                 MultiHits.Received(packet.State.Substring(MultiHits.Prefix.Length));
+                return;
+            }
+
+            // Lost Lace caught another player's hero: the scene host's, who runs her, goes for them
+            if (packet.State.StartsWith(CrossSlash.Prefix)) {
+                CrossSlash.Received(packet.State.Substring(CrossSlash.Prefix.Length));
                 return;
             }
 
@@ -409,6 +424,8 @@ internal class BossRuleClientAddon : ClientAddon {
         SceneManager.activeSceneChanged += (_, next) => {
             _gate.Disarm();
             LavaClimb.Reset();
+            StartGate.NewRoom();
+            _late = null;
             _rebind.OnSceneChanged();
             _spectate.OnSceneChanged(next.name);
             TeammateIndicators.Clear();
@@ -457,6 +474,9 @@ internal class BossRuleClientAddon : ClientAddon {
             SayReady();
         }
 
+        StartGate.LookArrived();
+        if (_connected) JoinLate();
+        CrossSlash.Tick();
         _gate.Tick();
         _follower!.Tick();
         if (_connected) _cutscenes!.Tick();
@@ -519,11 +539,24 @@ internal class BossRuleClientAddon : ClientAddon {
     /// in the room, so the game that runs the boss can hold the fight's start for it.
     /// </summary>
     private void SayReady() {
-        if (StartGate.Armed?.Entry is not { } entry || _readySent == entry.Scene) return;
+        if (StartGate.Armed?.Entry is not { } entry || _readySent == entry.Scene || !StartGate.Arrived) return;
         if (!entry.Boss.Split('|').All(body => SceneObjects.Named(body).Any())) return;
         _readySent = entry.Scene;
         _sendReady?.Invoke(entry.Scene);
         Debug.Log($"[BossRule] This game has {entry.Boss} ({entry.Flag}): told the room");
+    }
+
+    // (0.3.54) the running fight this game's player came late to, until they are in its arena
+    private FightStarted? _late;
+
+    /// <summary>(0.3.54) Once in the arena of a fight that was on before they came, this game's player fights in it too.</summary>
+    private void JoinLate() {
+        if (_late is not { } late || !StartGate.Arrived || HeroController.SilentInstance == null) return;
+        var entry = _bosses.FirstOrDefault(e => e.Scene == late.Scene && e.Flag == late.Flag);
+        if (entry != null && !Presence.Collect(entry, _clientManager!, Presence.AreaColliders(entry)).Any(p => p.Id == Presence.LocalId && p.InArea)) return;
+        _late = null;
+        _join?.Invoke(new FightStarted { Scene = late.Scene, Flag = late.Flag, Late = true });
+        Debug.Log($"[BossRule] In the fight in {late.Scene}, which was on before");
     }
 
     private void TryArm() {

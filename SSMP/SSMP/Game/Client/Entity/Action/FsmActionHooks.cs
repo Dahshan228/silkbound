@@ -180,7 +180,14 @@ internal static class FsmActionHooks {
         /// </summary>
         /// <param name="fsmStateAction">The instance on which the hook triggered.</param>
         public void InvokeEvent(FsmStateAction fsmStateAction) {
-            HookEvent?.Invoke(fsmStateAction);
+            // (0.3.54) what fails while an action is read for the other games stays here: thrown on, it ended the enemy's
+            // own state in the middle, and the rest of its step (coming out again, letting a hero go) never ran
+            try {
+                HookEvent?.Invoke(fsmStateAction);
+            } catch (Exception e) {
+                Logger.Error($"Action not told: {fsmStateAction.GetType().Name} in {fsmStateAction.State?.Name} of " +
+                             $"{fsmStateAction.Fsm?.GameObjectName}:\n{e.GetBaseException()}");
+            }
         }
 
         /// <summary>

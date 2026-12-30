@@ -55,4 +55,21 @@ public class FightRoomsTests {
         rooms.BossDefeated("Ant_19");
         Assert.Empty(rooms.Watchers("Ant_19"));
     }
+
+    // (0.3.54) Lost Lace, 2026-12-30: a friend who dived in after the start was in no fight, and died for good in it
+    [Fact]
+    public void One_who_comes_into_a_running_fight_fights_in_it() {
+        var rooms = new FightRooms();
+        Assert.Null(rooms.Running("Abyss_Cocoon", 2));
+        rooms.Start("Abyss_Cocoon", "silkbound:lostLace", new ushort[] { 1, 3 });
+        rooms.Downed("Abyss_Cocoon", 3);
+        Assert.Null(rooms.Running("Abyss_Cocoon", 1));   // already in it
+        Assert.Null(rooms.Running("Abyss_Cocoon", 3));
+        var running = rooms.Running("Abyss_Cocoon", 2)!.Value;
+        Assert.Equal(("silkbound:lostLace", 1, 3), (running.Flag, Assert.Single(running.Fighters), Assert.Single(running.Watchers)));
+        Assert.Equal(new ushort[] { 1, 2 }, rooms.Joined("Abyss_Cocoon", 2)!.Value.Fighters);
+        Assert.Equal(OutcomeKind.Watch, rooms.Downed("Abyss_Cocoon", 1)!.Kind);   // the late one fights on
+        Assert.Equal(OutcomeKind.Wiped, rooms.Downed("Abyss_Cocoon", 2)!.Kind);
+        Assert.Null(rooms.Joined("Abyss_Cocoon", 2));
+    }
 }

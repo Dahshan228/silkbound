@@ -308,13 +308,38 @@ internal class BossRuleServerAddon : ServerAddon {
             Left(player.Id, player.CurrentScene);
             // (Rebind) the room's downs, for the one who came in (the others had them as they happened)
             Send(_rebinds.DownsFor(player.CurrentScene), player.Id);
+            TellLate(player.Id, player.CurrentScene);
         };
         serverApi.ServerManager.PlayerDisconnectEvent += player => Left(player.Id);
 
         Logger.Info("BossRule server add-on registered");
     }
 
+    /// <summary>
+    /// (0.3.54) A player who comes into a room whose fight is on (they left, were dropped, or joined just now) learned
+    /// nothing of it: their game played the boss's intro to them in the middle of it, and going down they died alone.
+    /// </summary>
+    private void TellLate(ushort id, string scene) {
+        if (_fights.Running(scene, id) is not var (flag, fighters, watchers)) return;
+        _sender!.SendSingleData(BossPacketId.FightStarted, new FightStarted {
+            Scene = scene, Flag = flag, Fighters = fighters, Self = id, Late = true
+        }, id);
+        if (watchers.Length == 0) return;
+        _sender.SendSingleData(BossPacketId.Outcome, new Outcome { Scene = scene, Kind = (byte) OutcomeKind.Watch, Players = watchers }, id);
+    }
+
     private void OnFightStarted(ushort id, FightStarted packet) {
+        if (packet.Late) {
+            if (_fights.Joined(packet.Scene, id) is not var (flag, all)) return;
+            foreach (var player in InRoom(packet.Scene)) {
+                _sender!.SendSingleData(BossPacketId.FightStarted, new FightStarted {
+                    Scene = packet.Scene, Flag = flag, Fighters = all, Self = player, Late = true
+                }, player);
+            }
+
+            return;
+        }
+
         var fighters = packet.Fighters.ToList();
         if (packet.SenderFights) fighters.Add(id);
         // A fight already on in that room stays as it is (a new scene host's game may report its start again)

@@ -3,6 +3,24 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.54
+
+- **The final boss can be fought together, however you arrive.** Lost Lace's intro waits until everyone has landed in her
+  arena. A friend who dived in later than you got an intro of their own and stood frozen in it while she already fought.
+  Someone who comes back in the middle of the fight can move at once, too (thank you flicker1986).
+- **Her cross slash lets a caught friend go.** Only the host's Hornet came back from it: a friend it caught stayed invisible
+  and could not move until they closed the game. Now it plays out on whoever she caught, and she comes out over them.
+- **Who comes into a running boss fight is in it.** They now go down and watch, or can be freed, as everyone else in the
+  fight. Before, they died alone, as if there were no fight.
+- **The Blue Whale waits for everyone.** Her fight could start while a friend was still on the way: anywhere in the room
+  counted as in her water.
+- **A boss no longer stops in the middle of a move.** When the mod failed to read one of a boss's actions for the other
+  players, the rest of that move was lost in the host's game as well.
+- **A boss has the same health for one who comes back.** When two players hit it in the same moment, only one of the hits was
+  remembered for whoever came into the room later.
+
+Everyone needs the same version to play together.
+
 ## 0.3.53
 
 - **Both of you can hand in your catch at the Salt Manor at once.** When two players talked to Scratch together and one

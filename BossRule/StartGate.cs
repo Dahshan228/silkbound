@@ -218,6 +218,18 @@ internal sealed class StartGate {
         if (_entry?.Scene == scene) Disarm();
     }
 
+    /// <summary>
+    /// (0.3.54) Whether this game's hero has been able to move since the room came up. Before it a room still brings them
+    /// in (the fall into Lost Lace's arena takes 5 s): a fight that started then left them in its intro, held, or in
+    /// both at once.
+    /// </summary>
+    public static bool Arrived { get; private set; }
+
+    public static void LookArrived() =>
+        Arrived |= HeroController.SilentInstance is { acceptingInput: true, cState.transitioning: false };
+
+    public static void NewRoom() => Arrived = false;
+
     private float _nextFind;
 
     /// <summary>
@@ -233,7 +245,7 @@ internal sealed class StartGate {
     // The start packet can arrive before this player crosses the arena trigger or its FSM reaches a start state.
     // Keep the notification until we can apply it, so the local gate stays open and the fight can still start here.
     private void TryFollowStart() {
-        if (LocalOutside()) return;
+        if (LocalOutside() || !Arrived) return;
 
         // every frame until the start goes through: the room is searched four times a second
         if (Time.unscaledTime >= _nextFind) {
@@ -509,11 +521,26 @@ internal sealed class StartGate {
     }
 
     /// <summary>
+    /// (0.3.54) A friend's cutscene moves this game's start on by itself (Lost Lace's intro is her start): that is the
+    /// start, not only a scene, or the game that runs her never gave her the health of two.
+    /// </summary>
+    public static void Followed(PlayMakerFSM fsm) {
+        if (Armed is { _entry: not null } gate && gate._fsm == fsm && gate._states.Contains(fsm.ActiveStateName)) gate.Started(byFriend: true);
+    }
+
+    /// <summary>
     /// The fight is on; nothing more to hold.
     /// </summary>
-    private void Started() {
+    /// <param name="byFriend">(0.3.54) A friend's game made the start, once everyone was in: whoever is in the room counts,
+    /// also one whose hero this game still shows as hidden (the friend who just landed, whose health she then lacked).</param>
+    private void Started(bool byFriend = false) {
         var entry = _entry!;
         var presence = Presence.Collect(entry, _client, _area);
+        if (byFriend) {
+            var here = new HashSet<ushort>(_client.Players.Where(p => p.IsInLocalScene).Select(p => p.Id)) { Presence.LocalId };
+            presence = presence.Select(p => p with { InArea = p.InArea || here.Contains(p.Id) }).ToList();
+        }
+
         Debug.Log($"[BossRule] The fight with {entry.Boss} ({entry.Flag}) starts");
         Disarm();
         // The other games only let their own arena go; the boss and the server follow the scene host's game

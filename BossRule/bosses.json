@@ -1316,10 +1316,10 @@
   "boss": "Lost Lace Boss",
   "start": {
    "kind": "fsm",
-   "object": "Lost Lace Boss",
+   "object": "Boss Control/Intro Control",
    "fsm": "Control",
-   "state": "Dormant",
-   "event": "START"
+   "state": "Idle|Encountered",
+   "event": "ENTER|HORNET ENTERED"
   },
   "area": {
    "kind": "room"
@@ -1766,7 +1766,7 @@
   },
   "area": {
    "kind": "trigger",
-   "object": "Boss Scene"
+   "object": "Boss Scene/Start Range"
   },
   "needs": {},
   "hp": 950,

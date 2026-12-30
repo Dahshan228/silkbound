@@ -270,6 +270,8 @@ internal class FightStarted : BossPacket {
     public ushort[] Fighters = [];
     public bool SenderFights;
     public ushort Self;
+    /// <summary>(0.3.54) The fight was on already when this player came in; from their game: they are in it now.</summary>
+    public bool Late;
 
     public override void WriteData(IPacket packet) {
         packet.Write(Scene);
@@ -277,6 +279,7 @@ internal class FightStarted : BossPacket {
         WriteIds(packet, Fighters);
         packet.Write(SenderFights);
         packet.Write(Self);
+        packet.Write(Late);
     }
 
     public override void ReadData(IPacket packet) {
@@ -285,6 +288,7 @@ internal class FightStarted : BossPacket {
         Fighters = ReadIds(packet);
         SenderFights = packet.ReadBool();
         Self = packet.ReadUShort();
+        Late = packet.ReadBool();
     }
 }
 

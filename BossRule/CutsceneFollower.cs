@@ -64,6 +64,10 @@ internal sealed class CutsceneFollower {
             }
         }
 
+        foreach (var w in _watched) {
+            if (w.Fsm != null && w.Run is { Started: true, Leads: true } && Late(w)) Hurry(w.Fsm, w.Entry);
+        }
+
         // a room's look for its cutscene FSMs reads every FSM loaded: at most twice a second until all are found; an
         // enemy's copy (made after the room loads, again after a takeover) is looked for on after that
         if (Time.unscaledTime < _nextFind || _watched.Count == 0) return;
@@ -86,13 +90,27 @@ internal sealed class CutsceneFollower {
         }
     }
 
+    /// <summary>
+    /// (0.3.54) A boss's intro in the game of a player who came into her running fight: it is over for the others, and
+    /// she fights. It held this player for a quarter of a minute while she hit them, and told the others to start it over.
+    /// </summary>
+    private static bool Late(Watched w) => w.Entry.Intro && Spectate.CameLate;
+
+    /// <summary>One step of such an intro each frame: every state still does what it does as it is entered (the lights, the
+    /// camera, the hero given back at its end), and waits for nothing.</summary>
+    private static void Hurry(PlayMakerFSM fsm, CutsceneEntry entry) {
+        if (fsm.Fsm.ActiveState?.Transitions.FirstOrDefault() is not { } next) return;
+        fsm.SendEvent(next.EventName);
+        if (fsm.ActiveStateName == entry.Release) Debug.Log($"[BossRule] The intro {entry.Name} rushed past: its fight was on before");
+    }
+
     private void Hook(Watched w, PlayMakerFSM fsm) {
         Action<FsmState> handler = state => {
             // (0.3.27) a bind, parry or Needolin this game's player pressed: the others take the same step
             if (!_following && w.Run.Started && PressLeft(fsm) is { } from) {
                 _send(_scene!, w.Entry.Name, CutscenePress.Encode(from, state.Name), 0);
             }
-            if (w.Run.Entered(state.Name, _following)) _send(_scene!, w.Entry.Name, state.Name, w.Run.Sent);
+            if (w.Run.Entered(state.Name, _following) && !Late(w)) _send(_scene!, w.Entry.Name, state.Name, w.Run.Sent);
             // a following game, or one that does not run the room's boss (whose own start would give it back)
             // (a crest cancelled by a hit on its setter at the stab ends at Cancel, giving only the setter back)
             var ends = state.Name == w.Entry.Release || state.Name == w.Entry.Cancel;
@@ -241,6 +259,7 @@ internal sealed class CutsceneFollower {
         var keepsHero = entry?.KeepsHero == true;  // a ride is its rider's: this game's hero stays its player's
         _following = true;
         try {
+            StartGate.Followed(fsm);
             // the setter's own walk up to it (a shrine's interaction) took that hero's control before the start: this
             // game's hero stops with it; the cutscene's end gives both back (the shrine's Set Finished)
             if (starting && !keepsHero && HeroController.SilentInstance is { } hero) hero.RelinquishControl();

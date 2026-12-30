@@ -807,6 +807,9 @@ internal class EntityManager {
     /// <param name="details">The entity spawn details containing how the entity was spawned.</param>
     /// <returns>Whether an entity was registered from this spawn.</returns>
     private bool OnGameObjectSpawned(EntitySpawnDetails details) {
+        // (0.3.54) an action that keeps nothing of what it spawned (Lost Lace's slam): no entity to look for
+        if (details.GameObject == null) return false;
+
         if (_entities.Values.Any(e => e.Object.Host == details.GameObject)) {
             Logger.Debug("Spawned object was already a registered entity");
             return true;

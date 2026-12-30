@@ -10,6 +10,7 @@
     <!-- SSMP's Unity-free files, compiled here without the game. -->
     <ItemGroup>
         <Compile Include="..\SSMP\Game\Server\Save\FirstJoinSave.cs" Link="Linked\FirstJoinSave.cs"/>
+        <Compile Include="..\SSMP\Game\Server\EnemyHealth.cs" Link="Linked\EnemyHealth.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\SaveKind.cs" Link="Linked\SaveKind.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\OwnSave.cs" Link="Linked\OwnSave.cs"/>
         <Compile Include="..\SSMP\Game\Client\Save\SaveSyncRules.cs" Link="Linked\SaveSyncRules.cs"/>

@@ -30,6 +30,9 @@ internal sealed class Spectate {
     /// <summary>(Rebind) Whether a player (by id) watches this game's boss fight.</summary>
     public static bool IsWatching(ushort id) => Instance?._watchers.Contains(id) == true;
 
+    /// <summary>(0.3.54) Whether the fight in this room was on already when this game's player came in.</summary>
+    public static bool CameLate { get; private set; }
+
     private static bool _bypass;
 
     /// <summary>
@@ -62,17 +65,25 @@ internal sealed class Spectate {
         Instance = this;
     }
 
-    public void OnFightStarted(FightStarted packet) {
+    /// <returns>Whether this game learns of the fight now, not only of someone who came into it late.</returns>
+    public bool OnFightStarted(FightStarted packet) {
+        if (packet.Late && _scene == packet.Scene) {
+            _fighters.UnionWith(packet.Fighters);
+            return false;
+        }
+
         _scene = packet.Scene;
         // Any of the room's boss flags turning true is the win, should the scene host have held another entry's start
         _flags = _bosses.Where(e => e.Scene == packet.Scene).Select(e => e.Flag).Append(packet.Flag).Distinct().ToList();
         _beaten = new HashSet<string>(_flags.Where(Beaten));
         _won = _bosses.FirstOrDefault(e => e.Scene == packet.Scene && e.Flag == packet.Flag)?.Won;
         _self = packet.Self;
+        CameLate = packet.Late;
         _fighters = new HashSet<ushort>(packet.Fighters);
         _watchers.Clear();
         Rebind.Instance?.FightStarted();
-        Debug.Log($"[BossRule] The fight in {packet.Scene} is on: {_fighters.Count} fighting");
+        Debug.Log($"[BossRule] The fight in {packet.Scene} is on: {_fighters.Count} fighting{(packet.Late ? ", before this player came" : "")}");
+        return true;
     }
 
     public void OnOutcome(Outcome packet) {
@@ -116,6 +127,7 @@ internal sealed class Spectate {
 
     /// <summary>The local player changed scenes: fight tracking from the previous room no longer applies.</summary>
     public void OnSceneChanged(string scene) {
+        CameLate = false;
         if (_scene == null || _scene == scene) return;
         foreach (var id in _watchers.Where(id => id != _self).ToList()) SetShown(_client, id, true);
         var wasWatching = _watching;

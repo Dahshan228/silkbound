@@ -81,6 +81,14 @@ internal sealed class FightTracker {
             : End(OutcomeKind.Wiped, _watchers.ToList());
     }
 
+    /// <summary>(0.3.54) A player came into the running fight: going down, they watch as the others do.</summary>
+    public void Joined(ushort id) {
+        if (Active && !_watchers.Contains(id)) _up.Add(id);
+    }
+
+    /// <summary>Those who fight now.</summary>
+    public IReadOnlyCollection<ushort> Fighters => _up;
+
     /// <summary>
     /// A player left the room or the game. Once nobody fights, the watchers die normally.
     /// </summary>
@@ -128,6 +136,27 @@ internal sealed class FightRooms {
 
     public FightOutcome? Downed(string scene, ushort id) {
         lock (_fights) return Fight(scene)?.Downed(id);
+    }
+
+    /// <summary>(0.3.54) A player is in a room's running fight they came late to: everyone who fights there now, or null.</summary>
+    public (string Flag, ushort[] Fighters)? Joined(string scene, ushort id) {
+        lock (_fights) {
+            if (Fight(scene) is not { } fight) return null;
+            fight.Joined(id);
+            return (fight.Flag, fight.Fighters.ToArray());
+        }
+    }
+
+    /// <summary>
+    /// (0.3.54) The fight running in a room as someone comes in who has no part in it yet (null without one): its flag,
+    /// who fights and who watches.
+    /// </summary>
+    public (string Flag, ushort[] Fighters, ushort[] Watchers)? Running(string scene, ushort id) {
+        lock (_fights) {
+            return Fight(scene) is { } fight && !fight.Fighters.Contains(id) && !fight.Watchers.Contains(id)
+                ? (fight.Flag, fight.Fighters.ToArray(), fight.Watchers.ToArray())
+                : null;
+        }
     }
 
     public FightOutcome? BossDefeated(string scene) {
