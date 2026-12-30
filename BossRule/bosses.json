@@ -370,12 +370,16 @@
   "gate": "top1",
   "boss": "Crawfather",
   "start": {
-   "kind": "battleScene",
-   "object": "Battle Scene"
+   "kind": "fsm",
+   "object": "Battle Start",
+   "fsm": "Battle Start",
+   "state": "Idle",
+   "event": "ENTER"
   },
   "area": {
-   "kind": "trigger",
-   "object": "Battle Scene"
+   "kind": "box",
+   "object": "Battle Scene",
+   "box": [20, 50.5, 11, 29.5]
   },
   "needs": {},
   "hp": 1300,
@@ -1444,8 +1448,8 @@
    "event": "ENTER"
   },
   "area": {
-   "kind": "trigger",
-   "object": "Centipede Control"
+   "kind": "box",
+   "box": [123, 156, -2, 30]
   },
   "needs": {},
   "hp": 400,
@@ -1681,8 +1685,9 @@
    "event": "INTERACT"
   },
   "area": {
-   "kind": "trigger",
-   "object": "Battle Scene"
+   "kind": "box",
+   "object": "Battle Scene",
+   "box": [150, 189, 48, 78]
   },
   "needs": {
    "encounteredKelpPirateCrew": false
@@ -1720,8 +1725,9 @@
    "event": "REFIGHT"
   },
   "area": {
-   "kind": "trigger",
-   "object": "Battle Scene"
+   "kind": "box",
+   "object": "Battle Scene",
+   "box": [150, 189, 48, 78]
   },
   "needs": {
    "encounteredKelpPirateCrew": true

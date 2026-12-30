@@ -224,6 +224,13 @@ internal sealed class Spectate {
         yield break;
     }
 
+    /// <summary>
+    /// (0.3.53) Prefix on <c>HeroController.DoSpecialDamage</c> (the sea's salt, frost, burns), which asks nobody whether
+    /// the hero is out of play: a downed player still in the salt was killed again every frame until a friend came, with the
+    /// sound of a hit each time, and each was told to the others as a death. The friend's game stood still from it.
+    /// </summary>
+    public static bool SpecialDamagePrefix() => !(Watching || Rebind.IsDown || LavaClimb.IsOut);
+
     private void StartWatching(HeroController hero) {
         _watching = true;
         _watchers.Add(_self);
@@ -296,6 +303,7 @@ internal sealed class Spectate {
 
     /// <summary>The hero back in play after <see cref="Hold"/>.</summary>
     internal static void Release(HeroController hero, IClientManager client) {
+        hero.saltAmount = 0f; // (0.3.53) full of salt they died again at once
         hero.Body.bodyType = RigidbodyType2D.Dynamic;
         hero.AffectedByGravity(true);
         HeroBox.Inactive = false;

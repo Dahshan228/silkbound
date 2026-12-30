@@ -757,6 +757,22 @@ internal class SaveManager {
                 };
             }
 
+            // (0.3.53) a plate another player pressed goes down here as under a hero, and tells its room (Clover_18's shrines)
+            var plate = itemObject.GetComponent<PersistentPressurePlate>();
+            if (plate) {
+                getCurrentBoolFunc = persistentBoolItem.GetCurrentValue;
+                setCurrentBoolAction = value => {
+                    var action = plate.isActiveAndEnabled
+                        ? PersistentApply.ForLever(value, PlateHit.IsDown(plate))
+                        : LeverArrival.Load;
+                    if (action == LeverArrival.Hit) {
+                        PlateHit.Play(plate);
+                    } else if (action == LeverArrival.Load) {
+                        persistentBoolItem.PreSetup();
+                    }
+                };
+            }
+
             // Any other saved object (pickups, levers, ...): read it as the game does, and apply an arriving value
             // through the game's own loading, from the value stored in SceneData
             if (getCurrentBoolFunc == null || setCurrentBoolAction == null) {
@@ -789,12 +805,15 @@ internal class SaveManager {
             // sequence started, loaded it open mid-way (0.3.21, Bone_04's Bone Gate)
             var openingLever = LeverHit.LeverOf(itemObject);
             var openingPlain = LeverHit.PlainLeverOf(itemObject);
-            if (openingLever || openingPlain) {
+            var openingPlate = PlateHit.PlateOf(itemObject);
+            if (openingLever || openingPlain || openingPlate) {
                 var load = setCurrentBoolAction;
                 setCurrentBoolAction = value => {
                     var leverOn = openingLever
                         ? LeverHit.IsActivated(openingLever!)
-                        : openingPlain && LeverHit.IsActivated(openingPlain!);
+                        : openingPlain
+                            ? LeverHit.IsActivated(openingPlain!)
+                            : openingPlate && PlateHit.IsDown(openingPlate!);
                     if (!PersistentApply.LeftToItsLever(value, leverOn)) {
                         load(value);
                     }

@@ -8,6 +8,7 @@ namespace SSMP.Game.Client.Save;
 // A guest's own tool choices. Slot ownership travels separately in ToolEquips/ExtraToolEquips.
 internal static class CrestLoadout {
     public const string Field = "SilkboundGuestCrestLoadout";
+    private const string Extra = "extra/";
 
     public static string Read(PlayerData pd) {
         var equipped = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -19,7 +20,7 @@ internal static class CrestLoadout {
             }
         }
         foreach (var (id, slot) in pd.ExtraToolEquips.Enumerate()) {
-            if (!string.IsNullOrEmpty(slot.EquippedTool)) equipped["extra/" + id] = slot.EquippedTool;
+            if (!string.IsNullOrEmpty(slot.EquippedTool)) equipped[Extra + id] = slot.EquippedTool;
         }
         return JsonConvert.SerializeObject(equipped);
     }
@@ -55,11 +56,14 @@ internal static class CrestLoadout {
             }
             pd.ToolEquips.SetData(name, crest);
         }
-        foreach (var entry in pd.ExtraToolEquips.Enumerate().ToArray()) {
-            var slot = entry.Value;
-            equipped.TryGetValue("extra/" + entry.Key, out var tool);
+        // (0.3.53) the Vesticrest's slots likewise: the game makes one when a tool goes into it, so a fresh game rejoining
+        // has none, and its tools there were lost
+        foreach (var id in equipped.Keys.Where(k => k.StartsWith(Extra, StringComparison.Ordinal)).Select(k => k.Substring(Extra.Length))
+                     .Union(pd.ExtraToolEquips.Enumerate().Select(e => e.Key)).ToArray()) {
+            var slot = pd.ExtraToolEquips.GetData(id);
+            equipped.TryGetValue(Extra + id, out var tool);
             slot.EquippedTool = tool;
-            pd.ExtraToolEquips.SetData(entry.Key, slot);
+            pd.ExtraToolEquips.SetData(id, slot);
         }
         ToolItemManager.IncrementVersion();
     }

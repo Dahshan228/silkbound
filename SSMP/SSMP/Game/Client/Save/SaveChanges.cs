@@ -36,6 +36,18 @@ internal class SaveChanges {
             } else {
                 EventRegister.SendEvent("SPOOL MAX UP");
             }
+        },
+        // (0.3.53) Clover_18: the lake's memory orbs come out where the needle was played only, the others read this value as
+        // their room loads, and nobody can leave to load it again. The altar has done its work here too
+        ["summonedLakeOrbs"] = (_, _) => {
+            if (!PlayerData.instance.GetBool("summonedLakeOrbs")) return;
+            foreach (var orbs in UnityEngine.Object.FindObjectsByType<MemoryOrbGroup>(FindObjectsSortMode.None)) {
+                if (orbs.gameObject.scene.name == "Clover_18") orbs.Reappear();
+            }
+
+            foreach (var altar in UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
+                if (altar.FsmName == "Sequence" && altar.name == "Plinth Inspect" && altar.ActiveStateName == "Lock Inspect Idle") altar.SendEvent("CANCEL");
+            }
         }
     };
 

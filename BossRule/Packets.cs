@@ -36,7 +36,8 @@ internal enum BossPacketId {
     SessionSeed,
     StartAsked,
     PlayerPing,
-    Lava
+    Lava,
+    Achievement
 }
 
 internal abstract class BossPacket : IPacketData {
@@ -92,6 +93,8 @@ internal abstract class BossPacket : IPacketData {
         BossPacketId.PlayerPing => new PacketDataCollection<PlayerPing>(),
         // (0.3.47) a collection: two players can fall into the lava in one frame
         BossPacketId.Lava => new PacketDataCollection<LavaNews>(),
+        // (0.3.53) a collection: a room change awards all that waited for it in one frame
+        BossPacketId.Achievement => new PacketDataCollection<AchievementEarned>(),
         _ => new Outcome()
     };
 
@@ -892,4 +895,13 @@ internal class LavaNews : BossPacket {
         Player = packet.ReadUShort();
         Y = packet.ReadFloat();
     }
+}
+
+/// <summary>(0.3.53) An achievement a player earned (<see cref="SharedAchievements"/>): to the server, and on to every other player.</summary>
+internal class AchievementEarned : BossPacket {
+    public string Key = "";
+
+    public override void WriteData(IPacket packet) => packet.Write(Key);
+
+    public override void ReadData(IPacket packet) => Key = packet.ReadString();
 }

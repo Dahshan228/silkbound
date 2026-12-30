@@ -114,11 +114,16 @@ internal class LoopingEffectsComponent : EntityComponent {
     private static bool IsOn(ParticleSystem? effect) => effect != null && effect.gameObject.activeInHierarchy && effect.isEmitting;
 
     // its children are effects of their own here
-    private static void Set(ParticleSystem? effect, bool on) {
+    private void Set(ParticleSystem? effect, bool on) {
         if (effect == null || !effect.gameObject.activeInHierarchy || effect.isEmitting == on) return;
+        // (0.3.53) one a death stopped and left behind in the room stays off: the last word before the death was "on", and
+        // the Court of Craws rained feathers in the friend's game wherever a craw had died
+        if (on && !IsPartOf(effect, GameObject.Host) && !IsPartOf(effect, GameObject.Client)) return;
         if (on) effect.Play(false);
         else effect.Stop(false, ParticleSystemStopBehavior.StopEmitting);
     }
+
+    private static bool IsPartOf(ParticleSystem effect, GameObject? enemy) => enemy != null && effect.transform.IsChildOf(enemy.transform);
 
     /// <inheritdoc />
     public override void Destroy() {

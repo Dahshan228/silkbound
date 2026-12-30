@@ -19,7 +19,7 @@ public class BossRulePlugin : BaseUnityPlugin {
     /// server refuses a friend whose version differs, since synced values travel as positions in a list built into
     /// the mod.
     /// </summary>
-    internal const string Version = "0.3.52";
+    internal const string Version = "0.3.53";
 
     private BossRuleClientAddon? _client;
 
@@ -91,6 +91,8 @@ public class BossRulePlugin : BaseUnityPlugin {
             postfix: new HarmonyMethod(typeof(DoorBells), nameof(DoorBells.StoppedPostfix)));
         harmony.Patch(AccessTools.Method(typeof(HeroController), "Die"),
             prefix: new HarmonyMethod(typeof(Spectate), nameof(Spectate.DiePrefix)));
+        harmony.Patch(AccessTools.Method(typeof(HeroController), "DoSpecialDamage"),
+            prefix: new HarmonyMethod(typeof(Spectate), nameof(Spectate.SpecialDamagePrefix)));
         harmony.Patch(AccessTools.Method(typeof(HeroController), "DieFromHazard"),
             prefix: new HarmonyMethod(typeof(LavaClimb), nameof(LavaClimb.HazardPrefix)));
         // (Rebind) a hazard's down sits on safe ground; a Bind at a downed friend's cocoon heals them, not the binder
@@ -107,6 +109,13 @@ public class BossRulePlugin : BaseUnityPlugin {
             prefix: new HarmonyMethod(typeof(Spectate), nameof(Spectate.LeavingPrefix)));
         harmony.Patch(AccessTools.Method(typeof(GameManager), nameof(GameManager.ReturnToMainMenu)),
             prefix: new HarmonyMethod(typeof(Spectate), nameof(Spectate.LeavingPrefix)));
+        harmony.Patch(AccessTools.Method(typeof(HutongGames.PlayMaker.Actions.RespondToCurrencyCounterEvents), "OnEnter"),
+            postfix: new HarmonyMethod(typeof(NothingPaid), nameof(NothingPaid.WaitPostfix)));
+        foreach (var award in new[] { nameof(AchievementHandler.AwardAchievementToPlayer), nameof(AchievementHandler.QueueAchievement) })
+            harmony.Patch(AccessTools.Method(typeof(AchievementHandler), award),
+                prefix: new HarmonyMethod(typeof(SharedAchievements), nameof(SharedAchievements.AwardPrefix)));
+        harmony.Patch(AccessTools.Method(typeof(AchievementHandler), nameof(AchievementHandler.QueueAchievementProgress)),
+            prefix: new HarmonyMethod(typeof(SharedAchievements), nameof(SharedAchievements.ProgressPrefix)));
         harmony.Patch(AccessTools.Method(typeof(CollectableItemPickup), nameof(CollectableItemPickup.SetItem)),
             postfix: new HarmonyMethod(typeof(DropShare), nameof(DropShare.SetItemPostfix)));
         harmony.Patch(AccessTools.Method(typeof(PersistentEnemyItemDrop), "DropItem"),

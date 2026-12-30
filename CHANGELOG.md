@@ -3,6 +3,31 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.53
+
+- **Both of you can hand in your catch at the Salt Manor at once.** When two players talked to Scratch together and one
+  handed the fish in first, the other was stuck there for good, without a map or a menu, and had to close the game (thank
+  you flicker1986).
+- **A friend's Vesticrest tools are kept.** The tools in its extra slots were gone each time a friend joined again; only
+  those in the crest itself came back.
+- **Everyone gets the achievements.** The game gives one only to the player who does the deed, so the others missed those of
+  the masks, spools, quests and maps you finish together. Each one now goes to every player who is connected at that
+  moment, on their own Steam or Xbox account.
+- **The sea's salt no longer stops the game.** A player the salt had killed, and whom a friend could still free, was killed
+  again every frame while they waited in their cocoon. Each time counted as a new death and was sent to the friend, whose
+  game soon stood still. Now they wait in peace, and come back with the salt washed off.
+- **The shrine lake in Verdania opens for both of you.** When one player stepped on the three shrines' plates, the other
+  still saw only the stone, not the altar that rises there, and the memory's orbs came out for the one who played at the
+  altar only. Nobody can leave that room, so you could both be stuck there (thank you flicker1986). A floor plate a friend
+  steps on, anywhere, now goes down in your game as if you had, and opens its gate the same way.
+- **Three fights wait for everyone.** The Court of Craws, the Bell Eater and the kelp pirate crew could start while a friend
+  was still on the way: anywhere in the room counted as in the arena. The court's trial now begins once everyone is
+  down there.
+- **Dead craws leave no feathers behind.** Wherever a craw had died, feathers went on falling for good in the game of the
+  player who had joined. The same goes for every enemy that leaves such an effect behind.
+
+Everyone needs the same version to play together.
+
 ## 0.3.52
 
 - **No more stutter once a second.** In every room, for everyone connected and a little even alone, the game hung for a

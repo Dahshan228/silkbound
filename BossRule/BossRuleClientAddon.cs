@@ -272,6 +272,7 @@ internal class BossRuleClientAddon : ClientAddon {
         receiver.RegisterPacketHandler<TollCoins>(BossPacketId.TollCoins, TollFollow.Received);
         receiver.RegisterPacketHandler<RoomSwitch>(BossPacketId.RoomSwitch, RoomSwitches.Received);
         receiver.RegisterPacketHandler<LavaNews>(BossPacketId.Lava, LavaClimb.Received);
+        receiver.RegisterPacketHandler<AchievementEarned>(BossPacketId.Achievement, SharedAchievements.Received);
         receiver.RegisterPacketHandler<SessionSeed>(BossPacketId.SessionSeed, s => {
             SharedRooms.Session = s.Seed;
             SharedSea.Received(s.Asked, s.Clock);
@@ -333,6 +334,7 @@ internal class BossRuleClientAddon : ClientAddon {
             DropShare.Send = (scene, id) => sender.SendSingleData(BossPacketId.DropTaken, new DropTaken { Scene = scene, Id = id });
             LavaClimb.Connect(clientApi.ClientManager);
             LavaClimb.SceneHost = () => clientApi.ClientManager.IsSceneHost;
+            SharedAchievements.Send = key => sender.SendCollectionData(BossPacketId.Achievement, new AchievementEarned { Key = key });
             LavaClimb.Send = news => sender.SendCollectionData(BossPacketId.Lava, news);
             RoomSwitches.Send = worked => sender.SendCollectionData(BossPacketId.RoomSwitch, worked);
             TollFollow.Send = (scene, machine, state) => sender.SendSingleData(BossPacketId.TollCoins, new TollCoins { Scene = scene, Machine = machine, State = state });
@@ -366,6 +368,7 @@ internal class BossRuleClientAddon : ClientAddon {
             RoomSwitches.Send = null;
             LavaClimb.Reset();
             LavaClimb.Send = null;
+            SharedAchievements.Send = null;
             SharedRooms.Session = null;
             SharedSea.Disconnect();
             SharedCoins.Send = null;

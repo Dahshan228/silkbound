@@ -246,7 +246,7 @@ public class BossCatalogTests {
         Assert.DoesNotContain(shipped, b => b.Won == null && b.Flag.StartsWith("silkbound:"));
     }
 
-    [Theory] // the room's far door, and the middle of the arena
+    [Theory] // the room's far door, and the middle of the arena (0.3.53: the last three named an object without a collider: the whole room)
     [InlineData("spinnerDefeated", 95, 9, 50, 8)]
     [InlineData("defeatedBellBeast", 200, 9, 86, 4)]
     [InlineData("defeatedLace1", 35, 4, 97, 8)]
@@ -256,6 +256,9 @@ public class BossCatalogTests {
     [InlineData("defeatedLaceTower", 82, 101, 59, 101)]
     [InlineData("defeatedFirstWeaver", 18, 10, 39, 9)]
     [InlineData("defeatedCoralKing", 55, 30, 55, 551)]
+    [InlineData("defeatedCrowCourt", 60, 71.6, 33, 21.6)]
+    [InlineData("defeatedKelpPirateCrew", 5, 8, 176, 52)]
+    [InlineData("silkbound:bellEater", 69, 8, 146, 8)]
     public void A_boss_whose_gates_shut_inside_its_room_waits_between_them(string flag, float doorX, float doorY, float x, float y) {
         var shipped = BossCatalog.Load(File.ReadAllText(Path.Combine("..", "..", "..", "..", "BossRule", "bosses.json")));
         var box = shipped.First(b => b.Flag == flag).Area.Box!.Value;
@@ -300,6 +303,7 @@ public class BossCatalogTests {
     [InlineData("defeatedFirstWeaver", false, "Shrine First Weaver", "INTERACT")]
     [InlineData("defeatedCloverDancers", false, "Green Prince Boss NPC", "ENTERED")]
     [InlineData("defeatedCoralKing", false, "Boss Scene", "ENTER")]
+    [InlineData("defeatedCrowCourt", false, "Battle Start", "ENTER")]
     [InlineData("defeatedAntTrapper", false, "Boss Scene", "ENTER")]
     [InlineData("defeatedBellBeast", false, "Thick Silk Vines Beast", "DESTROY")]
     [InlineData("defeatedBellBeast", true, "Return Battle", "ENTER")]
