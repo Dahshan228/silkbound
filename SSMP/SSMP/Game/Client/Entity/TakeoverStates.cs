@@ -36,6 +36,17 @@ internal static class TakeoverStates {
     public static TakeoverClip ClipFrom(bool stateStartedOne, bool loops, bool copyPlays) =>
         stateStartedOne ? TakeoverClip.Entered : !loops && copyPlays ? TakeoverClip.CopysFrame : TakeoverClip.CopysEnd;
 
+    /// <summary>(0.3.55) Whether a state with these steps waits on a clip an earlier state started.</summary>
+    public static bool WaitsForEarlierClip(IEnumerable<string> steps) {
+        var waits = false;
+        foreach (var step in steps) {
+            if (step.StartsWith("Tk2dPlay")) return false;
+            waits |= step.StartsWith("Tk2dWatchAnimationEvents");
+        }
+
+        return waits;
+    }
+
     /// <summary>Whether a log line is Unity refusing a coroutine on an inactive object.</summary>
     public static bool RefusedCoroutine(string message) =>
         message.StartsWith("Coroutine '") && message.Contains("' couldn't be started because ");

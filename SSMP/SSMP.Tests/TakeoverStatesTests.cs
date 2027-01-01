@@ -77,4 +77,14 @@ public class TakeoverStatesTests {
     [InlineData("StopWalkerV2", false)]
     [InlineData("SetCrawlerSpeed", null)]
     public void A_takeover_knows_what_sets_an_enemy_going(string action, bool? going) => Assert.Equal(going, TakeoverStates.SetsGoing(action));
+
+    // (0.3.55) the Trapper's Throw Anim End: shown falling (a clip with no end), it waited for the end of his throw's
+    [Theory]
+    [InlineData("Tk2dWatchAnimationEvents", true)]
+    [InlineData("DecelerateXY,Tk2dWatchAnimationEventsV2", true)]
+    [InlineData("Tk2dPlayAnimationWithEvents", false)]
+    [InlineData("Tk2dPlayAnimation,Tk2dWatchAnimationEvents", false)]   // a clip of its own
+    [InlineData("Wait", false)]
+    public void A_takeover_knows_a_state_that_waits_on_an_earlier_clip(string steps, bool waits) =>
+        Assert.Equal(waits, TakeoverStates.WaitsForEarlierClip(steps.Split(',')));
 }

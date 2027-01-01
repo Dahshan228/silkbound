@@ -888,6 +888,24 @@ internal class EntityHostFsmData : IPoolable {
         }
     }
 
+    /// <summary>(0.3.55) Brings what this tells up to date with what was told since; nothing more is added.</summary>
+    public void Refresh(EntityHostFsmData newer) {
+        if (Types.Contains(Type.State) && newer.Types.Contains(Type.State)) CurrentState = newer.CurrentState;
+        Each(Floats, newer.Floats);
+        Each(Ints, newer.Ints);
+        Each(Bools, newer.Bools);
+        Each(Strings, newer.Strings);
+        Each(Vec2s, newer.Vec2s);
+        Each(Vec3s, newer.Vec3s);
+        return;
+
+        static void Each<T>(Dictionary<byte, T> mine, Dictionary<byte, T> theirs) {
+            foreach (var index in new List<byte>(mine.Keys)) {
+                if (theirs.TryGetValue(index, out var value)) mine[index] = value;
+            }
+        }
+    }
+
     /// <summary>
     /// Merges the data from the given data class into the current one.
     /// </summary>

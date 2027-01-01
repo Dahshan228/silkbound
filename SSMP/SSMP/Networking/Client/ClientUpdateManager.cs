@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using SSMP.Animation;
 using SSMP.Game;
 using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Entity.Component;
 using SSMP.Game.Settings;
 using SSMP.Internals;
 using SSMP.Math;
@@ -287,6 +288,7 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     /// <param name="data">The entity network data to add.</param>
     public void AddEntityData(ushort entityId, EntityNetworkData data) {
         lock (Lock) {
+            if (data.Type == EntityComponentType.Runner) SayAgain(AddEntityHostFsmData, AddEntityData, entityId);
             var entityUpdate =
                 FindOrCreateEntityUpdate<ReliableEntityUpdate>(entityId, ServerUpdatePacketId.ReliableEntityUpdate);
             entityUpdate.UpdateTypes.Add(EntityUpdateType.Data);
@@ -305,6 +307,7 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
             var entityUpdate =
                 FindOrCreateEntityUpdate<ReliableEntityUpdate>(entityId, ServerUpdatePacketId.ReliableEntityUpdate);
             entityUpdate.UpdateTypes.Add(EntityUpdateType.HostFsm);
+            NoteMoves(entityId, fsmIndex, data);
 
             if (entityUpdate.HostFsmData.TryGetValue(fsmIndex, out var existingData)) {
                 existingData.MergeData(data);
@@ -358,6 +361,7 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
         var leaveSceneData = new ServerPlayerLeaveScene { SceneName = sceneName };
 
         lock (Lock) {
+            SayAgain(AddEntityHostFsmData, AddEntityData);
             CurrentUpdatePacket.SetSendingPacketData(ServerUpdatePacketId.PlayerLeaveScene, leaveSceneData);
         }
     }

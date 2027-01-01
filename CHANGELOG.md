@@ -3,6 +3,20 @@
 What changed in each Silkbound release, newest first. Silkbound continues
 [Silksong Together](https://github.com/Ceplargo/SilksongTogether) 0.3.23.
 
+## 0.3.55
+
+- **Your hits give you silk again, whatever crest your friend wears.** When a friend struck a boss with the Beast crest, the
+  boss could stop giving you silk for the rest of the fight. It happened to the player whose game wasn't running the room,
+  and it looked random, because it was the friend's crest that mattered (thank you BNkirito98 and IcarusXT).
+- **Bosses and enemies fight on when the host leaves mid-fight.** If the player whose game ran a fight left or died out of
+  the room at the wrong moment, a boss could stand still for good, hang in the air, or fall through the floor in the game
+  of the one who stayed. It happened most on bad connections, and the Bone Hunter Trapper showed it best. Now your games
+  always agree on a boss's latest move, and it goes on from there.
+- **You no longer fall back into the submarine at the Armada.** When you climbed out of it together, the host often dropped
+  straight back through the hatch.
+
+Everyone needs the same version to play together.
+
 ## 0.3.54
 
 - **The final boss can be fought together, however you arrive.** Lost Lace's intro waits until everyone has landed in her

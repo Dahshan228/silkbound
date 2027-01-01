@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game;
 using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Entity.Component;
 using SSMP.Game.Settings;
 using SSMP.Internals;
 using SSMP.Math;
@@ -430,6 +431,10 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     /// <param name="data">The list of entity network data to add.</param>
     public void AddEntityData(ushort entityId, List<EntityNetworkData> data) {
         lock (Lock) {
+            if (data.Exists(said => said.Type == EntityComponentType.Runner)) {
+                SayAgain(AddEntityHostFsmData, (id, said) => AddEntityData(id, [said]), entityId);
+            }
+
             var entityUpdate =
                 FindOrCreateEntityUpdate<ReliableEntityUpdate>(entityId, ClientUpdatePacketId.ReliableEntityUpdate);
             entityUpdate!.UpdateTypes.Add(EntityUpdateType.Data);
@@ -451,6 +456,7 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
             var entityUpdate =
                 FindOrCreateEntityUpdate<ReliableEntityUpdate>(entityId, ClientUpdatePacketId.ReliableEntityUpdate);
             entityUpdate!.UpdateTypes.Add(EntityUpdateType.HostFsm);
+            NoteMoves(entityId, fsmIndex, data);
 
             if (entityUpdate.HostFsmData.TryGetValue(fsmIndex, out var existingData)) {
                 existingData.MergeData(data);
@@ -472,6 +478,7 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
         var hostTransfer = new HostTransfer { SceneName = sceneName, Demote = demote, SceneHostEpoch = sceneHostEpoch };
 
         lock (Lock) {
+            if (!demote) SayAgain(AddEntityHostFsmData, (id, said) => AddEntityData(id, [said]));
             CurrentUpdatePacket.SetSendingPacketData(ClientUpdatePacketId.SceneHostTransfer, hostTransfer);
         }
     }

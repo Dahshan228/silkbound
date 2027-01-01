@@ -1780,6 +1780,14 @@ internal class Entity {
 
         if (_animator.Host != null) _animator.Host.Stop();   // playing after the states are entered: they started it
 
+        // (0.3.55) Some enemies get their body from their sprite, with the first picture that has one; one never on here has
+        // none yet, and not every picture does: the Bone Hunter Trapper, taken over in his leap out of a charge, fell
+        // through the floor. Its copy has shown more of them, and was made solid or not as its original: it gives its own
+        if (!Object.Host.TryGetComponent<Collider2D>(out _) && Object.Client.TryGetComponent<BoxCollider2D>(out var shown)) {
+            var body = Object.Host.AddComponent<BoxCollider2D>();
+            (body.offset, body.size, body.isTrigger, body.enabled) = (shown.offset, shown.size, shown.isTrigger, shown.enabled);
+        }
+
         var bodyFirst = TakeoverStates.SetsBodyFirst();
         if (bodyFirst) SetBody();
 
@@ -1795,6 +1803,9 @@ internal class Entity {
                      Object.Host.GetComponentInParent<BattleScene>(true)?.name == "Battle Scene B";
         var clientActiveForCrew = Object.Client.activeSelf && WaitingForCrewWave(Object.Host);
         List<int>? enterAgain = null;
+        // (0.3.55) no body yet, nor one on its copy
+        var bodiless = !Object.Host.TryGetComponent<Collider2D>(out _);
+        List<int>? wantBody = null;
         for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
             var fsm = _fsms.Host[fsmIndex];
             var snapshot = _fsmSnapshots[fsmIndex];
@@ -1854,6 +1865,10 @@ internal class Entity {
                 (enterAgain ??= []).Add(fsmIndex);
             }
 
+            if (bodiless && fsm.ActiveStateName == snapshot.CurrentState && EntityInitializer.MissesBody(fsm.Fsm.ActiveState)) {
+                (wantBody ??= []).Add(fsmIndex);
+            }
+
             // Enabling the host object below would otherwise reset the FSM to its start state (OnEnable with
             // RestartOnEnable) and re-enter the state with all actions (PlayMakerFSM.Start when not Started),
             // replaying boss intros mid-fight
@@ -1899,6 +1914,17 @@ internal class Entity {
         if (Flock is { } flock) flock.ActivateHost(clientActive, flockClip);
         else DeferredParentResets.SetActive(Object.Host, clientActive || OffWithItsGroup());
         TakeoverScenes.PutIn(scenes);
+
+        // (0.3.55) entered with no body, a state's check for the ground never found it: the Bone Hunter Trapper, taken over in
+        // his fall, fell for good
+        if (wantBody != null && Object.Host.TryGetComponent<Collider2D>(out _)) {
+            foreach (var fsmIndex in wantBody) {
+                if (enterAgain?.Contains(fsmIndex) == true ||
+                    _fsms.Host[fsmIndex].ActiveStateName != _fsmSnapshots[fsmIndex].CurrentState) continue;
+                Logger.Debug($"(coop) takeover: {Object.Host.name} has its body now, {_fsmSnapshots[fsmIndex].CurrentState} entered again");
+                (enterAgain ??= []).Add(fsmIndex);
+            }
+        }
 
         _setsGoingAfter = Time.frameCount;
         foreach (var fsmIndex in enterAgain ?? []) {
@@ -1953,6 +1979,8 @@ internal class Entity {
     /// over: the frame went by in the other game, a moment before the state the last word named. It gets the event now, or
     /// it stands there for good (Lace, 1 handover in 30: ComboSlash 3, five steps on one clip). Only until its script starts
     /// a clip of its own.
+    /// (0.3.55) Or when that clip goes round and round and the state waits for the end of one it never started: the Bone
+    /// Hunter Trapper, still shown falling, hung in Throw Anim End.
     /// </summary>
     private void GoOnAfterTakeover() {
         if (_setsGoingAfter is { } frame && Time.frameCount > frame) {
@@ -1969,7 +1997,10 @@ internal class Entity {
             return;
         }
 
-        if (animator.Playing) {
+        var loops = animator.Playing && _takeoverClip.wrapMode is tk2dSpriteAnimationClip.WrapMode.Loop or
+            tk2dSpriteAnimationClip.WrapMode.LoopSection or tk2dSpriteAnimationClip.WrapMode.PingPong or
+            tk2dSpriteAnimationClip.WrapMode.RandomLoop;
+        if (animator.Playing && !loops) {
             _clipOverAt = null;
             return;
         }
@@ -1977,13 +2008,23 @@ internal class Entity {
         _clipOverAt ??= Time.time;
         if (Time.time - _clipOverAt < TakeoverStates.ClipOverS) return;
         _clipOverAt = Time.time;
+        // a clip that goes round in its last part only never shows its first frames again
+        var ahead = _takeoverClip.wrapMode == tk2dSpriteAnimationClip.WrapMode.LoopSection ? Mathf.Min(_takeoverClip.loopStart, animator.CurrentFrame) : 0;
         foreach (var fsm in _fsms.Host) {
             if (fsm == null || !fsm.isActiveAndEnabled || fsm.Fsm.ActiveState is not { } state) continue;
-            var waits = state.Actions?.Where(action => action is { Enabled: true })
-                .Select(action => action.GetType().GetField("animationTriggerEvent")?.GetValue(action) as FsmEvent)
+            // in a loop, only the steps that go by this body's own clip
+            var steps = state.Actions?.Where(action => action is { Enabled: true } && (!loops ||
+                action.GetType().GetField("gameObject")?.GetValue(action) is not FsmOwnerDefault on ||
+                fsm.Fsm.GetOwnerDefaultTarget(on) == fsm.gameObject)).ToList();
+            if (steps == null || loops && !TakeoverStates.WaitsForEarlierClip(steps.Select(action => action.GetType().Name))) continue;
+            FsmEvent? Awaited(string field) => steps
+                .Select(action => action.GetType().GetField(field)?.GetValue(action) as FsmEvent)
                 .FirstOrDefault(e => e != null && !string.IsNullOrEmpty(e.Name));
+            // the end of a clip that is over the state's own step sees; a loop with events of its own may still give one
+            var waits = loops ? Awaited("animationCompleteEvent") : null;
+            if (waits == null && !(loops && _takeoverClip.frames.Skip(ahead).Any(f => f.triggerEvent))) waits = Awaited("animationTriggerEvent");
             if (waits == null) continue;
-            Logger.Info($"(coop) {Object.Host.name} goes on after the takeover: {waits.Name} in {state.Name}, its clip {_takeoverClip.name} over");
+            Logger.Info($"(coop) {Object.Host.name} goes on after the takeover: {waits.Name} in {state.Name}, its clip {_takeoverClip.name} {(loops ? "has no end" : "over")}");
             fsm.Fsm.Event(waits);
         }
     }

@@ -258,6 +258,14 @@ internal static partial class EntityFsmActions {
             if (gameObject == null) {
                 return;
             }
+
+            // (0.3.55) Not an enemy's own copy, in no object here, to a place within the one its original is in: read as the
+            // room's it lies out of the arena. The next update put it back, but a game that took the enemy over in that
+            // moment went on from there (the Bone Hunter Trapper fell out of the room)
+            if (action.space == Space.Self && gameObject.transform.parent == null &&
+                gameObject.TryGetComponent<SSMP.Fsm.PredictiveInterpolation>(out _)) {
+                return;
+            }
         }
 
         if (action.space == Space.World) {

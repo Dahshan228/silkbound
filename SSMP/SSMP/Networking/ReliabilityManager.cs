@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using SSMP.Networking.Packet.Update;
 
@@ -31,6 +33,10 @@ internal class ReliabilityManager<TOutgoing, TPacketId>(
     public void OnAckReceived(ushort sequence) {
         _sentPackets.TryRemove(sequence, out _);
     }
+
+    /// <summary>(0.3.55) The packets not known to have arrived, oldest first.</summary>
+    public List<TOutgoing> Unacknowledged() =>
+        _sentPackets.Values.OrderBy(tracked => tracked.Timestamp).Select(tracked => tracked.Packet).ToList();
 
     /// <summary>
     /// Checks all sent packets for those exceeding maximum expected RTT.

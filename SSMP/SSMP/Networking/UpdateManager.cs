@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
+using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Entity.Component;
 using SSMP.Logging;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
@@ -614,8 +617,62 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
             foreach (var instance in updates.DataInstances) {
                 var update = (ReliableEntityUpdate) instance;
                 if (_lastActive.TryGetValue(update.Id, out var isActive)) update.IsActive = isActive;
+                foreach (var (fsmIndex, moves) in update.HostFsmData) RefreshMoves(update.Id, fsmIndex, moves);
             }
         }
+    }
+
+    /// <summary>(0.3.55) What was last sent of each entity's scripts: their states and variables.</summary>
+    private readonly Dictionary<(ushort Entity, byte Fsm), EntityHostFsmData> _lastMoves = new();
+
+    /// <summary>(0.3.55) Note an entity's script being sent. Call under <see cref="Lock"/>.</summary>
+    protected void NoteMoves(ushort entityId, byte fsmIndex, EntityHostFsmData data) {
+        if (!_lastMoves.TryGetValue((entityId, fsmIndex), out var last)) _lastMoves[(entityId, fsmIndex)] = last = new EntityHostFsmData();
+        last.MergeData(data);
+    }
+
+    /// <summary>
+    /// (0.3.55) As <see cref="RefreshActive"/>, for an enemy's moves: an old one sent again behind newer ones put the other
+    /// game's word of it back, and if the host left just then, the enemy went on from there. The Bone Hunter Trapper, under
+    /// the ground by then, was back in his jump: he stood still for good or fell out of the room.
+    /// </summary>
+    private void RefreshMoves(ushort entityId, byte fsmIndex, EntityHostFsmData moves) {
+        if (_lastMoves.TryGetValue((entityId, fsmIndex), out var last)) moves.Refresh(last);
+    }
+
+    /// <summary>
+    /// (0.3.55) Goes through what was said of the entities and is not known to have arrived (only one entity's, if given),
+    /// to be said again along with who runs them from here on: sent again once known to be lost, it comes too late, and the
+    /// new runner has gone on from the word before. Their moves as last sent; of what is a state each time
+    /// (<see cref="UpdateOrder.KeepsLatest"/>) the newest, numbered, so whoever has it drops it. Not what happened once (a
+    /// hit, a throw). Call under <see cref="Lock"/>.
+    /// </summary>
+    protected void SayAgain(Action<ushort, byte, EntityHostFsmData> moves, Action<ushort, EntityNetworkData> state, ushort? only = null) {
+        if (_reliabilityManager != null) SayAgain(_reliabilityManager.Unacknowledged(), moves, state, only);
+    }
+
+    /// <inheritdoc cref="SayAgain(Action{ushort, byte, EntityHostFsmData}, Action{ushort, EntityNetworkData}, ushort?)"/>
+    protected void SayAgain(List<TOutgoing> unacknowledged, Action<ushort, byte, EntityHostFsmData> moves,
+        Action<ushort, EntityNetworkData> state, ushort? only = null) {
+        var newest = new Dictionary<(ushort, EntityComponentType), EntityNetworkData>();
+        foreach (var data in unacknowledged.SelectMany(packet => packet.SentData())) {
+            if (data is not PacketDataCollection<ReliableEntityUpdate> updates) continue;
+            foreach (var update in updates.DataInstances.Cast<ReliableEntityUpdate>()) {
+                if (only is { } id && update.Id != id) continue;
+                foreach (var (fsmIndex, old) in update.HostFsmData) {
+                    RefreshMoves(update.Id, fsmIndex, old);
+                    moves(update.Id, fsmIndex, old);
+                }
+
+                foreach (var said in update.GenericData.Where(said => UpdateOrder.KeepsLatest(said.Type))) {
+                    if (!newest.TryGetValue((update.Id, said.Type), out var last) || !UpdateOrder.IsStale(said.Order, last.Order)) {
+                        newest[(update.Id, said.Type)] = said;
+                    }
+                }
+            }
+        }
+
+        foreach (var ((id, _), said) in newest) state(id, said.Clone());
     }
 
     /// <summary>

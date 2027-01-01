@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Entity.Action;
@@ -150,6 +151,21 @@ internal static class EntityInitializer {
             }
         }
     }
+
+    /// <summary>(0.3.55) Each step's fields that keep a collider it takes as its state is entered (wall, ground and edge checks).</summary>
+    private static readonly Dictionary<Type, FieldInfo[]> ColliderFields = new();
+
+    /// <summary>(0.3.55) Whether a step of this state looked for a collider as it was entered and has none.</summary>
+    public static bool MissesBody(FsmState? state) => state?.Actions.Any(action => {
+        if (action is not { Enabled: true }) return false;
+        var type = action.GetType();
+        if (!ColliderFields.TryGetValue(type, out var fields)) {
+            ColliderFields[type] = fields = type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .Where(field => typeof(Collider2D).IsAssignableFrom(field.FieldType)).ToArray();
+        }
+
+        return fields.Any(field => field.GetValue(action) as Collider2D == null);
+    }) == true;
 
     /// <summary>The states an enemy's script went through to its current one, that one left out.</summary>
     private static List<FsmState> StatesBefore(PlayMakerFSM fsm, string? current) {

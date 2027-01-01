@@ -1137,6 +1137,10 @@ internal partial class GamePatcher {
                 Logger.Info("Crew contact blocked before wave");
             return IHitResponder.Response.None;
         }
+        // (Silkbound 0.3.55) a copied swing's second hit (every Beast slash has one, 0.1 s later) comes when the copy may be
+        // gone: its exception here stopped HealthManager.LagHits with doNotGiveSilk still set, and the enemy gave this
+        // player no silk from then on. Nothing hits any more; the attacker's own game sends that hit.
+        if (hitInstance.Source is not null && !hitInstance.Source) return IHitResponder.Response.None;
         var (source, first) = (_hitSource, _hitIsFirst);
         _hitSource = hitInstance.Source;
         _hitIsFirst = hitInstance.IsFirstHit;

@@ -178,7 +178,7 @@ internal static class GameObjectUtil {
     /// <param name="source">The source game object to walk up from.</param>
     /// <returns>The root transform, or null if source or its transform is null.</returns>
     public static Transform? GetHitSourceRoot(this GameObject? source) {
-        var transform = source?.transform;
+        var transform = source == null ? null : source.transform;  // (?. throws on a destroyed one)
         if (transform == null) {
             return null;
         }

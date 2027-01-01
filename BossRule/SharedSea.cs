@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -67,6 +68,29 @@ internal static class SharedSea {
             postfix: new HarmonyMethod(typeof(SharedSea), nameof(StartedPostfix)));
         harmony.Patch(AccessTools.Method(typeof(AmbientSway), "Start"),
             postfix: new HarmonyMethod(typeof(SharedSea), nameof(SwayPostfix)));
+        harmony.Patch(AccessTools.Method(typeof(HeroController), "HeroFollowTransform"),
+            prefix: new HarmonyMethod(typeof(SharedSea), nameof(FollowPrefix)));
+    }
+
+    /// <summary>(0.3.55) Thrown up out of the submersible, the hero goes along with its hatch: the game adds all it has moved
+    /// since the start, again every physics step. Its own sea always starts rising, and throws them only higher; the
+    /// shared one may be falling, and a stalled frame as the room loads moves it far at once: they were pulled back
+    /// down into the hatch (the host at the Armada, 4 of 10). Connected, each move counts once.</summary>
+    public static bool FollowPrefix(HeroController __instance, Transform followTransform, ref IEnumerator __result) {
+        if (_ask == null) return true;
+        __result = Follow(__instance.Body, followTransform);
+        return false;
+    }
+
+    private static IEnumerator Follow(Rigidbody2D hero, Transform gate) {
+        var wait = new WaitForFixedUpdate();
+        Vector2 last = gate.position;
+        while (gate != null) {
+            Vector2 now = gate.position;
+            hero.position += now - last;
+            last = now;
+            yield return wait;
+        }
     }
 
     public static void Connect(Action<double> ask) {
